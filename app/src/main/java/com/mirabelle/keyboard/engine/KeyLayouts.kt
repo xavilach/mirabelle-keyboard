@@ -1,6 +1,7 @@
 package com.mirabelle.keyboard.engine
 
 object KeyLayouts {
+
     val QWERTY = listOf(
         listOf("q", "w", "e", "r", "t", "y", "u", "i", "o", "p"),
         listOf("a", "s", "d", "f", "g", "h", "j", "k", "l", "'"),
@@ -40,17 +41,11 @@ object KeyLayouts {
         'u' to "ùû",
         'c' to "ç"
     )
-
-    /** Digit on long-press for each top-row letter (q/a .. p -> 1 .. 0). */
-    fun topRowDigit(row: List<String>, key: String): Char? {
-        val i = row.indexOf(key)
-        return if (i in 0..9) "1234567890"[i] else null
-    }
 }
 
 /**
  * Key centres in key units (x: key widths, y: rows) for a letter layout, laid out like the
- * keyboard draws it: 9-key letter rows get half a key of margin each side, ⇧ and ⌫ are 1.4 wide.
+ * keyboard draws it: 9-key letter rows get half a key of margin each side, ⇧ and ⌫ are 1.5 wide.
  * Used when no real key positions are known yet, and by tests.
  */
 object KeyGeometry {
@@ -58,7 +53,7 @@ object KeyGeometry {
         val out = HashMap<Char, Pair<Float, Float>>()
         val total = rows.first().size.toFloat()
         rows.forEachIndexed { r, keys ->
-            val weights = keys.map { if (it in setOf("⇧", "⌫")) 1.4f else 1f }
+            val weights = keys.map { if (it in setOf("⇧", "⌫")) 1.5f else 1f }
             val halfOffset = keys.size == 9 && keys.all { it.length == 1 && it[0].isLetter() }
             val rowWidth = weights.sum() + if (halfOffset) 1f else 0f
             val scale = total / rowWidth

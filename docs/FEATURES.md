@@ -9,7 +9,7 @@ What the keyboard does and where the code is. Paths are under
 |---|---|---|
 | QWERTY / AZERTY | English uses QWERTY, French uses AZERTY. Rows are built in code. | `KeyLayouts.kt`, `renderQwertyRows()` |
 | `EN`/`FR` key | Switches language, dictionary and layout. Long press turns the usage log on or off (off by default); a grey dot under it means the field is logged. | `setFrench()`, `updateLangLabel()` |
-| Top strip | `EN`/`FR` on the left, `✎` on the right. In between: suggestions while typing, next words after a space, tools when `✎` is on. No digits: long-press the top row. | `renderChips()` |
+| Strip | Under the keys. `EN`/`FR` on the left, `✎` on the right. In between: suggestions while typing, next words after a space, tools when `✎` is on. | `keyboard_root.xml`, `renderChips()` |
 | Fixed height | The body is always 228dp. Nothing in the keyboard changes its size. | `dimens.xml` (`kb_body_height`) |
 | Bottom row | Symbols (the mirabelle) `,` Space `.` Enter, lined up with the keys above, with a 12dp gap under it for the system ⌄. | `layout_qwerty_azerty.xml` |
 | No dead zones | Keys fill their cells; the gap between keys is drawn, not empty. A tap between two keys goes to one of them. | `insetKey()`, `insetBottomRow()` |
@@ -28,7 +28,7 @@ What the keyboard does and where the code is. Paths are under
 | Swipe | Slide from a letter to swipe a word. The first match is typed, the rest are chips. | `SwipeFrameLayout.kt`, `predictSwipe()` |
 | Shift | A drawn arrow: outline when off, filled gold for one capital, filled gold with a bar for caps lock. Tap for one capital, again for caps lock, again for off. Capital at sentence start when the field asks for it. | `shiftState`, `updateAutoCaps()` |
 | Inside a word | With the cursor inside a word, the strip suggests for the whole word and a tap replaces it. Typing there types plainly (no Space correction on part of a word). | `suggestForWordAroundCursor()`, `letterAfterCursor()` |
-| Long press | Hints sit small in the key's top-right corner; the letter stays centred (`KeyButton`). A short flick up (straight, up-left or up-right) types the first corner character at once (`onFlick()`, `SwipeFrameLayout.isFlick()`, `FLICK_MAX_KEYS`). Top-row letters give their digit. In French, letters give their accents (à â é è ê ë î ï ô œ ù û ç). English has none. | `alternatesFor()`, `ACCENTS_FR` |
+| Long press | Hints sit small in the key's top-right corner; the letter stays centred (`KeyButton`). A short flick up (straight, up-left or up-right) types the first corner character at once (`onFlick()`, `SwipeFrameLayout.isFlick()`, `FLICK_MAX_KEYS`). In French, letters give their accents (à â é è ê ë î ï ô œ ù û ç). English has none. | `alternatesFor()`, `ACCENTS_FR` |
 | Key tint | Likely next letters get a key tinted towards gold. Looks only; touch areas don't change. | `updateNextLetterHints()` |
 | Backspace | Deletes one character (a whole emoji). Held, it repeats, then deletes whole words (`⌫w`). | `startBackspaceRepeat()` |
 | Haptics | A light tick per key. Can be turned off. | `tap()` |
@@ -54,7 +54,7 @@ What the keyboard does and where the code is. Paths are under
 | Punctuation | `. , ? ! : ; ) …` accept the fix shown on Space. The space Space added is taken back before `. , ) …` (and `? ! : ;` in English). | `commitPunctuation()` |
 | Back into a word | When the cursor lands right after a word, it becomes the active word again. | `reopenWordBeforeCursor()` |
 | Selected word | Select one word to get chips that replace it. | `suggestForSelection()` |
-| Next words | After a space, up to 3 likely next words show in the strip. They come from the last two words of the sentence or line, counted from Tatoeba in CI. Counting, days, months and seasons continue ("five six" → seven). Can be turned off. | `engine/NextWordModel.kt`, `engine/Sequences.kt` |
+| Next words | After a space, up to 3 likely next words show in the strip. They come from the last two words of the sentence or line, counted from Tatoeba in CI. Counting, days, months and seasons continue ("five six" → seven). A pair already written in the last 24 words is not offered again, so tapping only next words never loops. Can be turned off. | `engine/NextWordModel.kt` (`recentWords()`), `engine/Sequences.kt` |
 | Context while typing | A word that often follows the previous one gets a small, capped boost. | `contextBonus()` |
 | No double space | Space right after a picked chip adds nothing; the chip already typed one. | `chipSpaceText` |
 | Dictionaries | ~40k English and ~60k French words from wordfreq, built in CI, with common misspellings removed. The two languages are never mixed. | `scripts/generate_dictionaries.py`, `DictionaryManager.kt` |

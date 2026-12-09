@@ -6,10 +6,27 @@
     android:orientation="vertical"
     android:background="@color/kb_bg">
 
-    <!-- Top strip (44dp): EN/FR · suggestions, digits or tools · ✎ -->
+    <!-- Fixed-height body: always the same keys at the same size. -->
+    <FrameLayout
+        android:id="@+id/keyboardBody"
+        android:layout_width="match_parent"
+        android:layout_height="@dimen/kb_body_height">
+
+        <include layout="@layout/layout_qwerty_azerty" />
+    </FrameLayout>
+
+    <View
+        android:layout_width="match_parent"
+        android:layout_height="1dp"
+        android:layout_marginHorizontal="8dp"
+        android:background="@color/kb_outline" />
+
+    <!-- Strip under the keys (44dp): EN/FR · suggestions or tools · ✎. The gap under it keeps
+         a low tap off the system's close-keyboard ⌄. -->
     <LinearLayout
         android:layout_width="match_parent"
         android:layout_height="44dp"
+        android:layout_marginBottom="@dimen/kb_bottom_gap"
         android:orientation="horizontal"
         android:gravity="center_vertical"
         android:paddingHorizontal="6dp">
@@ -35,7 +52,7 @@
             android:orientation="horizontal"
             android:gravity="center" />
 
-        <!-- Tools: turns this strip into the tool strip (and back). The keys below never move. -->
+        <!-- Tools: turns this strip into the tool strip (and back). The keys above never move. -->
         <Button
             android:id="@+id/btnEditToggle"
             style="@style/TopBarButton"
@@ -48,19 +65,4 @@
             android:textSize="17sp"
             android:textColor="@color/kb_subtext" />
     </LinearLayout>
-
-    <View
-        android:layout_width="match_parent"
-        android:layout_height="1dp"
-        android:layout_marginHorizontal="8dp"
-        android:background="@color/kb_outline" />
-
-    <!-- Fixed-height body: always the same keys at the same size. -->
-    <FrameLayout
-        android:id="@+id/keyboardBody"
-        android:layout_width="match_parent"
-        android:layout_height="@dimen/kb_body_height">
-
-        <include layout="@layout/layout_qwerty_azerty" />
-    </FrameLayout>
 </LinearLayout>

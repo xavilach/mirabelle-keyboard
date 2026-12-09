@@ -115,9 +115,9 @@ class DeterministicPredictor {
      * Likely next words after [previous] (oldest first; [NextWordModel.START] at the start of a
      * sentence or line), most likely first, in the dictionary's own spelling.
      */
-    fun predictNext(previous: List<String>?, limit: Int): List<String> {
+    fun predictNext(previous: List<String>?, limit: Int, recent: List<String> = emptyList()): List<String> {
         val model = nextWords ?: return emptyList()
-        return model.next(previous, limit * 2)
+        return model.next(previous, limit * 2, recent)
             .mapNotNull { w -> node(w.lettersKey())?.exact?.firstOrNull { it.word.equals(w, ignoreCase = true) }?.word }
             .take(limit)
     }

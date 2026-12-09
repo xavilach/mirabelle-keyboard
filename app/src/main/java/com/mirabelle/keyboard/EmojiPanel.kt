@@ -14,8 +14,7 @@ import android.widget.TextView
 /**
  * Emoji picker drawn in the keyboard body, so the keyboard keeps its height. A grid of emoji
  * in the middle, and a column of big category buttons on each side (keys 1.5 wide, like the
- * symbols key and Enter), ending with ABC (back to letters) on the left and ⌫ on the right. The
- * same gap as the keyboard is left under it for the system ⌄.
+ * symbols key and Enter), ending with ABC (back to letters) on the left and ⌫ on the right.
  * "Recent" holds the last emoji you picked (kept on the phone, never logged).
  */
 class EmojiPanel(
@@ -56,12 +55,7 @@ class EmojiPanel(
         setBackgroundColor(context.getColor(R.color.kb_bg))
         val density = resources.displayMetrics.density
         // Same padding as the keys' container (layout_qwerty_azerty.xml).
-        setPadding(
-            (3 * density).toInt(),
-            0,
-            (3 * density).toInt(),
-            resources.getDimensionPixelSize(R.dimen.kb_bottom_gap)
-        )
+        setPadding((3 * density).toInt(), (4 * density).toInt(), (3 * density).toInt(), 0)
         isClickable = true
         grid.numColumns = 6
         grid.stretchMode = GridView.STRETCH_COLUMN_WIDTH

@@ -54,7 +54,7 @@ class BilingualImeService : InputMethodService() {
     /** What the suggestion strip currently holds, which decides what a chip tap does. */
     private enum class StripMode { NONE, WORDS, SWIPE, PUNCTUATION, ALTERNATES, SELECTION, NEXT }
 
-    /** What ✎ shows in the top strip instead of suggestions; the keys below never change. */
+    /** What ✎ shows in the strip instead of suggestions; the keys never change. */
     private enum class ToolPage { OFF, TOOLS, CLIPS }
 
     private val serviceScope = CoroutineScope(SupervisorJob() + Dispatchers.Main)
@@ -238,7 +238,7 @@ class BilingualImeService : InputMethodService() {
             ViewGroup.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT)
         )
         emojiPanel = panel
-        // Emoji: long press on 123 (its ☺ hint says so); the bottom row has no emoji key.
+        // Emoji: long press on the symbols key (its ☺ hint says so).
         updateSymbolsKey()
         btnSymbols.setOnLongClickListener {
             tap(it)
@@ -498,28 +498,21 @@ class BilingualImeService : InputMethodService() {
         lengthBeforeTap = -1
     }
 
-    /** Long-press characters per letter key (digit first on the top row, then French accents). */
+    /** Long-press characters per letter key (French accents). */
     private val keyAlternates = HashMap<Char, String>()
 
     /**
-     * A flick up from a letter key types its first corner character (the digit on the top
-     * row, otherwise the first accent), the same as picking it after a long press. The press
-     * already took its letter back when the slide began.
+     * A flick up from a letter key types its first accent, the same as picking it after a
+     * long press. The press already took its letter back when the slide began.
      */
     private fun onFlick(x: Float, y: Float) {
         val key = coordinateTracker.rects.entries.firstOrNull { (_, r) ->
             x >= r.left && x < r.left + r.width && y >= r.top && y < r.top + r.height
         }?.key ?: return
         val alt = keyAlternates[key]?.firstOrNull() ?: return
-        logger.log("flick") { put("key", key.toString()); put("typed", if (alt.isDigit()) "digit" else alt.toString()) }
+        logger.log("flick") { put("key", key.toString()); put("typed", alt.toString()) }
         if (haptics) rootView.performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP)
-        if (alt.isLetter()) {
-            onQwertyCharTouch(if (shiftState > 0) alt.uppercaseChar() else alt, Float.NaN, Float.NaN)
-        } else {
-            commitActiveComposing("digit")
-            currentInputConnection?.commitText(alt.toString(), 1)
-            clearSuggestions()
-        }
+        onQwertyCharTouch(if (shiftState > 0) alt.uppercaseChar() else alt, Float.NaN, Float.NaN)
     }
 
     private fun onSwipe(points: List<Pair<Float, Float>>) {
@@ -648,7 +641,7 @@ class BilingualImeService : InputMethodService() {
                 btn.text = displayLabel
                 if (fullKeyPage == FullKeyPage.LETTERS && rawKey.length == 1 && rawKey[0].isLetter()) {
                     // The letter stays centred; its long-press hint goes in the corner.
-                    btn.cornerHint = alternatesFor(rawKey[0], idx, layoutRows[0], digitHint = true).take(3)
+                    btn.cornerHint = alternatesFor(rawKey[0]).take(3)
                 }
                 if (rawKey == "⇧") {
                     shiftButton = btn
@@ -661,7 +654,7 @@ class BilingualImeService : InputMethodService() {
                     val lowerChar = rawKey[0].lowercaseChar()
                     coordinateTracker.registerKey(btn, lowerChar)
                     letterButtons[lowerChar] = btn
-                    val alternates = alternatesFor(lowerChar, idx, layoutRows[0], digitHint = true)
+                    val alternates = alternatesFor(lowerChar)
                     keyAlternates[lowerChar] = alternates
                     btn.setOnTouchListener { view, event ->
                         if (event.actionMasked == MotionEvent.ACTION_UP || event.actionMasked == MotionEvent.ACTION_CANCEL) {
@@ -1420,7 +1413,7 @@ class BilingualImeService : InputMethodService() {
     /**
      * Likely next words, from the word before in the same sentence or line (or the sentence
      * start), when nothing is being typed and the cursor follows a space or starts the field.
-     * They take the digits' place in the strip; Settings can turn them off.
+     * They show in the strip; Settings can turn them off.
      */
     private fun nextWordPredictions(): List<String> {
         if (!showNextWords ||
@@ -1437,7 +1430,8 @@ class BilingualImeService : InputMethodService() {
         val before = ic.getTextBeforeCursor(CONTEXT_CHARS, 0)?.toString() ?: return emptyList()
         if (before.isNotEmpty() && !before.last().isWhitespace()) return emptyList()
         val previous = NextWordModel.contextOf(before, complete = before.length < CONTEXT_CHARS) ?: return emptyList()
-        return dictionaryManager.predictor(isFrench).predictNext(previous, TuningConfig.NEXT_WORDS).map { w ->
+        val recent = NextWordModel.recentWords(before)
+        return dictionaryManager.predictor(isFrench).predictNext(previous, TuningConfig.NEXT_WORDS, recent).map { w ->
             when (shiftState) {
                 2 -> w.uppercase()
                 1 -> w.replaceFirstChar { it.uppercase() }
@@ -1616,12 +1610,9 @@ class BilingualImeService : InputMethodService() {
 
     // --- Hints and long-press alternatives ---
 
-    /** French accents for the letter (none in English), plus its digit when it is on the top row. */
-    private fun alternatesFor(c: Char, rowIdx: Int, topRow: List<String>, digitHint: Boolean): String {
-        val lower = c.lowercaseChar()
-        val digit = if (digitHint && rowIdx == 0) KeyLayouts.topRowDigit(topRow, lower.toString()) else null
-        return (digit?.toString() ?: "") + (if (isFrench) KeyLayouts.ACCENTS_FR[lower] ?: "" else "")
-    }
+    /** French accents for the letter; none in English. */
+    private fun alternatesFor(c: Char): String =
+        if (isFrench) KeyLayouts.ACCENTS_FR[c.lowercaseChar()] ?: "" else ""
 
     private fun scheduleLongPress(typed: Char, alternates: String) {
         cancelLongPress()
@@ -1633,7 +1624,7 @@ class BilingualImeService : InputMethodService() {
         longPressHandler.postDelayed(r, TuningConfig.LONG_PRESS_MS)
     }
 
-    /** Long-press result: the strip offers the key's accents (and digit) to replace the letter just typed. */
+    /** Long-press result: the strip offers the key's accents to replace the letter just typed. */
     private fun showAlternates(typed: Char, alternates: String) {
         if (composingWord.isEmpty() || composingWord.last() != typed) return
         val upper = typed.isUpperCase()
@@ -1718,7 +1709,7 @@ class BilingualImeService : InputMethodService() {
         }
     }
 
-    // --- Tools (✎): shown in the top strip, so the keys below never move or shrink ---
+    // --- Tools (✎): shown in the strip, so the keys never move or shrink ---
 
     private data class Tool(val label: String, val name: String, val action: () -> Unit)
 
@@ -1908,7 +1899,7 @@ class BilingualImeService : InputMethodService() {
     companion object {
         const val KEY_SPACE_ACCEPTS = "space_accepts_correction"
         const val KEY_NEXT_WORDS = "next_words"
-        private const val CONTEXT_CHARS = 80
+        private const val CONTEXT_CHARS = 160
         private const val CHIP_SPACE_CHARS = 40
         const val KEY_HAPTICS = "haptics"
         const val KEY_EMOJI_RECENTS = "emoji_recents"

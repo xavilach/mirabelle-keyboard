@@ -22,7 +22,7 @@ Every line has `t` (epoch ms) and `e` (event).
 | `tap` | `key`, `x`, `y`, `shift`, `composing` (before the tap) | A letter key press. |
 | `key` | `key`, `composing` | Another key (⇧, symbols, apostrophe). |
 | `inword_suggest` | `word`, `words` | Cursor placed inside a word: suggestions for the whole word. |
-| `flick` | `key`, `typed` (the accent, or `digit`) | A flick up typed a key's corner character. |
+| `flick` | `key`, `typed` | A flick up typed a key's first accent. |
 | `space_key` | `x` (0–1 across Space), `y` (0 = top), `bounce` | A Space tap. `bounce` = ignored second press. |
 | `space_slide` | `chars` | Cursor moved by sliding on Space (negative = left). |
 | `engine` | `typed`, `space`, `cands` (`word:kind:cost`) | What the engine returned for a keystroke. |
@@ -35,7 +35,7 @@ Every line has `t` (epoch ms) and `e` (event).
 | `word_delete` | `composing`, `deleted` | Held ⌫ deleted a word. |
 | `reopen` | `word` | The cursor landed after a word and it became active again. |
 | `selection_suggest` | `word`, `words` | Chips for a selected word. |
-| `long_press` | `key` | Held a letter for its accents or digit. |
+| `long_press` | `key` | Held a letter for its accents. |
 | `swipe` | `points`, `words`, `composing` | A swipe and its words. |
 | `edit` | `action` | A ✎ tool (select_all, copy, cut, paste, undo, redo, clip). |
 | `tools` | `shown` | ✎ strip opened or closed. |

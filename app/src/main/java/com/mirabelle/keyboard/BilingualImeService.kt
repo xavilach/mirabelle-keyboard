@@ -367,6 +367,7 @@ class BilingualImeService : InputMethodService() {
             // The cursor was moved (tap, arrows): going back to the end of a word reopens it.
             if (stripMode == StripMode.SELECTION) clearSuggestions()
             reopenWordBeforeCursor(newSelStart)
+            if (composingWord.isEmpty()) suggestForWordAroundCursor(newSelStart)
             if (composingWord.isNotEmpty() && shiftState == 1) {
                 shiftState = 0
                 refreshShiftViews()
@@ -402,22 +403,45 @@ class BilingualImeService : InputMethodService() {
         refreshWordSuggestions()
     }
 
+    /** Text range of the word the cursor sits inside, while its suggestions are shown. */
+    private var selectionWordRange: IntRange? = null
+
+    /**
+     * The cursor sits inside a word (letters on both sides): suggest for the whole word;
+     * tapping a suggestion replaces the whole word. Typing there types plainly.
+     */
+    private fun suggestForWordAroundCursor(cursor: Int) {
+        selectionWordRange = null
+        val ic = currentInputConnection ?: return
+        val before = ic.getTextBeforeCursor(48, 0)?.toString() ?: return
+        val after = ic.getTextAfterCursor(48, 0)?.toString() ?: return
+        if (before.isEmpty() || after.isEmpty() || !isWordChar(before.last()) || !isWordChar(after.first())) return
+        var i = before.length
+        while (i > 0 && isWordChar(before[i - 1])) i--
+        var j = 0
+        while (j < after.length && isWordChar(after[j])) j++
+        val head = before.substring(i)
+        val lead = head.length - head.trimStart('\'').length
+        val word = head.substring(lead) + after.substring(0, j)
+        if (word.length !in 2..40 || !word[0].isLetter()) return
+        val start = cursor - head.length + lead
+        val results = suggest(word, emptyList()).words.filter { it != word }
+        logger.log("inword_suggest") { put("word", word); put("words", JSONArray(results)) }
+        if (results.isEmpty()) return
+        showSuggestions(results, StripMode.SELECTION)
+        selectionWordRange = start until start + word.length
+    }
+
     private fun letterAfterCursor(): Boolean =
         currentInputConnection?.getTextAfterCursor(1, 0)?.firstOrNull()?.isLetter() == true
 
     private fun isWordChar(c: Char) = c.isLetter() || c == '\'' || c == '’' || c == '-'
 
-    /**
-     * A selected whole word gets suggestions; tapping one replaces the selection. Part of a
-     * word (a letter touching either end of the selection) gets none.
-     */
+    /** A selected word gets suggestions; tapping one replaces the selection. */
     private fun suggestForSelection() {
-        val ic = currentInputConnection ?: return
-        val selected = ic.getSelectedText(0)?.toString() ?: return
-        val before = ic.getTextBeforeCursor(1, 0)?.toString().orEmpty()
-        val after = ic.getTextAfterCursor(1, 0)?.toString().orEmpty()
-        val partOfWord = before.any { it.isLetter() } || after.any { it.isLetter() }
-        if (partOfWord || selected.length !in 2..40 || !selected.all { isWordChar(it) } || !selected[0].isLetter()) {
+        selectionWordRange = null
+        val selected = currentInputConnection?.getSelectedText(0)?.toString() ?: return
+        if (selected.length !in 2..40 || !selected.all { isWordChar(it) } || !selected[0].isLetter()) {
             if (stripMode == StripMode.SELECTION) clearSuggestions()
             return
         }
@@ -1013,6 +1037,9 @@ class BilingualImeService : InputMethodService() {
                 }
             }
             StripMode.SELECTION -> {
+                // Inside a word: replace the whole word; a selection: replace the selection.
+                selectionWordRange?.let { ic.setComposingRegion(it.first, it.last + 1) }
+                selectionWordRange = null
                 ic.commitText(word, 1)
                 clearSuggestions()
             }

@@ -9,7 +9,7 @@ Share (a `.txt` file, one JSON object per line), Save (file picker) or Copy (the
 - No internet permission. The log leaves the phone only when you export it.
 - Not recorded in password, email, URL, number or phone fields, or in incognito fields
   (`IME_FLAG_NO_PERSONALIZED_LEARNING`). Autofill chips, clipboard contents and emoji are not logged.
-- The grey dot under `EN`/`FR` means the field is logged. Logging can be turned off in Settings.
+- Off by default. A long press on `EN`/`FR`, or the Settings switch, turns it on or off; `log_on` and `log_off` mark the change. The grey dot under `EN`/`FR` means the field is logged.
 
 ## Events
 
@@ -21,6 +21,7 @@ Every line has `t` (epoch ms) and `e` (event).
 | `layout` | `layout`, `density`, `screenW`, `screenH`, `keys` {char: [left, top, width, height]} | Letter key rectangles, in the same pixels as `tap`. |
 | `tap` | `key`, `x`, `y`, `shift`, `composing` (before the tap) | A letter key press. |
 | `key` | `key`, `composing` | Another key (⇧, symbols, apostrophe). |
+| `inword_suggest` | `word`, `words` | Cursor placed inside a word: suggestions for the whole word. |
 | `space_key` | `x` (0–1 across Space), `y` (0 = top), `bounce` | A Space tap. `bounce` = ignored second press. |
 | `space_slide` | `chars` | Cursor moved by sliding on Space (negative = left). |
 | `engine` | `typed`, `space`, `cands` (`word:kind:cost`) | What the engine returned for a keystroke. |

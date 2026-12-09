@@ -37,8 +37,9 @@ English/French Android keyboard with deterministic autocorrect. Target device: P
   then deletes whole words.
 - Look: dark only (keyboard and app), neutral greys, one blue accent (`kb_accent`), sans-serif,
   rounded keys without outlines, darker modifier keys, Enter filled with the accent. Likely
-  next letters tint the key background towards blue. A small grey dot under `EN`/`FR` means
-  the field is logged.
+  next letters tint the key background towards blue. The usage log is off by default; a long
+  press on `EN`/`FR` turns it on or off, and a small grey dot under `EN`/`FR` means the field
+  is logged. ⇧ is a drawn arrow (`ic_shift_*`).
 - Settings has a "Try it" card with the typing test (`TypingTest.kt`).
 
 ## Corrections
@@ -54,7 +55,8 @@ English/French Android keyboard with deterministic autocorrect. Target device: P
 - The engine runs off the main thread; Space applies only a correction shown for the word as
   typed. Keep per-keystroke main-thread work small.
 - Going back into a word (Backspace, tap, cursor) makes it the composing word again via
-  `setComposingRegion`; a selected single word gets chips that replace it. Words never change
+  `setComposingRegion`; a selected single word gets chips that replace it; with the cursor inside a word, chips
+  suggest for the whole word and replace it, and typing there types plainly. Words never change
   without Space, a word-ending mark or a chip.
 - French context accents (`ContextAccents`): "a" + set phrase/infinitive -> "à",
   "<avoir> du" + infinitive -> "dû", "là/par/partout/n'importe ou" and "d'ou" -> "où",

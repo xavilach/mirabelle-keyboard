@@ -16,7 +16,7 @@ U = unit test, C = typo corpus or held-out sentences, P = on the phone (usage lo
 | K-10 | No dead zones: a tap between keys goes to a key. | P |
 | K-6 | Letters centred; hints in the top-right corner. Top-row letters show and long-press their digit; FR letters long-press French accents only (à â é è ê ë î ï ô œ ù û ç); EN has none. | P |
 | K-7 | Next-letter hint: key background tinted blue by probability; visual only. | U (`nextLetterProbabilities`) |
-| K-8 | Emoji panel in the body (same height), recents on the phone, never logged. Backspace deletes a whole emoji. | P |
+| K-8 | Emoji panel in the body (same height, bottom bar lined up with the bottom row), recents on the phone, never logged. Backspace deletes a whole emoji. | P |
 | K-9 | Every key does one visible thing. | review |
 
 ## Words and corrections
@@ -29,7 +29,7 @@ U = unit test, C = typo corpus or held-out sentences, P = on the phone (usage lo
 | W-4 | Backspace right after a Space correction restores the typed word. | P |
 | W-5 | Splits (`ibtried` → `I tried`) and merges are chips only. | U |
 | W-6 | French context accents (à, dû, où, sûr) are offered like a Space correction and replace the word before only if unchanged. | U (`ContextAccentsTest`) |
-| W-7 | Going back into a word (Backspace, tap, arrows) makes it the active word again; nothing changes without Space or a chip. | P |
+| W-7 | Going back into a word (Backspace, tap, arrows) makes it the active word again; with the cursor inside a word, chips suggest for the whole word and replace it; nothing changes without Space or a chip. | P |
 | W-8 | Lookup under 2 ms per keystroke. | U (`lookupIsFast`, `contextLookupIsFast`) |
 | W-9 | Space never corrects a word of the other language (except adding an apostrophe or accents), never removes a typed apostrophe, and never picks a correction when another is closer to the taps by more than `SPACE_COST_SLACK`. | C (`AutocorrectCorpusTest`, `tapsBeatFrequencyOnSpace`) |
 | W-10 | Keys never wait for suggestions. Space only applies a fix shown for the word as typed. A second Space within 150 ms is ignored. | P |
@@ -49,7 +49,7 @@ U = unit test, C = typo corpus or held-out sentences, P = on the phone (usage lo
 | ID | Requirement | Check |
 |---|---|---|
 | P-1 | No `INTERNET` permission, no telemetry, nothing learnt on the phone. | L (manifest review) |
-| P-2 | Usage log on the phone only, never in password/email/number/incognito fields; clipboard and emoji content never logged. | P |
+| P-2 | Usage log off by default (long press on `EN`/`FR` or Settings turns it on); on the phone only, never in password/email/number/incognito fields; clipboard and emoji content never logged. | P |
 | P-3 | Password-manager inline autofill (Bitwarden) keeps working. | P |
 | P-4 | Dark theme only, one accent colour. | review |
 

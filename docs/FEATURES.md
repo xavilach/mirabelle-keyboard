@@ -8,12 +8,12 @@ What the keyboard does and where the code is. Paths are under
 | Feature | Behaviour | Code |
 |---|---|---|
 | QWERTY / AZERTY | English uses QWERTY, French uses AZERTY. Rows are built in code. | `KeyLayouts.kt`, `renderQwertyRows()` |
-| `EN`/`FR` key | Switches language, dictionary and layout. A grey dot under it means the field is logged. | `setFrench()`, `updateLangLabel()` |
+| `EN`/`FR` key | Switches language, dictionary and layout. Long press turns the usage log on or off (off by default); a grey dot under it means the field is logged. | `setFrench()`, `updateLangLabel()` |
 | Top strip | `EN`/`FR` on the left, `✎` on the right. In between: suggestions while typing, next words after a space, tools when `✎` is on. No digits: long-press the top row. | `renderChips()` |
 | Fixed height | The body is always 228dp. Nothing in the keyboard changes its size. | `dimens.xml` (`kb_body_height`) |
 | Bottom row | Symbols (the mirabelle) `,` Space `.` Enter, lined up with the keys above, with a 12dp gap under it for the system ⌄. | `layout_qwerty_azerty.xml` |
 | No dead zones | Keys fill their cells; the gap between keys is drawn, not empty. A tap between two keys goes to one of them. | `insetKey()`, `insetBottomRow()` |
-| Emoji | Long-press the mirabelle key (it shows a small ☺ in its corner). The panel replaces the keys at the same height. Recents stay on the phone and aren't logged. | `EmojiPanel.kt`, `showEmojiPanel()` |
+| Emoji | Long-press the mirabelle key (it shows a small ☺ in its corner). The panel replaces the keys at the same height; its bottom bar (ABC, categories, ⌫) is built like the bottom row and lines up with it. Recents stay on the phone and aren't logged. | `EmojiPanel.kt`, `showEmojiPanel()` |
 | Symbols | `123` and `#+=` pages. | `KeyLayouts.SYMBOLS_123`, `SYMBOLS_MORE` |
 | Enter | Shows and does the field's action (Send, Search, Go, Next, Done) or a new line. | `enterLabel()`, `handleEnter()` |
 | Look | Dark greys, one blue accent, rounded keys. Dark only. | `colors.xml`, `styles.xml` |
@@ -26,7 +26,8 @@ What the keyboard does and where the code is. Paths are under
 | Taps | Letters, comma and period type on press. Each tap's position goes to the engine in key units. | `onQwertyCharTouch()`, `KeyCoordinateTracker.kt` |
 | Space | Types on release. Slide left or right on it to move the cursor (one character per ~9dp); it shows `◂ ▸`. A second press within 150 ms is ignored. | `attachSpace()` |
 | Swipe | Slide from a letter to swipe a word. The first match is typed, the rest are chips. | `SwipeFrameLayout.kt`, `predictSwipe()` |
-| Shift | Tap for one capital, again for caps lock, again for off. Capital at sentence start when the field asks for it. | `shiftState`, `updateAutoCaps()` |
+| Shift | A drawn arrow: outline when off, filled blue for one capital, filled blue with a bar for caps lock. Tap for one capital, again for caps lock, again for off. Capital at sentence start when the field asks for it. | `shiftState`, `updateAutoCaps()` |
+| Inside a word | With the cursor inside a word, the strip suggests for the whole word and a tap replaces it. Typing there types plainly (no Space correction on part of a word). | `suggestForWordAroundCursor()`, `letterAfterCursor()` |
 | Long press | Hints sit small in the key's top-right corner; the letter stays centred (`KeyButton`). Top-row letters give their digit. In French, letters give their accents (à â é è ê ë î ï ô œ ù û ç). English has none. | `alternatesFor()`, `ACCENTS_FR` |
 | Key tint | Likely next letters get a bluer key. Looks only; touch areas don't change. | `updateNextLetterHints()` |
 | Backspace | Deletes one character (a whole emoji). Held, it repeats, then deletes whole words (`⌫w`). | `startBackspaceRepeat()` |

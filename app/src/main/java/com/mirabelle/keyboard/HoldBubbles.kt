@@ -36,6 +36,15 @@ class HoldBubbles(context: Context) : View(context) {
         isFocusable = false
     }
 
+    /**
+     * Takes no room of its own: it only fills the keyboard once the keyboard has its size
+     * (an exact measure). Asked for "up to" a size, it would take the whole window.
+     */
+    override fun onMeasure(widthMeasureSpec: Int, heightMeasureSpec: Int) {
+        fun size(spec: Int) = if (MeasureSpec.getMode(spec) == MeasureSpec.EXACTLY) MeasureSpec.getSize(spec) else 0
+        setMeasuredDimension(size(widthMeasureSpec), size(heightMeasureSpec))
+    }
+
     /** Shows [choices] (direction -> label) around ([x], [y]), in this view's coordinates. */
     fun show(x: Float, y: Float, choices: Map<Char, String>) {
         centerX = x

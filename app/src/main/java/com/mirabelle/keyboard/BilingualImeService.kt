@@ -235,7 +235,10 @@ class BilingualImeService : InputMethodService() {
         renderQwertyRows()
         // Hold menus show as bubbles drawn over the keys, around the finger.
         val frame = android.widget.FrameLayout(this)
-        frame.addView(rootView)
+        frame.addView(
+            rootView,
+            android.widget.FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT)
+        )
         val bubbles = HoldBubbles(this)
         frame.addView(
             bubbles,

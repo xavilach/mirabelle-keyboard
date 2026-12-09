@@ -1,0 +1,92 @@
+# CLAUDE.md
+
+Rules for AI assistants working on **Mirabelle** (`com.mirabelle.keyboard`), an offline
+English/French Android keyboard with deterministic autocorrect. Target device: Pixel 7 Pro.
+`docs/SPEC.md` lists the requirements, `docs/FEATURES.md` where the code is,
+`docs/DEVELOPMENT.md` the commands.
+
+## Repository
+- Write about what the code is and does, never how it got there: no changelogs, dates,
+  "used to", "now", version-by-version notes or stories from testing, in docs, comments or
+  this file.
+- Never commit private data: no usage logs (`*.jsonl`, `mirabelle-usage-*`), no sentences
+  someone typed, no signing keys or passwords. A typo test case is a single word.
+- Signing: CI decodes `SIGNING_KEYSTORE_B64` and reads `SIGNING_KEYSTORE_PASSWORD`; the key
+  alias is read from the keystore. Never put a key, password or alias in the repo.
+
+## Keyboard
+- One keyboard: `EN` = English + QWERTY, `FR` = French + AZERTY; the top-left `EN`/`FR` key
+  switches both. Tap or swipe on the same keys (`SwipeFrameLayout`). No other modes, no drawn
+  pads.
+- Every key does one visible thing; no hidden zones. A two-word split is a chip only.
+- The keyboard body has one fixed height (`@dimen/kb_body_height`); nothing changes its size.
+- Top strip, one row: `EN`/`FR` at left, `✎` at right; between them suggestions while typing
+  (or accents, selection chips, autofill), next words after a space, the tool strip when `✎`
+  is on (all/copy/cut/paste/undo/redo/clip; `clip` shows the clipboard history, `‹` goes
+  back). No digits in the strip and no row is ever inserted between the strip and the keys.
+- Top-row letters show their digit small in the top-right corner and type it on long press.
+  In French, long press offers French accents only (à â é è ê ë î ï ô œ ù û ç, `ACCENTS_FR`);
+  English offers none.
+- Bottom row: symbols key (shows the mirabelle, small ☺ in its corner) `,` Space `.` Enter,
+  weights 1.5 / 1 / 5 / 1 / 1.5, with a 12dp gap under it for the system ⌄. ⇧ and ⌫ are 1.5
+  wide so key edges line up. Long press on the symbols key opens `EmojiPanel` in the body.
+- Space types on release; sliding on Space moves the cursor one character per step and types
+  nothing. A Space within 150 ms of a Space that typed a space is a bounce and is ignored.
+- Letter and bottom-row keys have no margins (the gap is an inset background): no dead zones.
+- Comma, period and letters act on press. Backspace deletes a whole emoji; held, it repeats,
+  then deletes whole words.
+- Look: dark only (keyboard and app), neutral greys, one blue accent (`kb_accent`), sans-serif,
+  rounded keys without outlines, darker modifier keys, Enter filled with the accent. Likely
+  next letters tint the key background towards blue. A small grey dot under `EN`/`FR` means
+  the field is logged.
+- Settings has a "Try it" card with the typing test (`TypingTest.kt`).
+
+## Corrections
+- Word engine in `engine/` (pure Kotlin, no Android): one weighted edit-distance trie search,
+  tap costs in key units, every constant in `TuningConfig`.
+- Space applies a correction only when the typed token is not a dictionary word, the
+  correction is within ±1 letter, beats the next one by `SPACE_MARGIN`, and is shown first
+  (`›word` in the strip and on Space). A `"typed"` chip keeps the raw typing. Backspace right
+  after a Space correction restores the typed word. A setting turns Space corrections off.
+- Space never corrects a word of the other language (adding an apostrophe or accents is
+  allowed), never removes a typed apostrophe, and never picks a correction when another is
+  closer to the taps by more than `SPACE_COST_SLACK`. English `i`/`i'm` get `›I`/`›I'm`.
+- The engine runs off the main thread; Space applies only a correction shown for the word as
+  typed. Keep per-keystroke main-thread work small.
+- Going back into a word (Backspace, tap, cursor) makes it the composing word again via
+  `setComposingRegion`; a selected single word gets chips that replace it. Words never change
+  without Space, a word-ending mark or a chip.
+- French context accents (`ContextAccents`): "a" + set phrase/infinitive -> "à",
+  "<avoir> du" + infinitive -> "dû", "là/par/partout/n'importe ou" and "d'ou" -> "où",
+  "bien sur" (no article after) and "<être>/pas sur que/de" -> "sûr". Offered like a Space
+  correction; it replaces the word before only if that word is still exactly as typed.
+- The space Space added is taken back before . , ) … (and ? ! : ; in English; French keeps
+  it). A word-ending mark accepts the correction shown on Space, then takes that space's place.
+- `AutocorrectCorpusTest` must not get worse. The dictionary script removes frequent
+  misspellings that wordfreq lists as words.
+
+## Next words
+- Static second-order Markov chain per language (`engine/NextWordModel.kt`,
+  `{en,fr}_next.txt` built in CI by `scripts/generate_bigrams.py` from Tatoeba). Context is
+  the last two words of the current sentence or line (`<s>` at its start).
+- After a space, up to 3 next words show in the strip (Settings can turn this off); a tap types
+  the word and its space, and a Space right after adds no second space.
+- While typing, likely followers get a capped bonus (`CONTEXT_WEIGHT`, `CONTEXT_MAX_BONUS`,
+  `CONTEXT_MAX_BONUS_COMPLETION`) and are offered as completions.
+- Series (`engine/Sequences.kt`): counting, ordinals, days, months, seasons continue.
+- Nothing is learnt on the phone.
+
+## Privacy and platform
+- No `INTERNET` permission, no telemetry.
+- Usage log on the phone only; never in password, email, URL, number, phone or incognito
+  fields; clipboard, emoji and autofill content never logged. Clipboard history is in memory
+  only and skips sensitive clips.
+- Password-manager inline autofill (Bitwarden) must keep working.
+- English and French dictionaries stay separate.
+- Prediction under 2 ms per keystroke.
+
+## Engineering
+- CI fails on ruff, ktlint, unit tests, engine coverage below 90% lines / 70% branches, and
+  Android lint errors.
+- Update `docs/SPEC.md` and `docs/FEATURES.md` with each change (`docs/USAGE_LOG.md` for new
+  log events). Bump `versionCode`/`versionName` in `app/build.gradle.kts`.

@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Settings section card: same greys as the keyboard's modifier keys. -->
+<shape xmlns:android="http://schemas.android.com/apk/res/android" android:shape="rectangle">
+    <solid android:color="@color/kb_mod_bg" />
+    <corners android:radius="14dp" />
+</shape>

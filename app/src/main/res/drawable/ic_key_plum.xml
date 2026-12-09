@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The mirabelle from the launcher icon, cropped to fit a key (the 123 key). Tinted in code. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="24dp"
+    android:height="24dp"
+    android:viewportWidth="56"
+    android:viewportHeight="56">
+    <group android:translateX="-27" android:translateY="-24.5">
+        <path
+            android:fillColor="#FFFFFFFF"
+            android:fillAlpha="0.6"
+            android:pathData="M56,37C60,27 70,24 77,27C73,35 64,39 56,37z" />
+        <path
+            android:strokeColor="#FFFFFFFF"
+            android:strokeWidth="2.6"
+            android:strokeLineCap="round"
+            android:pathData="M54,40C54,35 52.5,31 50,28" />
+        <path
+            android:fillColor="#FFFFFFFF"
+            android:pathData="M54,39a21,20.5 0,1 1,-0.01 0z" />
+    </group>
+</vector>

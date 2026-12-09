@@ -1,0 +1,252 @@
+<?xml version="1.0" encoding="utf-8"?>
+<ScrollView xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@+id/settingsScroll"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:fillViewport="true">
+
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:orientation="vertical"
+        android:paddingHorizontal="16dp"
+        android:paddingTop="24dp"
+        android:paddingBottom="32dp">
+
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:gravity="center_vertical"
+            android:orientation="horizontal">
+
+            <ImageView
+                android:layout_width="56dp"
+                android:layout_height="56dp"
+                android:contentDescription="@null"
+                android:src="@mipmap/ic_launcher" />
+
+            <LinearLayout
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_marginStart="12dp"
+                android:layout_weight="1"
+                android:orientation="vertical">
+
+                <TextView
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:fontFamily="sans-serif-medium"
+                    android:text="@string/app_name"
+                    android:textColor="@color/kb_text"
+                    android:textSize="22sp" />
+
+                <TextView
+                    android:id="@+id/txtVersion"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:textColor="@color/kb_subtext"
+                    android:textSize="13sp" />
+            </LinearLayout>
+        </LinearLayout>
+
+        <TextView
+            style="@style/SettingsSection"
+            android:layout_marginTop="20dp"
+            android:text="Keyboard" />
+
+        <LinearLayout style="@style/SettingsCard">
+
+            <TextView
+                android:id="@+id/txtImeStatus"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:textColor="@color/kb_text"
+                android:textSize="15sp" />
+
+            <Button
+                android:id="@+id/btnEnableIme"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="8dp"
+                android:text="Enable" />
+
+            <Button
+                android:id="@+id/btnSelectIme"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="8dp"
+                android:text="Switch keyboard" />
+
+        </LinearLayout>
+
+        <TextView
+            style="@style/SettingsSection"
+            android:layout_marginTop="16dp"
+            android:text="Typing" />
+
+        <LinearLayout style="@style/SettingsCard">
+
+            <androidx.appcompat.widget.SwitchCompat
+                android:id="@+id/switchSpaceAccepts"
+                style="@style/SettingsSwitch"
+                android:text="Space fixes typos" />
+
+            <TextView
+                style="@style/SettingsDesc"
+                android:text="Only words that aren't in the dictionary, and only the fix shown on Space." />
+
+            <androidx.appcompat.widget.SwitchCompat
+                android:id="@+id/switchHaptics"
+                style="@style/SettingsSwitch"
+                android:text="Vibrate on keys" />
+
+        </LinearLayout>
+
+        <TextView
+            style="@style/SettingsSection"
+            android:layout_marginTop="16dp"
+            android:text="Suggestions" />
+
+        <LinearLayout style="@style/SettingsCard">
+
+            <androidx.appcompat.widget.SwitchCompat
+                android:id="@+id/switchNextWords"
+                style="@style/SettingsSwitch"
+                android:text="Next-word suggestions" />
+
+            <androidx.appcompat.widget.SwitchCompat
+                android:id="@+id/switchNextLetters"
+                style="@style/SettingsSwitch"
+                android:text="Highlight likely next letters" />
+
+        </LinearLayout>
+
+        <TextView
+            style="@style/SettingsSection"
+            android:layout_marginTop="16dp"
+            android:id="@+id/txtTrySection"
+            android:text="Typing test" />
+
+        <LinearLayout style="@style/SettingsCard">
+
+            <TextView
+                android:id="@+id/txtTarget"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:textIsSelectable="true"
+                android:textSize="18sp"
+                android:textStyle="bold" />
+
+            <EditText
+                android:id="@+id/etTestArea"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="8dp"
+                android:gravity="top|start"
+                android:hint="Type it here"
+                android:inputType="textMultiLine|textCapSentences"
+                android:minLines="2"
+                android:padding="12dp" />
+
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="8dp"
+                android:orientation="horizontal">
+
+                <Button
+                    android:id="@+id/btnTestLang"
+                    style="@style/SettingsTextButton"
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:layout_weight="1"
+                    android:text="English" />
+
+                <Button
+                    android:id="@+id/btnTestNext"
+                    style="@style/SettingsTextButton"
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:layout_weight="1"
+                    android:text="New sentence" />
+
+                <Button
+                    android:id="@+id/btnTestDone"
+                    style="@style/SettingsTextButton"
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:layout_weight="1"
+                    android:text="Done" />
+            </LinearLayout>
+
+            <TextView
+                android:id="@+id/txtResult"
+                style="@style/SettingsDesc"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content" />
+
+        </LinearLayout>
+
+        <TextView
+            style="@style/SettingsSection"
+            android:layout_marginTop="16dp"
+            android:text="Usage log" />
+
+        <LinearLayout style="@style/SettingsCard">
+
+            <androidx.appcompat.widget.SwitchCompat
+                android:id="@+id/switchLog"
+                style="@style/SettingsSwitch"
+                android:text="Keep a usage log" />
+
+            <TextView
+                style="@style/SettingsDesc"
+                android:text="Stays on this phone. Off in password, email and number fields. The dot under EN/FR means it's on." />
+
+            <TextView
+                android:id="@+id/txtLogSize"
+                style="@style/SettingsDesc"
+                android:layout_marginTop="10dp" />
+
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="8dp"
+                android:layout_marginHorizontal="-3dp"
+                android:orientation="horizontal">
+
+                <Button
+                    android:id="@+id/btnShareLog"
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:layout_weight="1"
+                    android:layout_marginHorizontal="3dp"
+                    android:text="Share" />
+
+                <Button
+                    android:id="@+id/btnSaveLog"
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:layout_weight="1"
+                    android:layout_marginHorizontal="3dp"
+                    android:text="Save" />
+
+                <Button
+                    android:id="@+id/btnCopyLog"
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:layout_weight="1"
+                    android:layout_marginHorizontal="3dp"
+                    android:text="Copy" />
+
+            </LinearLayout>
+
+            <Button
+                android:id="@+id/btnDeleteLog"
+                style="@style/SettingsTextButton"
+                android:text="Delete" />
+
+        </LinearLayout>
+
+    </LinearLayout>
+</ScrollView>

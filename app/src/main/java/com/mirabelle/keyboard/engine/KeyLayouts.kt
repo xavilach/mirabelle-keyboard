@@ -1,0 +1,74 @@
+package com.mirabelle.keyboard.engine
+
+object KeyLayouts {
+    val QWERTY = listOf(
+        listOf("q", "w", "e", "r", "t", "y", "u", "i", "o", "p"),
+        listOf("a", "s", "d", "f", "g", "h", "j", "k", "l", "'"),
+        listOf("⇧", "z", "x", "c", "v", "b", "n", "m", "⌫")
+    )
+
+    val AZERTY = listOf(
+        listOf("a", "z", "e", "r", "t", "y", "u", "i", "o", "p"),
+        listOf("q", "s", "d", "f", "g", "h", "j", "k", "l", "m"),
+        listOf("⇧", "w", "x", "c", "v", "b", "n", "'", "⌫")
+    )
+
+    val SYMBOLS_123 = listOf(
+        listOf("1", "2", "3", "4", "5", "6", "7", "8", "9", "0"),
+        listOf("@", "#", "$", "_", "&", "-", "+", "(", ")", "/"),
+        listOf("#+=", "*", "\"", "'", ":", ";", "!", "?", "⌫")
+    )
+
+    val SYMBOLS_MORE = listOf(
+        listOf("~", "`", "|", "•", "√", "π", "÷", "×", "¶", "∆"),
+        listOf("€", "£", "¥", "^", "°", "=", "{", "}", "\\", "%"),
+        listOf("123", "©", "®", "™", "✓", "[", "]", "<", "⌫")
+    )
+
+    val NUMBER_ROW = listOf("1", "2", "3", "4", "5", "6", "7", "8", "9", "0")
+
+    /**
+     * Long-press accents, French only (shown as small hints on the key). Only letters French
+     * writes: no ñ, ä, ö, ü, ÿ, æ. English shows none; the dictionary still turns "cafe" into
+     * "café" as a suggestion.
+     */
+    val ACCENTS_FR = mapOf(
+        'a' to "àâ",
+        'e' to "éèêë",
+        'i' to "îï",
+        'o' to "ôœ",
+        'u' to "ùû",
+        'c' to "ç"
+    )
+
+    /** Digit on long-press for each top-row letter (q/a .. p -> 1 .. 0). */
+    fun topRowDigit(row: List<String>, key: String): Char? {
+        val i = row.indexOf(key)
+        return if (i in 0..9) "1234567890"[i] else null
+    }
+}
+
+/**
+ * Key centres in key units (x: key widths, y: rows) for a letter layout, laid out like the
+ * keyboard draws it: 9-key letter rows get half a key of margin each side, ⇧ and ⌫ are 1.4 wide.
+ * Used when no real key positions are known yet, and by tests.
+ */
+object KeyGeometry {
+    fun centers(rows: List<List<String>>): Map<Char, Pair<Float, Float>> {
+        val out = HashMap<Char, Pair<Float, Float>>()
+        val total = rows.first().size.toFloat()
+        rows.forEachIndexed { r, keys ->
+            val weights = keys.map { if (it in setOf("⇧", "⌫")) 1.4f else 1f }
+            val halfOffset = keys.size == 9 && keys.all { it.length == 1 && it[0].isLetter() }
+            val rowWidth = weights.sum() + if (halfOffset) 1f else 0f
+            val scale = total / rowWidth
+            var x = if (halfOffset) 0.5f * scale else 0f
+            keys.forEachIndexed { i, k ->
+                val w = weights[i] * scale
+                if (k.length == 1 && k[0].isLetter()) out[k[0]] = (x + w / 2f) to (r + 0.5f)
+                x += w
+            }
+        }
+        return out
+    }
+}

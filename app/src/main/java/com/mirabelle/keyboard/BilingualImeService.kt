@@ -55,7 +55,7 @@ class BilingualImeService : InputMethodService() {
     private enum class StripMode { NONE, WORDS, SWIPE, PUNCTUATION, ALTERNATES, SELECTION, NEXT }
 
     /** What ✎ shows in the strip instead of suggestions; the keys never change. */
-    private enum class ToolPage { OFF, TOOLS, CLIPS }
+    private enum class ToolPage { OFF, CLIPS }
 
     private val serviceScope = CoroutineScope(SupervisorJob() + Dispatchers.Main)
     private lateinit var dictionaryManager: DictionaryManager
@@ -129,14 +129,12 @@ class BilingualImeService : InputMethodService() {
     private var revertedWord: String? = null
 
     private lateinit var rootView: View
-    private lateinit var btnLangToggle: Button
     private lateinit var btnSymbols: KeyButton
     private var emojiPanel: EmojiPanel? = null
     private lateinit var btnSpace: Button
     private lateinit var btnEnter: Button
     private lateinit var suggestionContainer: LinearLayout
     private lateinit var row1: LinearLayout
-    private lateinit var btnEditToggle: Button
     private lateinit var row2: LinearLayout
     private lateinit var row3: LinearLayout
 
@@ -171,15 +169,12 @@ class BilingualImeService : InputMethodService() {
             insets
         }
 
-        btnLangToggle = rootView.findViewById(R.id.btnLangToggle)
         btnSymbols = rootView.findViewById(R.id.btnSymbols)
         btnSpace = rootView.findViewById(R.id.btnSpace)
         btnEnter = rootView.findViewById(R.id.btnEnter)
         suggestionContainer = rootView.findViewById(R.id.suggestionContainer)
         chipsInStrip = -1
         row1 = rootView.findViewById(R.id.row1)
-        btnEditToggle = rootView.findViewById(R.id.btnEditToggle)
-        bindEditRow()
         row2 = rootView.findViewById(R.id.row2)
         row3 = rootView.findViewById(R.id.row3)
         insetBottomRow(rootView.findViewById(R.id.row4))
@@ -190,12 +185,6 @@ class BilingualImeService : InputMethodService() {
         letterArea.onSwipeStart = { onSwipeStart() }
         letterArea.onSwipe = { points -> onSwipe(points) }
         letterArea.onFlick = { x, y -> onFlick(x, y) }
-
-        // One key for language and layout together: EN = QWERTY, FR = AZERTY.
-        btnLangToggle.setOnClickListener {
-            tap(it)
-            switchLanguage()
-        }
 
         btnSymbols.setOnClickListener {
             commitActiveComposing("symbols")
@@ -216,12 +205,14 @@ class BilingualImeService : InputMethodService() {
         onPress(rootView.findViewById(R.id.btnComma)) { v, _ -> tap(v); commitPunctuation(",") }
         onPress(rootView.findViewById(R.id.btnPeriod)) { v, _ -> tap(v); commitPunctuation(".") }
 
-        // Emoji: the panel takes the keyboard body's place, at the same height.
+        // Emoji: the panel takes the place of the keys and the strip, at the same height.
         val panel = EmojiPanel(
             this,
             recents = { emojiRecents() },
             onEmoji = { commitEmoji(it) },
             onBackspace = { deleteBeforeCursor() },
+            onEnter = { handleEnter() },
+            enterLabel = { enterLabel(currentInputEditorInfo) },
             onClose = { showEmojiPanel(false) },
             haptic = { tap(it) }
         ).apply { visibility = View.GONE }
@@ -242,8 +233,19 @@ class BilingualImeService : InputMethodService() {
         updateLetterArea()
         updateLangLabel()
         renderQwertyRows()
-        return rootView
+        // Hold menus show as bubbles drawn over the keys, around the finger.
+        val frame = android.widget.FrameLayout(this)
+        frame.addView(rootView)
+        val bubbles = HoldBubbles(this)
+        frame.addView(
+            bubbles,
+            android.widget.FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT)
+        )
+        holdBubbles = bubbles
+        return frame
     }
+
+    private var holdBubbles: HoldBubbles? = null
 
     override fun onStartInputView(info: EditorInfo?, restarting: Boolean) {
         super.onStartInputView(info, restarting)
@@ -446,7 +448,7 @@ class BilingualImeService : InputMethodService() {
 
     private fun setFrench(french: Boolean) {
         isFrench = french
-        if (!::btnLangToggle.isInitialized) return
+        if (!::btnSpace.isInitialized) return
         updateLangLabel()
         btnEnter.text = enterLabel(currentInputEditorInfo)
         fullKeyPage = FullKeyPage.LETTERS
@@ -562,15 +564,22 @@ class BilingualImeService : InputMethodService() {
     }
 
     /**
-     * The language button shows a small grey dot under EN/FR while this field is being
-     * logged, so logging is never hidden. The label itself stays centred.
+     * Space names the language when it has no correction to show: "◂ EN ▸", with a grey dot
+     * after EN/FR while this field is being logged, so logging is never hidden.
      */
-    private fun updateLangLabel() {
-        if (!::btnLangToggle.isInitialized) return
-        btnLangToggle.text = if (isFrench) "FR" else "EN"
-        val dot = if (logger.active) R.drawable.log_dot else 0
-        btnLangToggle.setCompoundDrawablesRelativeWithIntrinsicBounds(0, 0, 0, dot)
-        btnLangToggle.compoundDrawablePadding = if (logger.active) (2 * resources.displayMetrics.density).toInt() else 0
+    private fun updateLangLabel() = refreshSpaceLabel()
+
+    private fun refreshSpaceLabel() {
+        if (!::btnSpace.isInitialized) return
+        val correction = if (stripMode == StripMode.WORDS) stripWords.getOrNull(autoIndex) else null
+        if (correction != null) {
+            btnSpace.text = "␣ ›$correction"
+            btnSpace.setTextColor(getColor(R.color.kb_accent))
+        } else {
+            val lang = if (isFrench) "FR" else "EN"
+            btnSpace.text = if (logger.active) "◂   $lang •   ▸" else "◂   $lang   ▸"
+            btnSpace.setTextColor(getColor(R.color.kb_subtext))
+        }
     }
 
     override fun onFinishInput() {
@@ -642,6 +651,7 @@ class BilingualImeService : InputMethodService() {
                     btn.text = ""
                     btn.iconScale = 0.55f
                     btn.centerIcon = shiftIcon()
+                    btn.cornerHint = "✎" // held: edit actions
                 }
 
                 if (fullKeyPage == FullKeyPage.LETTERS && rawKey.length == 1 && rawKey[0].isLetter()) {
@@ -1152,9 +1162,9 @@ class BilingualImeService : InputMethodService() {
 
     /**
      * Backspace: a press deletes a character; held, it repeats, then deletes whole words. A
-     * slide left selects whole words back from the cursor (one more every
-     * [BACKSPACE_SWIPE_STEP_DP]), and lifting the finger deletes the selection; sliding back to
-     * the start selects nothing.
+     * slide left deletes whole words back from the cursor, one more every
+     * [BACKSPACE_SWIPE_STEP_DP]: the further left, the more words go. Sliding back right
+     * types them back, one per step; back at the start, nothing is deleted.
      */
     @SuppressLint("ClickableViewAccessibility")
     private fun attachBackspaceRepeat(btn: Button) {
@@ -1163,16 +1173,16 @@ class BilingualImeService : InputMethodService() {
         val step = BACKSPACE_SWIPE_STEP_DP * density
         var downX = 0f
         var swiping = false
-        var cursor = 0
+        var before = ""
         var starts = IntArray(0)
-        var selected = 0
+        var deleted = 0
         btn.setOnTouchListener { view, event ->
             when (event.actionMasked) {
                 MotionEvent.ACTION_DOWN -> {
                     view.isPressed = true
                     downX = event.x
                     swiping = false
-                    selected = 0
+                    deleted = 0
                     tap(view)
                     startBackspaceRepeat(btn)
                 }
@@ -1186,16 +1196,22 @@ class BilingualImeService : InputMethodService() {
                             commitActiveComposing("backspace_swipe")
                             swiping = true
                             backspaceSelecting = true
-                            cursor = extracted.startOffset + extracted.selectionStart
-                            starts = wordStartsBefore(ic.getTextBeforeCursor(BACKSPACE_SWIPE_CHARS, 0)?.toString().orEmpty())
+                            before = ic.getTextBeforeCursor(BACKSPACE_SWIPE_CHARS, 0)?.toString().orEmpty()
+                            starts = wordStartsBefore(before)
                         }
                     }
                     if (swiping) {
                         val n = if (dx <= slop) 0 else minOf(starts.size, ((dx - slop) / step).toInt() + 1)
-                        if (n != selected) {
-                            selected = n
-                            val back = if (n == 0) 0 else starts[n - 1]
-                            currentInputConnection?.setSelection(cursor - back, cursor)
+                        if (n != deleted) {
+                            val gone = if (deleted == 0) 0 else starts[deleted - 1]
+                            val target = if (n == 0) 0 else starts[n - 1]
+                            val ic = currentInputConnection
+                            if (target > gone) {
+                                ic?.deleteSurroundingText(target - gone, 0)
+                            } else {
+                                ic?.commitText(before.substring(before.length - gone, before.length - target), 1)
+                            }
+                            deleted = n
                             tap(view)
                         }
                     }
@@ -1206,13 +1222,7 @@ class BilingualImeService : InputMethodService() {
                     if (swiping) {
                         swiping = false
                         backspaceSelecting = false
-                        val ic = currentInputConnection
-                        if (selected > 0 && event.actionMasked == MotionEvent.ACTION_UP) {
-                            logger.log("word_delete") { put("swipe", selected) }
-                            ic?.commitText("", 1)
-                        } else {
-                            ic?.setSelection(cursor, cursor)
-                        }
+                        if (deleted > 0) logger.log("word_delete") { put("swipe", deleted) }
                         clearSuggestions()
                     }
                 }
@@ -1221,7 +1231,7 @@ class BilingualImeService : InputMethodService() {
         }
     }
 
-    /** True while a slide on Backspace is selecting words: the selection is not the user's. */
+    /** True while a slide on Backspace is deleting words: those cursor moves are not the user's. */
     private var backspaceSelecting = false
 
     /**
@@ -1429,12 +1439,24 @@ class BilingualImeService : InputMethodService() {
         activeChipIndex = 0
     }
 
-    /** Shows the emoji panel in place of the keys (same height), or brings the keys back. */
+    /** Shows the emoji panel in place of the keys and the strip (same height), or brings them back. */
     private fun showEmojiPanel(show: Boolean) {
         val panel = emojiPanel ?: return
         if (show == (panel.visibility == View.VISIBLE)) return
         rootView.findViewById<View>(R.id.qwertyContainer).visibility = if (show) View.INVISIBLE else View.VISIBLE
         panel.visibility = if (show) View.VISIBLE else View.GONE
+        // The strip hides and the panel grows into its place: the keyboard keeps its height.
+        val strip = rootView.findViewById<View>(R.id.strip)
+        val divider = rootView.findViewById<View>(R.id.stripDivider)
+        strip.visibility = if (show) View.GONE else View.VISIBLE
+        divider.visibility = strip.visibility
+        val body = rootView.findViewById<View>(R.id.keyboardBody)
+        val bodyParams = body.layoutParams as ViewGroup.MarginLayoutParams
+        val stripParams = strip.layoutParams as ViewGroup.MarginLayoutParams
+        val baseHeight = resources.getDimensionPixelSize(R.dimen.kb_body_height)
+        bodyParams.height = if (show) baseHeight + stripParams.height + divider.layoutParams.height else baseHeight
+        bodyParams.bottomMargin = if (show) stripParams.bottomMargin else 0
+        body.layoutParams = bodyParams
         clearSuggestions()
         if (show) panel.open()
         logger.log("emoji_panel") { put("open", show) }
@@ -1614,17 +1636,8 @@ class BilingualImeService : InputMethodService() {
             }
             chipsInStrip = if (toolPage == ToolPage.OFF && count > 0) count else -1
         }
-        if (::btnSpace.isInitialized) {
-            // The Space key says what it will type when it is about to apply a correction.
-            val correction = if (stripMode == StripMode.WORDS) stripWords.getOrNull(autoIndex) else null
-            if (correction != null) {
-                btnSpace.text = "␣ ›$correction"
-                btnSpace.setTextColor(getColor(R.color.kb_accent))
-            } else {
-                btnSpace.text = "◂   ▸"
-                btnSpace.setTextColor(getColor(R.color.kb_subtext))
-            }
-        }
+        // The Space key says what it will type when it is about to apply a correction.
+        refreshSpaceLabel()
     }
 
     /** Pooled chips now in the strip and nothing else, or -1. */
@@ -1723,18 +1736,21 @@ class BilingualImeService : InputMethodService() {
 
     // --- Hold, then swipe: a key held still shows its menu in the strip; the swipe picks ---
 
-    private fun showHoldHint(text: String) {
+    /** Shows [choices] as bubbles around the finger at ([x], [y]) in [key]'s coordinates. */
+    private fun showHoldBubbles(key: View, x: Float, y: Float, choices: Map<Char, String>) {
         if (haptics) rootView.performHapticFeedback(HapticFeedbackConstants.LONG_PRESS)
-        suggestionContainer.removeAllViews()
-        chipsInStrip = -1
-        suggestionContainer.addView(
-            stripButton(text, R.color.kb_accent) {}.apply {
-                layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.MATCH_PARENT, 1f)
-            }
-        )
+        val bubbles = holdBubbles ?: return
+        val keyAt = IntArray(2)
+        val overlayAt = IntArray(2)
+        key.getLocationInWindow(keyAt)
+        bubbles.getLocationInWindow(overlayAt)
+        bubbles.show(keyAt[0] - overlayAt[0] + x, keyAt[1] - overlayAt[1] + y, choices)
     }
 
-    /** Direction of a slide (dx, dy) longer than [min]: 'u' up, 'e' up-right, 'r' right, 'd' down, 'l' left; null if shorter. */
+    /**
+     * Direction of a slide (dx, dy) longer than [min]: 'u' up, 'e' up-right, 'r' right,
+     * 'f' down-right, 'd' down, 'l' left; null if shorter.
+     */
     private fun holdDirection(dx: Float, dy: Float, min: Float): Char? {
         if (kotlin.math.hypot(dx, dy) < min) return null
         val angle = Math.toDegrees(kotlin.math.atan2(-dy.toDouble(), dx.toDouble()))
@@ -1742,14 +1758,16 @@ class BilingualImeService : InputMethodService() {
             angle >= 157.5 || angle < -135 -> 'l'
             angle >= 67.5 -> 'u' // up-left counts as up: Shift sits at the left edge
             angle >= 22.5 -> 'e'
-            angle >= -45 -> 'r'
+            angle >= -22.5 -> 'r'
+            angle >= -67.5 -> 'f'
             else -> 'd'
         }
     }
 
     /**
-     * Shift: a tap cycles one capital, caps lock, off. Held still, the strip shows
-     * "↑ all ↗ copy → paste ↓ undo" and a slide that way does it on release.
+     * Shift: a tap cycles one capital, caps lock, off. Held still, bubbles around the finger
+     * offer ↑ all, ↗ copy, → paste, ↘ clipboard history, ↓ undo; a slide picks one, done on
+     * release. The ✎ in its corner says so.
      */
     @SuppressLint("ClickableViewAccessibility")
     private fun attachShift(btn: Button) {
@@ -1759,7 +1777,7 @@ class BilingualImeService : InputMethodService() {
         var held = false
         val hold = Runnable {
             held = true
-            showHoldHint("↑ all   ↗ copy   → paste   ↓ undo")
+            showHoldBubbles(btn, downX, downY, SHIFT_HOLD.mapValues { (_, name) -> tools.first { it.name == name }.label })
         }
         btn.setOnTouchListener { view, event ->
             when (event.actionMasked) {
@@ -1771,7 +1789,9 @@ class BilingualImeService : InputMethodService() {
                     tap(view)
                     longPressHandler.postDelayed(hold, TuningConfig.LONG_PRESS_MS)
                 }
-                MotionEvent.ACTION_MOVE -> if (!held && kotlin.math.hypot(event.x - downX, event.y - downY) > min) {
+                MotionEvent.ACTION_MOVE -> if (held) {
+                    holdBubbles?.point(holdDirection(event.x - downX, event.y - downY, min)?.takeIf { it in SHIFT_HOLD })
+                } else if (kotlin.math.hypot(event.x - downX, event.y - downY) > min) {
                     longPressHandler.removeCallbacks(hold)
                 }
                 MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> {
@@ -1780,14 +1800,8 @@ class BilingualImeService : InputMethodService() {
                     val up = event.actionMasked == MotionEvent.ACTION_UP
                     if (held) {
                         held = false
-                        val name = when (if (up) holdDirection(event.x - downX, event.y - downY, min) else null) {
-                            'u' -> "select_all"
-                            'e' -> "copy"
-                            'r' -> "paste"
-                            'd' -> "undo"
-                            else -> null
-                        }
-                        clearSuggestions()
+                        holdBubbles?.hide()
+                        val name = (if (up) holdDirection(event.x - downX, event.y - downY, min) else null)?.let { SHIFT_HOLD[it] }
                         val tool = tools.firstOrNull { it.name == name }
                         if (tool != null) {
                             commitActiveComposing("edit")
@@ -1810,9 +1824,8 @@ class BilingualImeService : InputMethodService() {
     /**
      * Space: a tap types a space when the finger lifts (wherever it lifts, so a thumb that
      * drifts still counts); a slide left or right moves the cursor one character per step
-     * instead, and types nothing. The Space key shows ◂ ▸ to say so. Held still, the strip
-     * shows "↑ EN/FR ↓ log": a slide up switches the language, down turns the usage log on
-     * or off, on release; a held Space types nothing.
+     * instead, and types nothing. The Space key shows ◂ ▸ to say so. Held still, bubbles
+     * offer ↑ the other language and ↓ log on/off, done on release; a held Space types nothing.
      */
     @SuppressLint("ClickableViewAccessibility")
     private fun attachSpace(btn: Button) {
@@ -1826,7 +1839,12 @@ class BilingualImeService : InputMethodService() {
         var held = false
         val hold = Runnable {
             held = true
-            showHoldHint("↑ " + (if (isFrench) "EN" else "FR") + "      ↓ log " + (if (logger.enabledInSettings) "off" else "on"))
+            showHoldBubbles(
+                btn,
+                downX,
+                downY,
+                mapOf('u' to (if (isFrench) "EN" else "FR"), 'd' to (if (logger.enabledInSettings) "log off" else "log on"))
+            )
         }
         btn.setOnTouchListener { view, event ->
             when (event.actionMasked) {
@@ -1842,7 +1860,17 @@ class BilingualImeService : InputMethodService() {
                 }
                 MotionEvent.ACTION_MOVE -> {
                     val dx = event.x - downX
-                    if (held) return@setOnTouchListener true
+                    if (held) {
+                        val dy = event.y - downY
+                        holdBubbles?.point(
+                            when {
+                                dy < -slop -> 'u'
+                                dy > slop -> 'd'
+                                else -> null
+                            }
+                        )
+                        return@setOnTouchListener true
+                    }
                     if (kotlin.math.hypot(dx, event.y - downY) > slop) longPressHandler.removeCallbacks(hold)
                     if (!sliding && kotlin.math.abs(dx) > slop) {
                         sliding = true
@@ -1868,7 +1896,7 @@ class BilingualImeService : InputMethodService() {
                     if (held) {
                         held = false
                         val dy = event.y - downY
-                        clearSuggestions()
+                        holdBubbles?.hide()
                         when {
                             dy < -slop -> switchLanguage()
                             dy > slop -> toggleLog()
@@ -1892,7 +1920,7 @@ class BilingualImeService : InputMethodService() {
                 MotionEvent.ACTION_CANCEL -> {
                     view.isPressed = false
                     longPressHandler.removeCallbacks(hold)
-                    if (held) clearSuggestions()
+                    holdBubbles?.hide()
                     held = false
                 }
             }
@@ -1908,32 +1936,19 @@ class BilingualImeService : InputMethodService() {
         listOf(
             Tool("all", "select_all") { currentInputConnection?.performContextMenuAction(android.R.id.selectAll) },
             Tool("copy", "copy") { currentInputConnection?.performContextMenuAction(android.R.id.copy) },
-            Tool("cut", "cut") { currentInputConnection?.performContextMenuAction(android.R.id.cut) },
             Tool("paste", "paste") {
                 suppressReopenOnce = true
                 currentInputConnection?.performContextMenuAction(android.R.id.paste)
             },
             Tool("undo", "undo") { sendCtrlKey(KeyEvent.KEYCODE_Z, shift = false) },
-            Tool("redo", "redo") { sendCtrlKey(KeyEvent.KEYCODE_Z, shift = true) },
             Tool("clip", "clipboard") { showClipboardHistory() }
         )
     }
 
-    private fun bindEditRow() {
-        btnEditToggle.setOnClickListener {
-            tap(it)
-            setToolPage(if (toolPage == ToolPage.OFF) ToolPage.TOOLS else ToolPage.OFF)
-            logger.log("tools") { put("shown", toolPage != ToolPage.OFF) }
-        }
-    }
-
     private fun setToolPage(page: ToolPage, render: Boolean = true) {
         toolPage = page
-        if (!::btnEditToggle.isInitialized) return
-        val on = page != ToolPage.OFF
-        btnEditToggle.setTextColor(getColor(if (on) R.color.kb_accent else R.color.kb_subtext))
-        btnEditToggle.setBackgroundResource(if (on) R.drawable.chip_active_bg else R.drawable.chip_bg)
-        if (render && !on && stripMode == StripMode.NONE) {
+        if (!::btnSpace.isInitialized) return
+        if (render && page == ToolPage.OFF && stripMode == StripMode.NONE) {
             clearSuggestions() // next words come back
         } else if (render) {
             renderChips()
@@ -1991,24 +2006,11 @@ class BilingualImeService : InputMethodService() {
             setOnClickListener(onClick)
         }
 
-    /** The tool strip, or the clipboard history that its "clip" tool opens. */
+    /** The clipboard history (Shift held, slid down-right). */
     private fun renderTools() {
-        if (toolPage == ToolPage.TOOLS) {
-            for (tool in tools) {
-                addToStrip(
-                    stripButton(tool.label, R.color.kb_text) { v ->
-                        tap(v)
-                        commitActiveComposing("edit")
-                        logger.log("edit") { put("action", tool.name) }
-                        tool.action()
-                    }
-                )
-            }
-            return
-        }
-        // Clipboard history: "‹" goes back to the tools; a clip pastes it and goes back too.
+        // "‹" closes it; a clip pastes it and closes it too.
         addToStrip(
-            stripButton("‹", R.color.kb_subtext) { v -> tap(v); setToolPage(ToolPage.TOOLS) }.apply {
+            stripButton("‹", R.color.kb_subtext) { v -> tap(v); setToolPage(ToolPage.OFF) }.apply {
                 layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.MATCH_PARENT, 0.5f)
             }
         )
@@ -2030,7 +2032,7 @@ class BilingualImeService : InputMethodService() {
                     suppressReopenOnce = true
                     currentInputConnection?.commitText(full, 1)
                     logger.log("edit") { put("action", "clip_paste") }
-                    setToolPage(ToolPage.TOOLS)
+                    setToolPage(ToolPage.OFF)
                 }
             )
         }
@@ -2113,6 +2115,9 @@ class BilingualImeService : InputMethodService() {
         private val NO_SPACE_BEFORE_EN = setOf("?", "!", ":", ";")
 
         /** Keys drawn darker than letters. */
+        /** Shift held, then slid: direction -> tool name. */
+        private val SHIFT_HOLD = mapOf('u' to "select_all", 'e' to "copy", 'r' to "paste", 'f' to "clipboard", 'd' to "undo")
+
         private val MOD_KEYS = setOf("⇧", "⌫", "#+=", "123", "ABC")
 
         /** Next-letter tint: how many shades, the strongest blend towards the accent, the least probability shown. */

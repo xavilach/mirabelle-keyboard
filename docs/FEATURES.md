@@ -8,12 +8,12 @@ What the keyboard does and where the code is. Paths are under
 | Feature | Behaviour | Code |
 |---|---|---|
 | QWERTY / AZERTY | English uses QWERTY, French uses AZERTY. Rows are built in code. | `KeyLayouts.kt`, `renderQwertyRows()` |
-| `EN`/`FR` key | Switches language, dictionary and layout. A grey dot under it means the field is logged (the log is off by default). | `setFrench()`, `updateLangLabel()` |
-| Strip | Under the keys. `EN`/`FR` on the left, `✎` on the right. In between: suggestions while typing, next words after a space, tools when `✎` is on. | `keyboard_root.xml`, `renderChips()` |
-| Fixed height | The body is always 228dp. Nothing in the keyboard changes its size. | `dimens.xml` (`kb_body_height`) |
+| `EN`/`FR` | Shown on Space (`◂ EN ▸`); hold Space and slide up to switch language, dictionary and layout. A `•` after it means the field is logged (the log is off by default). | `setFrench()`, `refreshSpaceLabel()` |
+| Strip | Under the keys, the full width: suggestions while typing, next words after a space, or the clipboard history. | `keyboard_root.xml`, `renderChips()` |
+| Fixed height | The body is always 236dp, the strip 44dp. Nothing in the keyboard changes its size. | `dimens.xml` (`kb_body_height`) |
 | Bottom row | Symbols (the mirabelle) `,` Space `.` Enter, lined up with the keys above, with a 12dp gap under it for the system ⌄. | `layout_qwerty_azerty.xml` |
 | No dead zones | Keys fill their cells; the gap between keys is drawn, not empty. A tap between two keys goes to one of them. | `insetKey()`, `insetBottomRow()` |
-| Emoji | Long-press the mirabelle key (it shows a small ☺ in its corner). The panel replaces the keys at the same height; category buttons fill a column on each side (1.5 keys wide), with ABC at bottom left and ⌫ at bottom right; the emoji grid is in the middle. Recents stay on the phone and aren't logged. | `EmojiPanel.kt`, `showEmojiPanel()` |
+| Emoji | Long-press the mirabelle key (it shows a small ☺ in its corner). The panel covers the keys and the strip, so the keyboard keeps its height. The mirabelle key (back to letters), ⌫ and Enter stay where they are; the emoji grid is in the middle; categories fill the rest of the side columns (3 left, 2 right) and the strip's row (3). Recents stay on the phone and aren't logged. | `EmojiPanel.kt`, `showEmojiPanel()` |
 | Symbols | `123` and `#+=` pages. | `KeyLayouts.SYMBOLS_123`, `SYMBOLS_MORE` |
 | Enter | Shows and does the field's action (Send, Search, Go, Next, Done) or a new line. | `enterLabel()`, `handleEnter()` |
 | Look | Dark greys, one mirabelle-gold accent, rounded keys. The symbols key shows the mirabelle in its colours. Dark only. | `colors.xml`, `styles.xml` |
@@ -24,14 +24,14 @@ What the keyboard does and where the code is. Paths are under
 | Feature | Behaviour | Code |
 |---|---|---|
 | Taps | Letters, comma and period type on press. Each tap's position goes to the engine in key units. | `onQwertyCharTouch()`, `KeyCoordinateTracker.kt` |
-| Space | Types on release. Slide left or right on it to move the cursor (one character per ~9dp); it shows `◂ ▸`. A second press within 150 ms is ignored. | `attachSpace()` |
+| Space | Types on release. Slide left or right on it to move the cursor (one character per ~9dp); it shows `◂ EN ▸` or `◂ FR ▸`. A second press within 150 ms is ignored. | `attachSpace()` |
 | Swipe | Slide from a letter to swipe a word. The first match is typed, the rest are chips. | `SwipeFrameLayout.kt`, `predictSwipe()` |
-| Hold, then slide | Hold Space still: the strip shows the choices; slide up to switch language, down to turn the usage log on or off. Hold Shift still: slide up for select all, up-right for copy, right for paste, down for undo. Released without a slide, nothing happens. | `attachSpace()`, `attachShift()`, `holdDirection()` |
+| Hold, then slide | A held key shows its choices as bubbles around the finger; the one the slide points at fills gold. Hold Space: up switches language, down turns the usage log on or off. Hold Shift (small ✎ in its corner): up select all, up-right copy, right paste, down-right clipboard history, down undo. Released without a slide, nothing happens. | `HoldBubbles.kt`, `attachSpace()`, `attachShift()`, `holdDirection()` |
 | Shift | A drawn arrow: outline when off, filled gold for one capital, filled gold with a bar for caps lock. Tap for one capital, again for caps lock, again for off. Capital at sentence start when the field asks for it. | `shiftState`, `updateAutoCaps()` |
 | Inside a word | With the cursor inside a word, the strip suggests for the whole word and a tap replaces it. Typing there types plainly (no Space correction on part of a word). | `suggestForWordAroundCursor()`, `letterAfterCursor()` |
 | Long press | Hints sit small in the key's top-right corner; the letter stays centred (`KeyButton`). A short flick up (straight, up-left or up-right) types the first corner character at once (`onFlick()`, `SwipeFrameLayout.isFlick()`, `FLICK_MAX_KEYS`). In French, letters give their accents (à â é è ê ë î ï ô œ ù û ç). English has none. | `alternatesFor()`, `ACCENTS_FR` |
 | Key tint | Likely next letters get a key tinted towards gold. Looks only; touch areas don't change. | `updateNextLetterHints()` |
-| Backspace | Deletes one character (a whole emoji). Held, it repeats, then deletes whole words (`⌫w`). Slide left: whole words back from the cursor are selected, one more every 24dp; lifting deletes them, sliding back cancels. | `startBackspaceRepeat()`, `attachBackspaceRepeat()` |
+| Backspace | Deletes one character (a whole emoji). Held, it repeats, then deletes whole words (`⌫w`). Slide left: whole words back from the cursor are deleted, one more every 24dp; sliding back right types them back. | `startBackspaceRepeat()`, `attachBackspaceRepeat()` |
 | Haptics | A light tick per key. Can be turned off. | `tap()` |
 | Speed | Suggestions are computed on a background thread; keys never wait for them. | `refreshWordSuggestions()` |
 
@@ -60,11 +60,12 @@ What the keyboard does and where the code is. Paths are under
 | No double space | Space right after a picked chip adds nothing; the chip already typed one. | `chipSpaceText` |
 | Dictionaries | ~40k English and ~60k French words from wordfreq, built in CI, with common misspellings removed. The two languages are never mixed. | `scripts/generate_dictionaries.py`, `DictionaryManager.kt` |
 
-## Tools (`✎`)
+## Edit actions
 
 | Feature | Behaviour | Code |
 |---|---|---|
-| Tool strip | all, copy, cut, paste, undo, redo, clip. Replaces the suggestions; the keys don't move. Typing brings suggestions back. | `renderTools()`, `setToolPage()` |
+| Shift hold | Select all, copy, paste, clipboard history, undo (see Hold, then slide). | `attachShift()`, `SHIFT_HOLD`, `tools` |
+| Clipboard strip | Up to 4 recent clips in the strip; a tap pastes one, `‹` closes it. Typing brings suggestions back. | `renderTools()`, `setToolPage()` |
 | Clipboard | Last 10 clips for an hour, in memory only. Skips sensitive clips; never logged. | `ClipboardHistory.kt` |
 
 ## Privacy

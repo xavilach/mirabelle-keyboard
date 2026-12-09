@@ -9,7 +9,7 @@ Share (a `.txt` file, one JSON object per line), Save (file picker) or Copy (the
 - No internet permission. The log leaves the phone only when you export it.
 - Not recorded in password, email, URL, number or phone fields, or in incognito fields
   (`IME_FLAG_NO_PERSONALIZED_LEARNING`). Autofill chips, clipboard contents and emoji are not logged.
-- Off by default. Holding Space and sliding down, or the Settings switch, turns it on or off; `log_on` and `log_off` mark the change. The grey dot under `EN`/`FR` means the field is logged.
+- Off by default. Holding Space and sliding down, or the Settings switch, turns it on or off; `log_on` and `log_off` mark the change. A `•` after `EN`/`FR` on Space means the field is logged.
 
 ## Events
 
@@ -24,7 +24,7 @@ Every line has `t` (epoch ms) and `e` (event).
 | `inword_suggest` | `word`, `words` | Cursor placed inside a word: suggestions for the whole word. |
 | `edit` with `via: shift_hold` | `action` | An edit action picked by holding Shift and sliding. |
 | `crash` | `stack` | An uncaught exception: types and code lines only, no messages. Written to `crash.jsonl` even when the log is off; Settings shows the newest. |
-| `word_delete` with `swipe` | `swipe` (word count) | Words deleted by sliding left on Backspace. |
+| `word_delete` with `swipe` | `swipe` (word count) | Words deleted by sliding left on Backspace (net of any typed back by sliding right). |
 | `flick` | `key`, `typed` | A flick up typed a key's first accent. |
 | `space_key` | `x` (0–1 across Space), `y` (0 = top), `bounce` | A Space tap. `bounce` = ignored second press. |
 | `space_slide` | `chars` | Cursor moved by sliding on Space (negative = left). |
@@ -40,8 +40,7 @@ Every line has `t` (epoch ms) and `e` (event).
 | `selection_suggest` | `word`, `words` | Chips for a selected word. |
 | `long_press` | `key` | Held a letter for its accents. |
 | `swipe` | `points`, `words`, `composing` | A swipe and its words. |
-| `edit` | `action` | A ✎ tool (select_all, copy, cut, paste, undo, redo, clip). |
-| `tools` | `shown` | ✎ strip opened or closed. |
+| `edit` | `action`, `via` | An edit action from a Shift hold (select_all, copy, paste, clipboard, undo) or a pasted clip (clip_paste). |
 | `emoji_panel` | `open` | Emoji panel opened or closed. |
 | `emoji` | | An emoji was typed (not which one). |
 | `space_after_chip` | | Space right after a chip; no second space typed. |

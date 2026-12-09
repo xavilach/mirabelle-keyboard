@@ -12,16 +12,19 @@ import android.widget.LinearLayout
 import android.widget.TextView
 
 /**
- * Emoji picker drawn in the keyboard body, so the keyboard keeps its height. A grid of emoji
- * in the middle, and a column of big category buttons on each side (keys 1.5 wide, like the
- * symbols key and Enter), ending with ABC (back to letters) on the left and ⌫ on the right.
- * "Recent" holds the last emoji you picked (kept on the phone, never logged).
+ * Emoji picker drawn over the keyboard body and the strip, so the keyboard keeps its height.
+ * The mirabelle key (back to letters), ⌫ and Enter stay where they are on the keyboard; the
+ * emoji grid fills the middle; category buttons fill the rest of the side columns and the row
+ * where the strip was. "Recent" holds the last emoji you picked (kept on the phone, never
+ * logged).
  */
 class EmojiPanel(
     context: Context,
     private val recents: () -> List<String>,
     private val onEmoji: (String) -> Unit,
     private val onBackspace: () -> Unit,
+    private val onEnter: () -> Unit,
+    private val enterLabel: () -> String,
     private val onClose: () -> Unit,
     private val haptic: (View) -> Unit
 ) : LinearLayout(context) {
@@ -29,9 +32,11 @@ class EmojiPanel(
     private val grid = GridView(context)
     private val leftColumn = LinearLayout(context)
     private val rightColumn = LinearLayout(context)
+    private val bottomRow = LinearLayout(context)
     private val tabs = ArrayList<Button>()
     private var category = 0
     private var items: List<String> = emptyList()
+    private lateinit var enterKey: Button
 
     private val adapter = object : BaseAdapter() {
         override fun getCount() = items.size
@@ -51,12 +56,10 @@ class EmojiPanel(
     }
 
     init {
-        orientation = HORIZONTAL
+        orientation = VERTICAL
         setBackgroundColor(context.getColor(R.color.kb_bg))
-        val density = resources.displayMetrics.density
-        // Same padding as the keys' container (layout_qwerty_azerty.xml).
-        setPadding((3 * density).toInt(), (4 * density).toInt(), (3 * density).toInt(), 0)
         isClickable = true
+        val density = resources.displayMetrics.density
         grid.numColumns = 6
         grid.stretchMode = GridView.STRETCH_COLUMN_WIDTH
         grid.selector = context.getDrawable(android.R.color.transparent)
@@ -65,42 +68,73 @@ class EmojiPanel(
             haptic(view)
             onEmoji(items[position])
         }
-        // Columns 1.5 keys wide, like the symbols key and Enter below them on the keyboard;
-        // the emoji take the 7 keys of width in between.
+        // The top part has the keys' height and padding (layout_qwerty_azerty.xml), so the
+        // mirabelle key, ⌫ and Enter sit exactly where they are on the keyboard. Columns are
+        // 1.5 keys wide; the emoji take the 7 keys of width in between.
+        val top = LinearLayout(context).apply {
+            orientation = HORIZONTAL
+            setPadding((3 * density).toInt(), (4 * density).toInt(), (3 * density).toInt(), 0)
+        }
         leftColumn.orientation = VERTICAL
         rightColumn.orientation = VERTICAL
-        addView(leftColumn, LayoutParams(0, LayoutParams.MATCH_PARENT, 1.5f))
-        addView(grid, LayoutParams(0, LayoutParams.MATCH_PARENT, 7f))
-        addView(rightColumn, LayoutParams(0, LayoutParams.MATCH_PARENT, 1.5f))
-        buildTabs()
+        top.addView(leftColumn, LayoutParams(0, LayoutParams.MATCH_PARENT, 1.5f))
+        top.addView(grid, LayoutParams(0, LayoutParams.MATCH_PARENT, 7f))
+        top.addView(rightColumn, LayoutParams(0, LayoutParams.MATCH_PARENT, 1.5f))
+        addView(top, LayoutParams(LayoutParams.MATCH_PARENT, resources.getDimensionPixelSize(R.dimen.kb_body_height)))
+        bottomRow.orientation = HORIZONTAL
+        bottomRow.setPadding((3 * density).toInt(), 0, (3 * density).toInt(), 0)
+        addView(bottomRow, LayoutParams(LayoutParams.MATCH_PARENT, 0, 1f))
+        buildKeys()
     }
 
     /** Opens on Recent if there is any, otherwise on smileys. */
     fun open() {
+        enterKey.text = enterLabel()
         select(if (recents().isNotEmpty()) 0 else 1)
     }
 
-    private fun buildTabs() {
-        leftColumn.removeAllViews()
-        rightColumn.removeAllViews()
+    private fun buildKeys() {
         tabs.clear()
-        fun button(label: String, onClick: (View) -> Unit) =
-            Button(context, null, 0, R.style.QwertyModKey).apply {
-                text = label
+        fun key(style: Int, bg: Int, weight: Float, vertical: Boolean, onClick: (View) -> Unit) =
+            KeyButton(context, null, 0, style).apply {
                 // No margins: the gap is drawn by the inset background, as on the keys.
-                background = inset(R.drawable.key_mod_bg)
+                background = inset(bg)
+                insetX = BilingualImeService.KEY_GAP_X
+                insetY = BilingualImeService.KEY_GAP_Y
                 setOnClickListener { haptic(it); onClick(it) }
-                layoutParams = LayoutParams(LayoutParams.MATCH_PARENT, 0, 1f)
+                layoutParams = if (vertical) {
+                    LayoutParams(LayoutParams.MATCH_PARENT, 0, weight)
+                } else {
+                    LayoutParams(0, LayoutParams.MATCH_PARENT, weight)
+                }
             }
-        // Half the categories down each side, then ABC at bottom left and ⌫ at bottom right.
-        val half = (CATEGORIES.size + 1) / 2
+        // Rows weigh 1, 1, 1 and 1.1 (the bottom row), as on the keyboard.
+        val weights = floatArrayOf(1f, 1f, 1f, 1.1f)
+        val sideSlots = (0 until 3).map { leftColumn to weights[it] } + (0 until 2).map { rightColumn to weights[it] }
         CATEGORIES.forEachIndexed { i, (icon, _) ->
-            val b = button(icon) { select(i) }.apply { tag = i; textSize = 24f }
+            val slot = sideSlots.getOrNull(i)
+            val b = key(R.style.QwertyModKey, R.drawable.key_mod_bg, slot?.second ?: 1f, vertical = slot != null) { select(i) }
+                .apply { text = icon; tag = i; textSize = 24f }
             tabs.add(b)
-            (if (i < half) leftColumn else rightColumn).addView(b)
+            (slot?.first ?: bottomRow).addView(b)
         }
-        leftColumn.addView(button("ABC") { onClose() })
-        rightColumn.addView(button("⌫") { onBackspace() }.apply { textSize = 26f })
+        leftColumn.addView(
+            key(R.style.QwertyModKey, R.drawable.key_mod_bg, weights[3], vertical = true) { onClose() }.apply {
+                centerIcon = context.getDrawable(R.drawable.ic_key_plum)
+                cornerHint = "☺\uFE0E"
+                contentDescription = "Back to letters"
+            }
+        )
+        rightColumn.addView(
+            key(R.style.QwertyModKey, R.drawable.key_mod_bg, weights[2], vertical = true) { onBackspace() }
+                .apply { text = "⌫"; textSize = 26f }
+        )
+        enterKey = key(R.style.QwertyKey, R.drawable.key_enter_bg, weights[3], vertical = true) { onEnter() }.apply {
+            setTextColor(context.getColor(R.color.kb_on_accent))
+            textSize = 18f
+            setTypeface(typeface, android.graphics.Typeface.BOLD)
+        }
+        rightColumn.addView(enterKey)
     }
 
     private fun select(index: Int) {

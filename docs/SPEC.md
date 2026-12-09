@@ -11,14 +11,14 @@ U = unit test, C = typo corpus or held-out sentences, P = on the phone (usage lo
 | K-1 | One keyboard: `EN` = English + QWERTY, `FR` = French + AZERTY, one key switches both. | P, U (`ImeStartTest`: the keyboard starts in a text field) |
 | K-2 | Tap or swipe on the same keys; a slide that starts on a letter is a swipe, except a short straight flick up (K-6). | P |
 | K-3 | Fixed body height (`kb_body_height`); nothing in the keyboard changes its size. | P |
-| K-4 | One strip under the keys: `EN`/`FR` · suggestions / next words / tools / clips (no digits) · `✎`; 12dp above the system ⌄. | P |
+| K-4 | One strip under the keys: suggestions / next words / clips, no buttons of its own, no digits; 12dp above the system ⌄. Space shows `EN`/`FR` and the log `•`. | P |
 | K-5 | Bottom row: symbols key (shows the mirabelle) `,` Space `.` Enter, just above the strip, key edges lined up with the row above. Long-press the symbols key for emoji. Slide on Space to move the cursor. | P |
 | K-10 | No dead zones: a tap between keys goes to a key. | P |
 | K-6 | Letters centred; hints in the top-right corner; a short flick up types the first hint, long press offers all. Hints are French accents only (à â é è ê ë î ï ô œ ù û ç); EN has none. | P |
 | K-7 | Next-letter hint: key background tinted towards the accent by probability; visual only. | U (`nextLetterProbabilities`) |
-| K-8 | Emoji panel in the body (same height; category columns left and right, ABC and ⌫ at their foot), recents on the phone, never logged. Backspace deletes a whole emoji. | P |
-| K-9 | Every key does one visible thing; a held key shows its slide choices in the strip before any is picked. | review |
-| K-11 | Hold Space, slide up: switch language; down: usage log on/off. Hold Shift, slide up: select all; up-right: copy; right: paste; down: undo. Slide left on Backspace: select words back, delete on release. | P |
+| K-8 | Emoji panel over the body and the strip (same total height; mirabelle key, ⌫ and Enter in their keyboard places; categories in the side columns and the strip's row), recents on the phone, never logged. Backspace deletes a whole emoji. | P |
+| K-9 | Every key does one visible thing; a held key shows its slide choices as bubbles around the finger before any is picked. | review |
+| K-11 | Hold Space, slide up: switch language; down: usage log on/off. Hold Shift (✎ in its corner), slide up: select all; up-right: copy; right: paste; down-right: clipboard history; down: undo. Slide left on Backspace: delete words back, more the further; slide right: type them back. | P |
 
 ## Words and corrections
 

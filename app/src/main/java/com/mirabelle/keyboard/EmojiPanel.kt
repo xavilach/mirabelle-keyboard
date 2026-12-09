@@ -1,6 +1,7 @@
 package com.mirabelle.keyboard
 
 import android.content.Context
+import android.graphics.drawable.InsetDrawable
 import android.view.Gravity
 import android.view.View
 import android.view.ViewGroup
@@ -12,7 +13,9 @@ import android.widget.TextView
 
 /**
  * Emoji picker drawn in the keyboard body, so the keyboard keeps its height. A grid of emoji
- * for the chosen category, and a bottom bar: ABC (back to letters), the categories, ⌫.
+ * for the chosen category, and a bottom bar: ABC (back to letters), the categories, ⌫. The bar
+ * is built like the keyboard's bottom row (same height, gaps and widths: ABC lines up with the
+ * symbols key, ⌫ with Enter), and leaves the same gap under it for the system ⌄.
  * "Recent" holds the last emoji you picked (kept on the phone, never logged).
  */
 class EmojiPanel(
@@ -49,6 +52,14 @@ class EmojiPanel(
     init {
         orientation = VERTICAL
         setBackgroundColor(context.getColor(R.color.kb_bg))
+        val density = resources.displayMetrics.density
+        // Same padding as the keys' container (layout_qwerty_azerty.xml).
+        setPadding(
+            (3 * density).toInt(),
+            0,
+            (3 * density).toInt(),
+            resources.getDimensionPixelSize(R.dimen.kb_bottom_gap)
+        )
         isClickable = true
         grid.numColumns = 8
         grid.stretchMode = GridView.STRETCH_COLUMN_WIDTH
@@ -58,11 +69,12 @@ class EmojiPanel(
             haptic(view)
             onEmoji(items[position])
         }
-        addView(grid, LayoutParams(LayoutParams.MATCH_PARENT, 0, 1f))
+        // Weights as in layout_qwerty_azerty.xml: three letter rows (3) and the bottom row (1.1).
+        addView(grid, LayoutParams(LayoutParams.MATCH_PARENT, 0, 3f))
 
         tabs.orientation = HORIZONTAL
         tabs.gravity = Gravity.CENTER_VERTICAL
-        addView(tabs, LayoutParams(LayoutParams.MATCH_PARENT, (44 * resources.displayMetrics.density).toInt()))
+        addView(tabs, LayoutParams(LayoutParams.MATCH_PARENT, 0, 1.1f))
         buildTabs()
     }
 
@@ -73,22 +85,21 @@ class EmojiPanel(
 
     private fun buildTabs() {
         tabs.removeAllViews()
-        fun button(label: String, weight: Float, mod: Boolean, onClick: (View) -> Unit) =
-            Button(context, null, 0, if (mod) R.style.QwertyModKey else R.style.TopBarButton).apply {
+        fun button(label: String, weight: Float, onClick: (View) -> Unit) =
+            Button(context, null, 0, R.style.QwertyModKey).apply {
                 text = label
-                isAllCaps = false
-                textSize = if (mod) 14f else 17f
-                minWidth = 0
-                minimumWidth = 0
-                setPadding(0, 0, 0, 0)
+                // No margins: the gap is drawn by the inset background, as on the keys.
+                background = inset(R.drawable.key_mod_bg)
                 setOnClickListener { haptic(it); onClick(it) }
-                layoutParams = LayoutParams(0, LayoutParams.MATCH_PARENT, weight).apply {
-                    marginStart = 3; marginEnd = 3; topMargin = 4; bottomMargin = 4
-                }
+                layoutParams = LayoutParams(0, LayoutParams.MATCH_PARENT, weight)
             }
-        tabs.addView(button("ABC", 1.4f, mod = true) { onClose() })
-        CATEGORIES.forEachIndexed { i, (icon, _) -> tabs.addView(button(icon, 1f, mod = false) { select(i) }.apply { tag = i }) }
-        tabs.addView(button("⌫", 1.4f, mod = true) { onBackspace() })
+        // ABC 1.5 + the categories 7 + ⌫ 1.5 = 10, like 123 1.5 + , 1 + Space 5 + . 1 + Enter 1.5.
+        tabs.addView(button("ABC", 1.5f) { onClose() })
+        val tabWeight = 7f / CATEGORIES.size
+        CATEGORIES.forEachIndexed { i, (icon, _) ->
+            tabs.addView(button(icon, tabWeight) { select(i) }.apply { tag = i; textSize = 18f })
+        }
+        tabs.addView(button("⌫", 1.5f) { onBackspace() }.apply { textSize = 26f })
     }
 
     private fun select(index: Int) {
@@ -100,9 +111,17 @@ class EmojiPanel(
             val b = tabs.getChildAt(i) as? Button ?: continue
             val selected = b.tag == index
             b.setTextColor(context.getColor(if (selected) R.color.kb_accent else R.color.kb_text))
-            if (b.tag != null) b.setBackgroundResource(if (selected) R.drawable.chip_active_bg else R.drawable.chip_bg)
+            if (b.tag != null) b.background = inset(if (selected) R.drawable.key_bg else R.drawable.key_mod_bg)
         }
     }
+
+    private fun inset(res: Int) = InsetDrawable(
+        context.getDrawable(res),
+        BilingualImeService.KEY_GAP_X,
+        BilingualImeService.KEY_GAP_Y,
+        BilingualImeService.KEY_GAP_X,
+        BilingualImeService.KEY_GAP_Y
+    )
 
     companion object {
         /** (tab icon, emoji separated by spaces). Index 0 is Recent, filled at run time. Emoji 12 or older, so the Pixel 7 Pro font has them all. */

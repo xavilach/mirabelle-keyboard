@@ -1844,8 +1844,8 @@ class BilingualImeService : InputMethodService() {
 
         /** Next-letter tint: how many shades, the strongest blend towards blue, the least probability shown. */
         private const val TINT_LEVELS = 5
-        private const val KEY_GAP_X = 3
-        private const val KEY_GAP_Y = 4
+        const val KEY_GAP_X = 3
+        const val KEY_GAP_Y = 4
         private const val SPACE_BOUNCE_MS = 150L
         private const val SPACE_SLIDE_SLOP_DP = 14f
         private const val SPACE_SLIDE_STEP_DP = 9f

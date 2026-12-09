@@ -8,7 +8,7 @@ U = unit test, C = typo corpus or held-out sentences, P = on the phone (usage lo
 
 | ID | Requirement | Check |
 |---|---|---|
-| K-1 | One keyboard: `EN` = English + QWERTY, `FR` = French + AZERTY, one key switches both. | P |
+| K-1 | One keyboard: `EN` = English + QWERTY, `FR` = French + AZERTY, one key switches both. | P, U (`ImeStartTest`: the keyboard starts in a text field) |
 | K-2 | Tap or swipe on the same keys; a slide that starts on a letter is a swipe, except a short straight flick up (K-6). | P |
 | K-3 | Fixed body height (`kb_body_height`); nothing in the keyboard changes its size. | P |
 | K-4 | One strip under the keys: `EN`/`FR` · suggestions / next words / tools / clips (no digits) · `✎`; 12dp above the system ⌄. | P |

@@ -131,7 +131,7 @@ class BilingualImeService : InputMethodService() {
     private lateinit var rootView: View
     private lateinit var btnSymbols: KeyButton
     private var emojiPanel: EmojiPanel? = null
-    private lateinit var btnSpace: KeyButton
+    private lateinit var btnSpace: Button
     private lateinit var btnEnter: Button
     private lateinit var suggestionContainer: LinearLayout
     private lateinit var row1: LinearLayout
@@ -188,8 +188,10 @@ class BilingualImeService : InputMethodService() {
         attachSymbolsKey(btnSymbols)
         attachSpace(btnSpace)
         btnEnter.setOnClickListener { tap(it); handleEnter() }
-        attachPunctuationKey(rootView.findViewById(R.id.btnComma), ",", COMMA_FLICKS)
-        attachPunctuationKey(rootView.findViewById(R.id.btnPeriod), ".", PERIOD_FLICKS)
+        // Comma and period act when pressed, like letters: a thumb that slides off before
+        // lifting does not lose the press.
+        onPress(rootView.findViewById(R.id.btnComma)) { v -> tap(v); commitPunctuation(",") }
+        onPress(rootView.findViewById(R.id.btnPeriod)) { v -> tap(v); commitPunctuation(".") }
 
         // Emoji: the panel takes the place of the keys and the strip, at the same height.
         val panel = EmojiPanel(
@@ -548,8 +550,6 @@ class BilingualImeService : InputMethodService() {
             btnSpace.text = if (logger.active) "◂   $lang •   ▸" else "◂   $lang   ▸"
             btnSpace.setTextColor(getColor(R.color.kb_subtext))
         }
-        // Slide up for the other language, printed at the top of Space.
-        btnSpace.edgeHints = mapOf('u' to if (isFrench) "EN" else "FR")
     }
 
     override fun onFinishInput() {
@@ -1379,6 +1379,14 @@ class BilingualImeService : InputMethodService() {
         getDrawable(R.drawable.ic_key_plum)!!
     }
 
+    @SuppressLint("ClickableViewAccessibility")
+    private fun onPress(view: View, action: (View) -> Unit) {
+        view.setOnTouchListener { v, event ->
+            if (event.actionMasked == MotionEvent.ACTION_DOWN) action(v)
+            false
+        }
+    }
+
     private var lastSpacePress = 0L
 
     /**
@@ -1713,24 +1721,18 @@ class BilingualImeService : InputMethodService() {
         bubbles.show(keyAt[0] - overlayAt[0] + x, keyAt[1] - overlayAt[1] + y, choices)
     }
 
-    /** Direction of a slide (dx, dy) longer than [min]: 'u' up, 'r' right, 'd' down, 'l' left; null if shorter. */
-    private fun direction4(dx: Float, dy: Float, min: Float): Char? {
-        if (kotlin.math.hypot(dx, dy) < min) return null
-        return if (kotlin.math.abs(dx) > kotlin.math.abs(dy)) {
-            if (dx > 0) 'r' else 'l'
-        } else {
-            if (dy > 0) 'd' else 'u'
-        }
-    }
-
-    /** Direction of a slide longer than [min] for a key at the left edge: 'u' up (or up-left), 'e' up-right, 'r' right; null otherwise. */
-    private fun directionUpRight(dx: Float, dy: Float, min: Float): Char? {
+    /**
+     * Direction of a slide longer than [min] from a key at the bottom-left: 'u' up (or up-left),
+     * 'e' up-right, 'r' right, 'd' down (or down-right); null otherwise.
+     */
+    private fun directionFromCorner(dx: Float, dy: Float, min: Float): Char? {
         if (kotlin.math.hypot(dx, dy) < min) return null
         val angle = Math.toDegrees(kotlin.math.atan2(-dy.toDouble(), dx.toDouble()))
         return when {
-            angle >= 67.5 && angle < 180 -> 'u'
-            angle >= 22.5 && angle < 67.5 -> 'e'
-            angle >= -30 && angle < 22.5 -> 'r'
+            angle >= 67.5 -> 'u'
+            angle >= 22.5 -> 'e'
+            angle >= -22.5 -> 'r'
+            angle >= -112.5 -> 'd'
             else -> null
         }
     }
@@ -1738,15 +1740,14 @@ class BilingualImeService : InputMethodService() {
     /**
      * A key with a menu: a tap calls [onTap]; held still ([TuningConfig.LONG_PRESS_MS]), bubbles
      * show [choices] round the finger and the slide's direction ([direction]) is picked on
-     * release ([onPick], null when released without a slide). With [flicks], a quick slide
-     * without holding picks too.
+     * release ([onPick], null when released without a slide). A slide without holding does
+     * nothing.
      */
     @SuppressLint("ClickableViewAccessibility")
     private fun attachHoldMenu(
         btn: View,
         choices: () -> Map<Char, String>,
         direction: (Float, Float, Float) -> Char?,
-        flicks: Boolean,
         onTap: (View) -> Unit,
         onPick: (View, Char?) -> Unit
     ) {
@@ -1787,8 +1788,6 @@ class BilingualImeService : InputMethodService() {
                         if (up) onPick(view, dir)
                     } else if (up && dir == null) {
                         onTap(view)
-                    } else if (up && flicks) {
-                        onPick(view, dir)
                     }
                 }
             }
@@ -1797,57 +1796,36 @@ class BilingualImeService : InputMethodService() {
     }
 
     /**
-     * Comma and period: a tap types the mark; a flick (or a hold, then a slide) types the one
-     * printed on that side of the key.
-     */
-    private fun attachPunctuationKey(btn: KeyButton, mark: String, sides: Map<Char, String>) {
-        btn.edgeHints = sides
-        attachHoldMenu(
-            btn,
-            choices = { sides },
-            direction = ::direction4,
-            flicks = true,
-            onTap = { commitPunctuation(mark) },
-            onPick = { v, dir ->
-                val typed = dir?.let { sides[it] } ?: return@attachHoldMenu
-                tap(v)
-                logger.log("punct_flick") { put("key", mark); put("typed", typed) }
-                // An apostrophe or a hyphen inside a word belongs to the word ("aujourd'hui", "peut-être").
-                if ((typed == "'" || typed == "-") && composingWord.isNotEmpty()) {
-                    onQwertyCharTouch(typed[0], Float.NaN, Float.NaN)
-                } else {
-                    commitPunctuation(typed)
-                }
-            }
-        )
-    }
-
-    /**
      * The mirabelle key: a tap opens the symbols (or goes back to letters); held, bubbles offer
-     * ↑ emoji, ↗ clipboard history and → usage log on/off. Released without a slide, it opens
-     * the emoji.
+     * ↑ the other language, ↗ emoji, → clipboard history and ↓ usage log on/off. Released
+     * without a slide, it opens the emoji.
      */
     private fun attachSymbolsKey(btn: KeyButton) {
         attachHoldMenu(
             btn,
             choices = {
-                mapOf('u' to "☺", 'e' to "clip", 'r' to (if (logger.enabledInSettings) "log off" else "log on"))
+                mapOf(
+                    'u' to (if (isFrench) "EN" else "FR"),
+                    'e' to "☺",
+                    'r' to "clip",
+                    'd' to (if (logger.enabledInSettings) "log off" else "log on")
+                )
             },
-            direction = ::directionUpRight,
-            flicks = false,
+            direction = ::directionFromCorner,
             onTap = { toggleSymbols() },
             onPick = { _, dir ->
                 when (dir) {
-                    null, 'u' -> {
+                    null, 'e' -> {
                         commitActiveComposing("emoji")
                         showEmojiPanel(true)
                     }
-                    'e' -> {
+                    'u' -> switchLanguage()
+                    'r' -> {
                         commitActiveComposing("clipboard")
                         logger.log("edit") { put("action", "clipboard") }
                         showClipboardHistory()
                     }
-                    'r' -> toggleLog()
+                    'd' -> toggleLog()
                 }
             }
         )
@@ -1855,104 +1833,36 @@ class BilingualImeService : InputMethodService() {
 
     // --- Cursor keys ---
 
-    /** True while a gesture (trackpad, Backspace slide) moves the cursor: those moves are not the user's. */
+    /** True while a Backspace slide moves the selection: those moves are not the user's. */
     private var cursorGesture = false
-
-    private fun sendArrow(keyCode: Int, select: Boolean) {
-        val ic = currentInputConnection ?: return
-        val meta = if (select) KeyEvent.META_SHIFT_ON or KeyEvent.META_SHIFT_LEFT_ON else 0
-        val now = android.os.SystemClock.uptimeMillis()
-        ic.sendKeyEvent(KeyEvent(now, now, KeyEvent.ACTION_DOWN, keyCode, 0, meta))
-        ic.sendKeyEvent(KeyEvent(now, now, KeyEvent.ACTION_UP, keyCode, 0, meta))
-    }
 
     /**
      * Space: a tap types a space when the finger lifts (wherever it lifts, so a thumb that
-     * drifts still counts). A slide left or right moves the cursor one character per step and
-     * types nothing (Space shows ◂ ▸). A slide up switches EN/FR (the other language is printed
-     * at the top of Space). Held still, the keyboard becomes a trackpad: the keys fade, moving
-     * the finger moves the cursor in two directions (lines up and down), and a pause, then a
-     * move, selects. A held Space types nothing.
+     * drifts still counts); a slide left or right moves the cursor one character per step
+     * instead, and types nothing. The Space key shows ◂ ▸ to say so.
      */
     @SuppressLint("ClickableViewAccessibility")
-    private fun attachSpace(btn: KeyButton) {
+    private fun attachSpace(btn: Button) {
         val density = resources.displayMetrics.density
         val slop = SPACE_SLIDE_SLOP_DP * density
         val step = SPACE_SLIDE_STEP_DP * density
-        val lineStep = TRACKPAD_LINE_DP * density
         var downX = 0f
         var downY = 0f
         var sliding = false
         var moved = 0
-        var pad = false
-        var selecting = false
-        var padX = 0f
-        var padY = 0f
-        var lastX = 0f
-        var lastY = 0f
-        var padMoves = 0
-        val select = Runnable {
-            if (pad && !selecting && padMoves > 0) {
-                selecting = true
-                holdBubbles?.showPad("select")
-                if (haptics) rootView.performHapticFeedback(HapticFeedbackConstants.LONG_PRESS)
-            }
-        }
-        val hold = Runnable {
-            pad = true
-            selecting = false
-            padMoves = 0
-            padX = lastX
-            padY = lastY
-            spaceJustTyped = false
-            chipSpaceText = null
-            commitActiveComposing("trackpad")
-            clearSuggestions()
-            cursorGesture = true
-            holdBubbles?.showPad("trackpad")
-            if (haptics) rootView.performHapticFeedback(HapticFeedbackConstants.LONG_PRESS)
-        }
         btn.setOnTouchListener { view, event ->
             when (event.actionMasked) {
                 MotionEvent.ACTION_DOWN -> {
                     view.isPressed = true
                     downX = event.x
                     downY = event.y
-                    lastX = event.x
-                    lastY = event.y
                     sliding = false
-                    pad = false
                     moved = 0
                     tap(view)
-                    longPressHandler.postDelayed(hold, TuningConfig.LONG_PRESS_MS)
                 }
                 MotionEvent.ACTION_MOVE -> {
-                    lastX = event.x
-                    lastY = event.y
-                    if (pad) {
-                        // Trackpad: one character per step sideways, one line per step up or down.
-                        val sx = ((event.x - padX) / step).toInt()
-                        val sy = ((event.y - padY) / lineStep).toInt()
-                        repeat(kotlin.math.abs(sx)) {
-                            sendArrow(if (sx > 0) KeyEvent.KEYCODE_DPAD_RIGHT else KeyEvent.KEYCODE_DPAD_LEFT, selecting)
-                        }
-                        repeat(kotlin.math.abs(sy)) {
-                            sendArrow(if (sy > 0) KeyEvent.KEYCODE_DPAD_DOWN else KeyEvent.KEYCODE_DPAD_UP, selecting)
-                        }
-                        padX += sx * step
-                        padY += sy * lineStep
-                        val stepped = sx != 0 || sy != 0
-                        if (stepped) {
-                            padMoves++
-                            // A pause after moving turns selection on.
-                            longPressHandler.removeCallbacks(select)
-                            if (!selecting) longPressHandler.postDelayed(select, TRACKPAD_SELECT_PAUSE_MS)
-                        }
-                        return@setOnTouchListener true
-                    }
                     val dx = event.x - downX
-                    if (kotlin.math.hypot(dx, event.y - downY) > slop) longPressHandler.removeCallbacks(hold)
-                    if (!sliding && kotlin.math.abs(dx) > slop && kotlin.math.abs(dx) >= kotlin.math.abs(event.y - downY)) {
+                    if (!sliding && kotlin.math.abs(dx) > slop) {
                         sliding = true
                         spaceJustTyped = false
                         chipSpaceText = null
@@ -1972,19 +1882,9 @@ class BilingualImeService : InputMethodService() {
                 }
                 MotionEvent.ACTION_UP -> {
                     view.isPressed = false
-                    longPressHandler.removeCallbacks(hold)
-                    longPressHandler.removeCallbacks(select)
-                    val dy = event.y - downY
-                    if (pad) {
-                        pad = false
-                        cursorGesture = false
-                        holdBubbles?.hidePad()
-                        logger.log("trackpad") { put("moves", padMoves); put("select", selecting) }
-                    } else if (sliding) {
+                    if (sliding) {
                         logger.log("space_slide") { put("chars", moved) }
-                    } else if (dy < -slop && kotlin.math.abs(dy) > kotlin.math.abs(event.x - downX)) {
-                        switchLanguage()
-                    } else if (kotlin.math.hypot(event.x - downX, dy) <= slop) {
+                    } else {
                         // A thumb that bounces on Space (presses ~0.1 s apart, nothing typed between) types one space.
                         val now = android.os.SystemClock.uptimeMillis()
                         val bounce = now - lastSpacePress < SPACE_BOUNCE_MS && composingWord.isEmpty() && spaceJustTyped
@@ -1998,14 +1898,7 @@ class BilingualImeService : InputMethodService() {
                         if (!bounce) handleSpace()
                     }
                 }
-                MotionEvent.ACTION_CANCEL -> {
-                    view.isPressed = false
-                    longPressHandler.removeCallbacks(hold)
-                    longPressHandler.removeCallbacks(select)
-                    if (pad) holdBubbles?.hidePad()
-                    pad = false
-                    cursorGesture = false
-                }
+                MotionEvent.ACTION_CANCEL -> view.isPressed = false
             }
             true
         }
@@ -2184,14 +2077,8 @@ class BilingualImeService : InputMethodService() {
         private const val SPACE_SLIDE_SLOP_DP = 14f
         private const val SPACE_SLIDE_STEP_DP = 9f
 
-        /** Comma and period flicks: direction -> mark, printed on that side of the key. */
-        private val COMMA_FLICKS = mapOf('u' to "'", 'r' to "-", 'l' to ";", 'd' to "\"")
-        private val PERIOD_FLICKS = mapOf('u' to "?", 'r' to "!", 'l' to "…", 'd' to ":")
-
-        /** Trackpad: finger travel per line up or down, and the pause that starts a selection. */
-        private const val TRACKPAD_LINE_DP = 28f
-        private const val TRACKPAD_SELECT_PAUSE_MS = 400L
-        private const val BACKSPACE_SWIPE_STEP_DP = 24f
+        /** Backspace slide: finger travel per extra word highlighted. */
+        private const val BACKSPACE_SWIPE_STEP_DP = 40f
         private const val BACKSPACE_SWIPE_CHARS = 400
         private const val MAX_TINT = 0.4f
         private const val MIN_TINT_PROBABILITY = 0.08

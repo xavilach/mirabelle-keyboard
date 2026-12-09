@@ -10,9 +10,8 @@ import android.util.TypedValue
 import android.widget.Button
 
 /**
- * A key whose label sits in the middle and whose long-press hint (accents, ☺) is drawn small
- * in the top-right corner, so the hint never pushes the label off centre. Flick marks are
- * drawn small at the middle of the side they are flicked to ([edgeHints]).
+ * A key whose label sits in the middle and whose long-press hint (accents, ☺) is drawn
+ * small in the top-right corner, so the hint never pushes the label off centre.
  */
 @SuppressLint("AppCompatCustomView")
 class KeyButton @JvmOverloads constructor(
@@ -24,15 +23,6 @@ class KeyButton @JvmOverloads constructor(
 
     /** Text drawn in the top-right corner; blank for none. */
     var cornerHint: String = ""
-        set(value) {
-            if (field != value) {
-                field = value
-                invalidate()
-            }
-        }
-
-    /** Small text at the middle of each side: 'u' top, 'd' bottom, 'l' left, 'r' right. */
-    var edgeHints: Map<Char, String> = emptyMap()
         set(value) {
             if (field != value) {
                 field = value
@@ -60,12 +50,6 @@ class KeyButton @JvmOverloads constructor(
         color = context.getColor(R.color.kb_subtext)
     }
 
-    private val edgePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-        textAlign = Paint.Align.CENTER
-        textSize = TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_SP, 10f, resources.displayMetrics)
-        color = context.getColor(R.color.kb_subtext)
-    }
-
     override fun onDraw(canvas: Canvas) {
         super.onDraw(canvas)
         centerIcon?.let { icon ->
@@ -75,20 +59,8 @@ class KeyButton @JvmOverloads constructor(
             icon.setBounds(left, top, left + size, top + size)
             icon.draw(canvas)
         }
-        val pad = 3f * resources.displayMetrics.density
-        if (edgeHints.isNotEmpty()) {
-            val mid = -(edgePaint.ascent() + edgePaint.descent()) / 2
-            for ((side, text) in edgeHints) {
-                val half = edgePaint.measureText(text) / 2
-                when (side) {
-                    'u' -> canvas.drawText(text, width / 2f, insetY + pad - edgePaint.ascent(), edgePaint)
-                    'd' -> canvas.drawText(text, width / 2f, height - insetY - pad - edgePaint.descent(), edgePaint)
-                    'l' -> canvas.drawText(text, insetX + pad + half, height / 2f + mid, edgePaint)
-                    'r' -> canvas.drawText(text, width - insetX - pad - half, height / 2f + mid, edgePaint)
-                }
-            }
-        }
         if (cornerHint.isBlank()) return
+        val pad = 3f * resources.displayMetrics.density
         val x = width - insetX - pad
         val y = insetY + pad - hintPaint.ascent()
         canvas.drawText(cornerHint, x, y, hintPaint)

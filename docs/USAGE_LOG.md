@@ -9,7 +9,7 @@ Share (a `.txt` file, one JSON object per line), Save (file picker) or Copy (the
 - No internet permission. The log leaves the phone only when you export it.
 - Not recorded in password, email, URL, number or phone fields, or in incognito fields
   (`IME_FLAG_NO_PERSONALIZED_LEARNING`). Autofill chips, clipboard contents and emoji are not logged.
-- Off by default. Holding the mirabelle key and sliding right, or the Settings switch, turns it on or off; `log_on` and `log_off` mark the change. A `•` after `EN`/`FR` on Space means the field is logged.
+- Off by default. Holding the mirabelle key and sliding down, or the Settings switch, turns it on or off; `log_on` and `log_off` mark the change. A `•` after `EN`/`FR` on Space means the field is logged.
 
 ## Events
 
@@ -24,8 +24,6 @@ Every line has `t` (epoch ms) and `e` (event).
 | `inword_suggest` | `word`, `words` | Cursor placed inside a word: suggestions for the whole word. |
 | `crash` | `stack` | An uncaught exception: types and code lines only, no messages. Written to `crash.jsonl` even when the log is off; Settings shows the newest. |
 | `word_delete` with `swipe` | `swipe` (word count) | Words highlighted by sliding left on Backspace and deleted on release. |
-| `punct_flick` | `key`, `typed` | A flick (or hold and slide) on comma or period typed `typed`. |
-| `trackpad` | `moves`, `select` | Space held as a trackpad: cursor steps, and whether it selected. |
 | `space_key` | `x` (0–1 across Space), `y` (0 = top), `bounce` | A Space tap. `bounce` = ignored second press. |
 | `space_slide` | `chars` | Cursor moved by sliding on Space (negative = left). |
 | `engine` | `typed`, `space`, `cands` (`word:kind:cost`) | What the engine returned for a keystroke. |

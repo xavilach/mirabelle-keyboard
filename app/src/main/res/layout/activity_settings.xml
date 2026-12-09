@@ -201,7 +201,7 @@
 
             <TextView
                 style="@style/SettingsDesc"
-                android:text="Off by default. Stays on this phone. Never in password, email and number fields. Hold the mirabelle key and slide right to turn it on or off; the dot after EN/FR on Space means it's on." />
+                android:text="Off by default. Stays on this phone. Never in password, email and number fields. Hold the mirabelle key and slide down to turn it on or off; the dot after EN/FR on Space means it's on." />
 
             <TextView
                 android:id="@+id/txtLogSize"

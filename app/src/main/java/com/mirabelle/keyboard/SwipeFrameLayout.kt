@@ -7,6 +7,7 @@ import android.graphics.Path
 import android.util.AttributeSet
 import android.view.MotionEvent
 import android.widget.FrameLayout
+import kotlin.math.abs
 import kotlin.math.hypot
 
 /**
@@ -15,6 +16,9 @@ import kotlin.math.hypot
  * (the pressed key is cancelled, [onSwipeStart] takes its letter back), the finger trail is
  * drawn in green, and the whole path goes to [onSwipe] in window coordinates (the same space
  * as the key rectangles). A second finger (two-thumb typing) never starts a swipe.
+ *
+ * A short, straight slide upwards (up, up-left or up-right, no longer than [flickMaxPx]) is a
+ * flick instead: [onFlick] gets the window point where it started, and [onSwipe] is not called.
  */
 class SwipeFrameLayout @JvmOverloads constructor(
     context: Context,
@@ -25,6 +29,8 @@ class SwipeFrameLayout @JvmOverloads constructor(
     var onSwipeStart: () -> Unit = {}
     var onSwipe: (points: List<Pair<Float, Float>>) -> Unit = {}
     var swipeSlopPx: Float = 60f
+    var onFlick: (wx: Float, wy: Float) -> Unit = { _, _ -> }
+    var flickMaxPx: Float = 200f
 
     private val points = ArrayList<Pair<Float, Float>>()
     private val trail = Path()
@@ -88,13 +94,27 @@ class SwipeFrameLayout @JvmOverloads constructor(
                 trail.reset()
                 if (wasSwiping) {
                     invalidate()
-                    if (ev.actionMasked == MotionEvent.ACTION_UP) onSwipe(gesture)
+                    if (ev.actionMasked == MotionEvent.ACTION_UP) {
+                        if (isFlick(gesture)) onFlick(gesture[0].first, gesture[0].second) else onSwipe(gesture)
+                    }
                     return true
                 }
             }
         }
         if (swiping) return true
         return super.dispatchTouchEvent(ev)
+    }
+
+    /** Ends above where it started, within 50° of straight up, never dips below the start, and is short. */
+    private fun isFlick(gesture: List<Pair<Float, Float>>): Boolean {
+        if (gesture.size < 2) return false
+        val (x0, y0) = gesture[0]
+        val (x1, y1) = gesture.last()
+        val dx = x1 - x0
+        val dy = y0 - y1
+        if (dy <= 0f || abs(dx) > dy * 1.2f || hypot(dx, dy) > flickMaxPx) return false
+        val sag = swipeSlopPx / 3
+        return gesture.all { (x, y) -> y <= y0 + sag && hypot(x - x0, y0 - y) <= flickMaxPx * 1.2f }
     }
 
     private fun add(loc: IntArray, x: Float, y: Float) {

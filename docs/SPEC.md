@@ -9,14 +9,14 @@ U = unit test, C = typo corpus or held-out sentences, P = on the phone (usage lo
 | ID | Requirement | Check |
 |---|---|---|
 | K-1 | One keyboard: `EN` = English + QWERTY, `FR` = French + AZERTY, one key switches both. | P |
-| K-2 | Tap or swipe on the same keys; a slide that starts on a letter is a swipe. | P |
+| K-2 | Tap or swipe on the same keys; a slide that starts on a letter is a swipe, except a short straight flick up (K-6). | P |
 | K-3 | Fixed body height (`kb_body_height`); nothing in the keyboard changes its size. | P |
 | K-4 | One top strip: `EN`/`FR` · suggestions / next words / tools / clips (no digits) · `✎`. | P |
 | K-5 | Bottom row: symbols key (shows the mirabelle) `,` Space `.` Enter, 12dp above the system ⌄, key edges lined up with the row above. Long-press the symbols key for emoji. Slide on Space to move the cursor. | P |
 | K-10 | No dead zones: a tap between keys goes to a key. | P |
-| K-6 | Letters centred; hints in the top-right corner. Top-row letters show and long-press their digit; FR letters long-press French accents only (à â é è ê ë î ï ô œ ù û ç); EN has none. | P |
+| K-6 | Letters centred; hints in the top-right corner; a short flick up types the first hint, long press offers all. Top-row letters show and long-press their digit; FR letters long-press French accents only (à â é è ê ë î ï ô œ ù û ç); EN has none. | P |
 | K-7 | Next-letter hint: key background tinted towards the accent by probability; visual only. | U (`nextLetterProbabilities`) |
-| K-8 | Emoji panel in the body (same height, bottom bar lined up with the bottom row), recents on the phone, never logged. Backspace deletes a whole emoji. | P |
+| K-8 | Emoji panel in the body (same height; category columns left and right, ABC and ⌫ at their foot), recents on the phone, never logged. Backspace deletes a whole emoji. | P |
 | K-9 | Every key does one visible thing. | review |
 
 ## Words and corrections

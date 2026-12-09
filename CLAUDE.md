@@ -25,11 +25,14 @@ English/French Android keyboard with deterministic autocorrect. Target device: P
   is on (all/copy/cut/paste/undo/redo/clip; `clip` shows the clipboard history, `‹` goes
   back). No digits in the strip and no row is ever inserted between the strip and the keys.
 - Top-row letters show their digit small in the top-right corner and type it on long press.
+  A short flick up (up, up-left or up-right) from any letter types its first corner character
+  (digit, or first French accent) without waiting; long press offers them all.
   In French, long press offers French accents only (à â é è ê ë î ï ô œ ù û ç, `ACCENTS_FR`);
   English offers none.
 - Bottom row: symbols key (shows the mirabelle, small ☺ in its corner) `,` Space `.` Enter,
   weights 1.5 / 1 / 5 / 1 / 1.5, with a 12dp gap under it for the system ⌄. ⇧ and ⌫ are 1.5
-  wide so key edges line up. Long press on the symbols key opens `EmojiPanel` in the body.
+  wide so key edges line up. Long press on the symbols key opens `EmojiPanel` in the body: category buttons in a column on
+  each side, ABC and ⌫ at their foot, emoji in the middle.
 - Space types on release; sliding on Space moves the cursor one character per step and types
   nothing. A Space within 150 ms of a Space that typed a space is a bounce and is ignored.
 - Letter and bottom-row keys have no margins (the gap is an inset background): no dead zones.

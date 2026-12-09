@@ -184,6 +184,7 @@ class BilingualImeService : InputMethodService() {
         letterArea.canSwipe = { x, y -> canStartSwipe(x, y) }
         letterArea.onSwipeStart = { onSwipeStart() }
         letterArea.onSwipe = { points -> onSwipe(points) }
+        letterArea.onFlick = { x, y -> onFlick(x, y) }
 
         // One key for language and layout together: EN = QWERTY, FR = AZERTY.
         // Long press: usage log on or off. The grey dot under EN/FR shows it is on.
@@ -464,11 +465,14 @@ class BilingualImeService : InputMethodService() {
     /** Letter layout follows the language: AZERTY for French, QWERTY for English. */
     private fun letterLayout() = if (isFrench) KeyLayouts.AZERTY else KeyLayouts.QWERTY
 
-    /** Swipe starts after a slide of [TuningConfig.SWIPE_START_KEYS] key widths. */
+    /** Swipe starts after a slide of [TuningConfig.SWIPE_START_KEYS] key widths; a flick is at most [TuningConfig.FLICK_MAX_KEYS]. */
     private fun updateLetterArea() {
         if (!::letterArea.isInitialized) return
         val keyW = coordinateTracker.averageKeyWidthPx
-        if (keyW > 0f) letterArea.swipeSlopPx = keyW * TuningConfig.SWIPE_START_KEYS
+        if (keyW > 0f) {
+            letterArea.swipeSlopPx = keyW * TuningConfig.SWIPE_START_KEYS
+            letterArea.flickMaxPx = keyW * TuningConfig.FLICK_MAX_KEYS
+        }
     }
 
     // --- Swipe, on the same keys as tapping ---
@@ -492,6 +496,30 @@ class BilingualImeService : InputMethodService() {
         }
         if (shiftBeforeTap > 0 && shiftState == 0) shiftState = shiftBeforeTap
         lengthBeforeTap = -1
+    }
+
+    /** Long-press characters per letter key (digit first on the top row, then French accents). */
+    private val keyAlternates = HashMap<Char, String>()
+
+    /**
+     * A flick up from a letter key types its first corner character (the digit on the top
+     * row, otherwise the first accent), the same as picking it after a long press. The press
+     * already took its letter back when the slide began.
+     */
+    private fun onFlick(x: Float, y: Float) {
+        val key = coordinateTracker.rects.entries.firstOrNull { (_, r) ->
+            x >= r.left && x < r.left + r.width && y >= r.top && y < r.top + r.height
+        }?.key ?: return
+        val alt = keyAlternates[key]?.firstOrNull() ?: return
+        logger.log("flick") { put("key", key.toString()); put("typed", if (alt.isDigit()) "digit" else alt.toString()) }
+        if (haptics) rootView.performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP)
+        if (alt.isLetter()) {
+            onQwertyCharTouch(if (shiftState > 0) alt.uppercaseChar() else alt, Float.NaN, Float.NaN)
+        } else {
+            commitActiveComposing("digit")
+            currentInputConnection?.commitText(alt.toString(), 1)
+            clearSuggestions()
+        }
     }
 
     private fun onSwipe(points: List<Pair<Float, Float>>) {
@@ -581,6 +609,7 @@ class BilingualImeService : InputMethodService() {
         val rowViews = listOf(row1, row2, row3)
         coordinateTracker.clear()
         letterButtons.clear()
+        keyAlternates.clear()
         shiftButton = null
         keyTints = emptyMap()
 
@@ -633,6 +662,7 @@ class BilingualImeService : InputMethodService() {
                     coordinateTracker.registerKey(btn, lowerChar)
                     letterButtons[lowerChar] = btn
                     val alternates = alternatesFor(lowerChar, idx, layoutRows[0], digitHint = true)
+                    keyAlternates[lowerChar] = alternates
                     btn.setOnTouchListener { view, event ->
                         if (event.actionMasked == MotionEvent.ACTION_UP || event.actionMasked == MotionEvent.ACTION_CANCEL) {
                             cancelLongPress()

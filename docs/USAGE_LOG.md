@@ -22,6 +22,7 @@ Every line has `t` (epoch ms) and `e` (event).
 | `tap` | `key`, `x`, `y`, `shift`, `composing` (before the tap) | A letter key press. |
 | `key` | `key`, `composing` | Another key (⇧, symbols, apostrophe). |
 | `inword_suggest` | `word`, `words` | Cursor placed inside a word: suggestions for the whole word. |
+| `flick` | `key`, `typed` (the accent, or `digit`) | A flick up typed a key's corner character. |
 | `space_key` | `x` (0–1 across Space), `y` (0 = top), `bounce` | A Space tap. `bounce` = ignored second press. |
 | `space_slide` | `chars` | Cursor moved by sliding on Space (negative = left). |
 | `engine` | `typed`, `space`, `cands` (`word:kind:cost`) | What the engine returned for a keystroke. |

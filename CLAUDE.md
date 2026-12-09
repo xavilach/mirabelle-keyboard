@@ -35,9 +35,9 @@ English/French Android keyboard with deterministic autocorrect. Target device: P
 - Letter and bottom-row keys have no margins (the gap is an inset background): no dead zones.
 - Comma, period and letters act on press. Backspace deletes a whole emoji; held, it repeats,
   then deletes whole words.
-- Look: dark only (keyboard and app), neutral greys, one blue accent (`kb_accent`), sans-serif,
+- Look: dark only (keyboard and app), neutral greys, one mirabelle-gold accent (`kb_accent`, #E9B730), sans-serif,
   rounded keys without outlines, darker modifier keys, Enter filled with the accent. Likely
-  next letters tint the key background towards blue. The usage log is off by default; a long
+  next letters tint the key background towards the gold accent. The usage log is off by default; a long
   press on `EN`/`FR` turns it on or off, and a small grey dot under `EN`/`FR` means the field
   is logged. ⇧ is a drawn arrow (`ic_shift_*`).
 - Settings has a "Try it" card with the typing test (`TypingTest.kt`).

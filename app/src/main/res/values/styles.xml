@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <!-- App screens: same dark grey + blue look as the keyboard -->
+    <!-- App screens: same dark grey + gold look as the keyboard -->
     <style name="Theme.Mirabelle" parent="Theme.MaterialComponents.NoActionBar">
         <item name="colorPrimary">@color/kb_accent</item>
         <item name="colorPrimaryVariant">@color/kb_accent</item>

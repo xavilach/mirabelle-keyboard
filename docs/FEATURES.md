@@ -16,7 +16,7 @@ What the keyboard does and where the code is. Paths are under
 | Emoji | Long-press the mirabelle key (it shows a small ☺ in its corner). The panel replaces the keys at the same height; its bottom bar (ABC, categories, ⌫) is built like the bottom row and lines up with it. Recents stay on the phone and aren't logged. | `EmojiPanel.kt`, `showEmojiPanel()` |
 | Symbols | `123` and `#+=` pages. | `KeyLayouts.SYMBOLS_123`, `SYMBOLS_MORE` |
 | Enter | Shows and does the field's action (Send, Search, Go, Next, Done) or a new line. | `enterLabel()`, `handleEnter()` |
-| Look | Dark greys, one blue accent, rounded keys. Dark only. | `colors.xml`, `styles.xml` |
+| Look | Dark greys, one mirabelle-gold accent, rounded keys. The symbols key shows the mirabelle in its colours. Dark only. | `colors.xml`, `styles.xml` |
 | Name and icon | Mirabelle (`com.mirabelle.keyboard`), with a mirabelle plum icon. | `strings.xml`, `drawable/ic_launcher_*` |
 
 ## Typing
@@ -26,10 +26,10 @@ What the keyboard does and where the code is. Paths are under
 | Taps | Letters, comma and period type on press. Each tap's position goes to the engine in key units. | `onQwertyCharTouch()`, `KeyCoordinateTracker.kt` |
 | Space | Types on release. Slide left or right on it to move the cursor (one character per ~9dp); it shows `◂ ▸`. A second press within 150 ms is ignored. | `attachSpace()` |
 | Swipe | Slide from a letter to swipe a word. The first match is typed, the rest are chips. | `SwipeFrameLayout.kt`, `predictSwipe()` |
-| Shift | A drawn arrow: outline when off, filled blue for one capital, filled blue with a bar for caps lock. Tap for one capital, again for caps lock, again for off. Capital at sentence start when the field asks for it. | `shiftState`, `updateAutoCaps()` |
+| Shift | A drawn arrow: outline when off, filled gold for one capital, filled gold with a bar for caps lock. Tap for one capital, again for caps lock, again for off. Capital at sentence start when the field asks for it. | `shiftState`, `updateAutoCaps()` |
 | Inside a word | With the cursor inside a word, the strip suggests for the whole word and a tap replaces it. Typing there types plainly (no Space correction on part of a word). | `suggestForWordAroundCursor()`, `letterAfterCursor()` |
 | Long press | Hints sit small in the key's top-right corner; the letter stays centred (`KeyButton`). Top-row letters give their digit. In French, letters give their accents (à â é è ê ë î ï ô œ ù û ç). English has none. | `alternatesFor()`, `ACCENTS_FR` |
-| Key tint | Likely next letters get a bluer key. Looks only; touch areas don't change. | `updateNextLetterHints()` |
+| Key tint | Likely next letters get a key tinted towards gold. Looks only; touch areas don't change. | `updateNextLetterHints()` |
 | Backspace | Deletes one character (a whole emoji). Held, it repeats, then deletes whole words (`⌫w`). | `startBackspaceRepeat()` |
 | Haptics | A light tick per key. Can be turned off. | `tap()` |
 | Speed | Suggestions are computed on a background thread; keys never wait for them. | `refreshWordSuggestions()` |

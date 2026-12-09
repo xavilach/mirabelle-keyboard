@@ -734,7 +734,7 @@ class BilingualImeService : InputMethodService() {
         shift.centerIcon = shiftIcon()
     }
 
-    /** Outline arrow when off, filled blue for one capital, filled blue with a bar for caps lock. */
+    /** Outline arrow when off, filled gold for one capital, filled gold with a bar for caps lock. */
     private fun shiftIcon(): android.graphics.drawable.Drawable {
         val res = when (shiftState) {
             0 -> R.drawable.ic_shift_off
@@ -1303,7 +1303,7 @@ class BilingualImeService : InputMethodService() {
     }
 
     private val plumIcon by lazy {
-        getDrawable(R.drawable.ic_key_plum)!!.mutate().apply { setTint(getColor(R.color.kb_text)) }
+        getDrawable(R.drawable.ic_key_plum)!!
     }
 
     @SuppressLint("ClickableViewAccessibility")
@@ -1417,7 +1417,7 @@ class BilingualImeService : InputMethodService() {
     }
 
     /**
-     * Visual only: each letter key's background is tinted towards the accent blue by how likely
+     * Visual only: each letter key's background is tinted towards the accent by how likely
      * that letter is to come next in the word being typed. Touch areas and what each key types
      * never change.
      */
@@ -1903,14 +1903,14 @@ class BilingualImeService : InputMethodService() {
         /** Keys drawn darker than letters. */
         private val MOD_KEYS = setOf("⇧", "⌫", "#+=", "123", "ABC")
 
-        /** Next-letter tint: how many shades, the strongest blend towards blue, the least probability shown. */
+        /** Next-letter tint: how many shades, the strongest blend towards the accent, the least probability shown. */
         private const val TINT_LEVELS = 5
         const val KEY_GAP_X = 3
         const val KEY_GAP_Y = 4
         private const val SPACE_BOUNCE_MS = 150L
         private const val SPACE_SLIDE_SLOP_DP = 14f
         private const val SPACE_SLIDE_STEP_DP = 9f
-        private const val MAX_TINT = 0.55f
+        private const val MAX_TINT = 0.4f
         private const val MIN_TINT_PROBABILITY = 0.08
     }
 

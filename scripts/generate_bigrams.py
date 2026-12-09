@@ -1,0 +1,151 @@
+# /// script
+# requires-python = ">=3.11"
+# dependencies = []
+# ///
+"""Builds app/src/main/res/raw/{en,fr}_next.txt: a second-order Markov chain over words.
+
+For each word, and each pair of words ("<s>" = the start of a sentence or line), it keeps
+the words that most often follow it, counted in Tatoeba's sentences (short everyday sentences, CC BY 2.0 FR).
+Only words of the generated dictionaries count; the chain restarts after . ! ? and at each
+new line or sentence, so it never looks across sentences.
+
+Line format:  prev<TAB>total ... where prev is one word or two words separated by a space:
+              prev<TAB>total<TAB>next1 count1 next2 count2 ...   (most frequent first)
+
+Run after generate_dictionaries.py. Offline use: --corpus en=path.txt --corpus fr=path.txt
+(one sentence or line per line) instead of downloading Tatoeba.
+"""
+import argparse
+import bz2
+import re
+import sys
+import urllib.request
+from collections import Counter, defaultdict
+from pathlib import Path
+
+RAW_DIR = Path(__file__).resolve().parent.parent / "app" / "src" / "main" / "res" / "raw"
+TATOEBA = "https://downloads.tatoeba.org/exports/per_language/{code}/{code}_sentences.tsv.bz2"
+CODES = {"en": "eng", "fr": "fra"}
+
+TOP_NEXT = 24          # next words kept per word
+MIN_COUNT = 2          # a pair seen once is noise
+MIN_TOTAL = 5          # words seen fewer times as context are left out
+TOP_NEXT_2 = 8         # next words kept per pair of words ("seven eight")
+MIN_COUNT_2 = 3
+MIN_TOTAL_2 = 12
+START = "<s>"
+HOLDOUT_EVERY = 50     # with --holdout: every 50th sentence is set aside for testing
+
+ELISIONS = ("l'", "d'", "j'", "n'", "s'", "m'", "t'", "c'", "qu'", "jusqu'", "lorsqu'", "puisqu'")
+TOKEN = re.compile(r"[a-zà-öø-ÿœæ]+(?:'[a-zà-öø-ÿœæ]+)*'?|[.!?…]+", re.IGNORECASE)
+
+
+def load_words(lang: str) -> set[str]:
+    words = set()
+    with (RAW_DIR / f"{lang}_words.txt").open(encoding="utf-8") as f:
+        for line in f:
+            w = line.split("\t", 1)[0].strip().lower()
+            if w:
+                words.add(w)
+    return words
+
+
+def sentences(lang: str, corpus: str | None):
+    if corpus:
+        with open(corpus, encoding="utf-8") as f:
+            yield from f
+        return
+    url = TATOEBA.format(code=CODES[lang])
+    print(f"downloading {url}", file=sys.stderr)
+    with urllib.request.urlopen(url, timeout=120) as r:
+        data = bz2.decompress(r.read()).decode("utf-8")
+    for line in data.splitlines():
+        parts = line.split("\t")
+        if len(parts) >= 3:
+            yield parts[2]
+
+
+def tokens(text: str, words: set[str], lang: str):
+    """Words of the dictionary, lower case; None for anything else; "." for a sentence end."""
+    text = text.replace("’", "'").replace("‘", "'")
+    for m in TOKEN.finditer(text):
+        t = m.group(0).lower()
+        if t[0] in ".!?…":
+            yield "."
+            continue
+        if t in words:
+            yield t
+            continue
+        if lang == "fr":
+            cut = next((e for e in ELISIONS if t.startswith(e) and len(t) > len(e)), None)
+            if cut:
+                yield cut
+                rest = t[len(cut):]
+                yield rest if rest in words else None
+                continue
+        if lang == "en" and t == "i":
+            yield "i"
+            continue
+        yield None
+
+
+def build(lang: str, corpus: str | None, holdout: Path | None) -> None:
+    words = load_words(lang)
+    pairs: dict[str, Counter] = defaultdict(Counter)
+    held = None
+    if holdout:
+        holdout.mkdir(parents=True, exist_ok=True)
+        held = (holdout / f"{lang}.test").open("w", encoding="utf-8")
+    for i, sentence in enumerate(sentences(lang, corpus)):
+        if held and i % HOLDOUT_EVERY == 0:
+            # Kept out of the counts, for ContextModelTest to measure on.
+            held.write(sentence.strip() + "\n")
+            continue
+        prev2, prev = None, START
+        for t in tokens(sentence, words, lang):
+            if t == ".":
+                prev2, prev = None, START
+                continue
+            if t is None:
+                prev2, prev = None, None  # unknown word: no context until the next known one
+                continue
+            if prev is not None:
+                pairs[prev][t] += 1
+                if prev2 is not None:
+                    pairs[f"{prev2} {prev}"][t] += 1
+            prev2, prev = prev, t
+
+    if held:
+        held.close()
+    out = RAW_DIR / f"{lang}_next.txt"
+    lines = 0
+    with out.open("w", encoding="utf-8") as f:
+        for prev in sorted(pairs, key=lambda p: -sum(pairs[p].values())):
+            counter = pairs[prev]
+            total = sum(counter.values())
+            two_words = " " in prev
+            if total < (MIN_TOTAL_2 if two_words else MIN_TOTAL):
+                continue
+            # Elision fragments ("l'") are context only, never offered as a next word.
+            keep, least = (TOP_NEXT_2, MIN_COUNT_2) if two_words else (TOP_NEXT, MIN_COUNT)
+            best = [(w, c) for w, c in counter.most_common() if c >= least and not w.endswith("'")][:keep]
+            if not best:
+                continue
+            f.write(f"{prev}\t{total}\t" + " ".join(f"{w} {c}" for w, c in best) + "\n")
+            lines += 1
+    size = out.stat().st_size / 1e6
+    print(f"{lang}: {lines} contexts, {size:.1f} MB -> {out}", file=sys.stderr)
+
+
+def main() -> None:
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--corpus", action="append", default=[], help="lang=path, one sentence per line")
+    ap.add_argument("--holdout", type=Path, help="write held-out sentences to DIR/{lang}.test")
+    args = ap.parse_args()
+    corpora = dict(c.split("=", 1) for c in args.corpus)
+    for lang in ("en", "fr"):
+        build(lang, corpora.get(lang), args.holdout)
+
+
+if __name__ == "__main__":
+    main()

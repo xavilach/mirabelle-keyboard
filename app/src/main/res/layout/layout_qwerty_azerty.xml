@@ -1,0 +1,103 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@+id/qwertyContainer"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:orientation="vertical"
+    android:paddingHorizontal="3dp"
+    android:paddingBottom="@dimen/kb_bottom_gap">
+
+    <!-- Letter area: the letter rows; tap a key or swipe across them. -->
+    <com.t9bilingual.ime.SwipeFrameLayout
+        android:id="@+id/letterArea"
+        android:layout_width="match_parent"
+        android:layout_height="0dp"
+        android:layout_weight="3">
+
+        <LinearLayout
+            android:id="@+id/letterRows"
+            android:layout_width="match_parent"
+            android:layout_height="match_parent"
+            android:orientation="vertical">
+
+            <LinearLayout
+                android:id="@+id/row1"
+                android:layout_width="match_parent"
+                android:layout_height="0dp"
+                android:layout_weight="1"
+                android:orientation="horizontal"
+                android:gravity="center" />
+
+            <LinearLayout
+                android:id="@+id/row2"
+                android:layout_width="match_parent"
+                android:layout_height="0dp"
+                android:layout_weight="1"
+                android:orientation="horizontal"
+                android:gravity="center" />
+
+            <LinearLayout
+                android:id="@+id/row3"
+                android:layout_width="match_parent"
+                android:layout_height="0dp"
+                android:layout_weight="1"
+                android:orientation="horizontal"
+                android:gravity="center" />
+        </LinearLayout>
+    </com.t9bilingual.ime.SwipeFrameLayout>
+
+    <!-- Bottom Row: 123 (long press: emoji), Comma, Spacebar (slide: move the cursor), Period, Dynamic Enter.
+         The system's close-keyboard ⌄ sits under the left end of this row. -->
+    <LinearLayout
+        android:id="@+id/row4"
+        android:layout_width="match_parent"
+        android:layout_height="0dp"
+        android:layout_weight="1.1"
+        android:orientation="horizontal"
+        android:gravity="center_vertical">
+
+        <com.t9bilingual.ime.KeyButton
+            android:id="@+id/btnSymbols"
+            style="@style/QwertyModKey"
+            android:layout_weight="1.5"
+            android:layout_height="match_parent"
+            android:contentDescription="Symbols; long press for emoji" />
+
+        <Button
+            android:id="@+id/btnComma"
+            style="@style/QwertyModKey"
+            android:layout_weight="1.0"
+            android:layout_height="match_parent"
+            android:text="," />
+
+
+        <Button
+            android:id="@+id/btnSpace"
+            style="@style/QwertyKey"
+            android:layout_weight="5.0"
+            android:layout_height="match_parent"
+            android:text="◂   ▸"
+            android:textColor="@color/kb_subtext"
+            android:textSize="14sp" />
+
+
+
+        <Button
+            android:id="@+id/btnPeriod"
+            style="@style/QwertyModKey"
+            android:layout_weight="1.0"
+            android:layout_height="match_parent"
+            android:text="." />
+
+        <Button
+            android:id="@+id/btnEnter"
+            style="@style/QwertyKey"
+            android:layout_weight="1.5"
+            android:layout_height="match_parent"
+            android:background="@drawable/key_enter_bg"
+            android:textColor="@color/kb_on_accent"
+            android:textSize="18sp"
+            android:textStyle="bold"
+            android:text="↵" />
+    </LinearLayout>
+</LinearLayout>

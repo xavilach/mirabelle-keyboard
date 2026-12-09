@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Dark only. Neutral greys with one blue accent. -->
+<resources>
+    <color name="kb_bg">#141518</color>
+    <color name="kb_key_bg">#2B2D32</color>
+    <color name="kb_key_pressed">#41444B</color>
+    <color name="kb_mod_bg">#1F2125</color>
+    <color name="kb_mod_pressed">#34373D</color>
+    <color name="kb_outline">#26282C</color>
+    <color name="kb_accent">#8AB4F8</color>   <!-- the only accent: highlights, active state, Enter, logging dot -->
+    <color name="kb_on_accent">#0B1A33</color>
+    <color name="kb_accent_pressed">#AFCBFA</color>
+    <color name="kb_text">#E3E5E8</color>
+    <color name="kb_subtext">#9AA0A6</color>
+</resources>

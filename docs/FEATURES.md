@@ -1,0 +1,103 @@
+# Features
+
+What the keyboard does and where the code is. Paths are under
+`app/src/main/java/com/t9bilingual/ime/` unless noted.
+
+## Layout
+
+| Feature | Behaviour | Code |
+|---|---|---|
+| QWERTY / AZERTY | English uses QWERTY, French uses AZERTY. Rows are built in code. | `KeyLayouts.kt`, `renderQwertyRows()` |
+| `EN`/`FR` key | Switches language, dictionary and layout. A grey dot under it means the field is logged. | `setFrench()`, `updateLangLabel()` |
+| Top strip | `EN`/`FR` on the left, `✎` on the right. In between: suggestions while typing, next words after a space, tools when `✎` is on. No digits: long-press the top row. | `renderChips()` |
+| Fixed height | The body is always 228dp. Nothing in the keyboard changes its size. | `dimens.xml` (`kb_body_height`) |
+| Bottom row | Symbols (the mirabelle) `,` Space `.` Enter, lined up with the keys above, with a 12dp gap under it for the system ⌄. | `layout_qwerty_azerty.xml` |
+| No dead zones | Keys fill their cells; the gap between keys is drawn, not empty. A tap between two keys goes to one of them. | `insetKey()`, `insetBottomRow()` |
+| Emoji | Long-press the mirabelle key (it shows a small ☺ in its corner). The panel replaces the keys at the same height. Recents stay on the phone and aren't logged. | `EmojiPanel.kt`, `showEmojiPanel()` |
+| Symbols | `123` and `#+=` pages. | `KeyLayouts.SYMBOLS_123`, `SYMBOLS_MORE` |
+| Enter | Shows and does the field's action (Send, Search, Go, Next, Done) or a new line. | `enterLabel()`, `handleEnter()` |
+| Look | Dark greys, one blue accent, rounded keys. Dark only. | `colors.xml`, `styles.xml` |
+| Name and icon | Mirabelle, with a mirabelle plum icon. The package id is still `com.t9bilingual.ime`. | `strings.xml`, `drawable/ic_launcher_*` |
+
+## Typing
+
+| Feature | Behaviour | Code |
+|---|---|---|
+| Taps | Letters, comma and period type on press. Each tap's position goes to the engine in key units. | `onQwertyCharTouch()`, `KeyCoordinateTracker.kt` |
+| Space | Types on release. Slide left or right on it to move the cursor (one character per ~9dp); it shows `◂ ▸`. A second press within 150 ms is ignored. | `attachSpace()` |
+| Swipe | Slide from a letter to swipe a word. The first match is typed, the rest are chips. | `SwipeFrameLayout.kt`, `predictSwipe()` |
+| Shift | Tap for one capital, again for caps lock, again for off. Capital at sentence start when the field asks for it. | `shiftState`, `updateAutoCaps()` |
+| Long press | Hints sit small in the key's top-right corner; the letter stays centred (`KeyButton`). Top-row letters give their digit. In French, letters give their accents (à â é è ê ë î ï ô œ ù û ç). English has none. | `alternatesFor()`, `ACCENTS_FR` |
+| Key tint | Likely next letters get a bluer key. Looks only; touch areas don't change. | `updateNextLetterHints()` |
+| Backspace | Deletes one character (a whole emoji). Held, it repeats, then deletes whole words (`⌫w`). | `startBackspaceRepeat()` |
+| Haptics | A light tick per key. Can be turned off. | `tap()` |
+| Speed | Suggestions are computed on a background thread; keys never wait for them. | `refreshWordSuggestions()`, ADR 14 |
+
+## Suggestions and corrections
+
+| Feature | Behaviour | Code |
+|---|---|---|
+| Chips | Up to 4. Tapping one types it and a space. | `renderSuggestionChips()`, `onChipTapped()` |
+| Engine | Weighted edit distance over a letters-only trie; where you tapped sets the cost. Details below. | `engine/DeterministicPredictor.kt` |
+| Space correction | Space fixes a word only if it isn't in the dictionary, the fix is ±1 letter and clearly better than the next one, and it's shown first (`›word`, also on Space). Can be turned off. | `spaceChoice()`, `handleSpace()` |
+| Space won't fix | A word from the other language, a word with an apostrophe you typed, or when another word is closer to your taps. | `isForeignWord`, `SPACE_COST_SLACK` |
+| `i` → `I` | English only, shown on Space like any fix. | `capitalForm()` |
+| "typed" chip | Keeps what you typed. | `applyEngineResult()` |
+| Undo a fix | Backspace right after a Space fix puts your word back. | `lastAutoAccept`, `revertedWord` |
+| Accents and apostrophes | Not needed when typing: `ecole` → `école`, `jai` → `j'ai`, `dont` → `don't`. | `lettersKey()` |
+| French elision | `l'ecole` keeps `l'` and corrects `ecole`. | `suggest(elision = true)` |
+| Case | `Teh` → `The`, `TEH` → `THE`. | `formatCase()` |
+| Split chip | `ibtried` → `I tried`, `ofthe` → `of the`. | `bestSplit()` |
+| Merge chip | `aujourd hui` → `aujourd'hui`. | `mergeWith()` |
+| French accents from context | `a côté` → `à côté`, `j'ai du dormir` → `dû`, `là ou` → `où`, `bien sur` → `sûr`. Shown on Space; only changes the word before if it's unchanged. | `engine/ContextAccents.kt` |
+| Punctuation | `. , ? ! : ; ) …` accept the fix shown on Space. The space Space added is taken back before `. , ) …` (and `? ! : ;` in English). | `commitPunctuation()` |
+| Back into a word | When the cursor lands right after a word, it becomes the active word again. | `reopenWordBeforeCursor()` |
+| Selected word | Select one word to get chips that replace it. | `suggestForSelection()` |
+| Next words | After a space, up to 3 likely next words show in the strip. They come from the last two words of the sentence or line, counted from Tatoeba in CI. Counting, days, months and seasons continue ("five six" → seven). Can be turned off. | `engine/NextWordModel.kt`, `engine/Sequences.kt` |
+| Context while typing | A word that often follows the previous one gets a small, capped boost. | `contextBonus()` |
+| No double space | Space right after a picked chip adds nothing; the chip already typed one. | `chipSpaceText` |
+| Dictionaries | ~40k English and ~60k French words from wordfreq, built in CI, with common misspellings removed. The two languages are never mixed. | `scripts/generate_dictionaries.py`, `DictionaryManager.kt` |
+
+## Tools (`✎`)
+
+| Feature | Behaviour | Code |
+|---|---|---|
+| Tool strip | all, copy, cut, paste, undo, redo, clip. Replaces the suggestions; the keys don't move. Typing brings suggestions back. | `renderTools()`, `setToolPage()` |
+| Clipboard | Last 10 clips for an hour, in memory only. Skips sensitive clips; never logged. | `ClipboardHistory.kt` |
+
+## Privacy
+
+| Feature | Behaviour | Code |
+|---|---|---|
+| Sensitive fields | Password, email, URL, number and phone fields: no suggestions, no swipe, no log. | `isSensitiveField` |
+| Autofill | Password-manager chips (Bitwarden) show in the strip. | `onInlineSuggestionsResponse()` |
+| Offline | No internet permission. Nothing is learnt on the phone. | `AndroidManifest.xml` |
+
+## App
+
+| Feature | Behaviour | Code |
+|---|---|---|
+| Settings | Enable/switch keyboard, Space fixes, vibration, next words, numbers, key tint, typing test, usage log. | `SettingsActivity.kt` |
+| Typing test | On the settings screen: type the sentence, tap Done, get speed and errors. Logged. | `TypingTest.kt` |
+| Usage log | Taps, suggestions and commits, on the phone only. Share, save or copy from Settings. | `UsageLogger.kt`, `docs/USAGE_LOG.md` |
+| Builds | CI builds dictionaries, runs checks and tests, and uploads `mirabelle-<version>.apk`. | `.github/workflows/build-apk.yml` |
+
+## How the engine ranks words
+
+Same taps, same text, same result. All numbers are in `engine/TuningConfig.kt`.
+
+1. Tap positions are in key units: 1.0 is one key across or one row down.
+2. Words are stored by their bare letters (`aujourd'hui` → `aujourdhui`), so accents and apostrophes are free.
+3. One trie walk with a Damerau-Levenshtein row per letter. Costs: neighbouring key 0.6, rising to 1.6 for a far key; swapped letters 0.7; missed double letter 0.4; doubled letter 0.45; extra letter next to its neighbour 0.75; other extra or missing letter 1.0. Budget: 0.7 (2 letters), 1.1 (up to 4), 1.7 (up to 6), 2.3 beyond.
+4. Full matches are corrections. Longer words that start the same way are completions, with a penalty per missing letter.
+5. Score = 2.5 × cost − Zipf frequency − context bonus. Lowest wins; ties go alphabetical.
+6. Space applies the best correction only under the rules in the table above.
+
+`AutocorrectCorpusTest` types real typos on the real key layout. Current misses:
+`faot` (gives `fait`) and `finr` (`fine` and `find` tie, so Space does nothing).
+
+## Ideas not built yet
+
+- A per-key touch offset table computed from the log.
+- A personal word list you edit in Settings.
+- A "don't fix this word" chip after the same fix is undone twice.

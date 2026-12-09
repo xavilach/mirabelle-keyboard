@@ -1,0 +1,26 @@
+*.iml
+.gradle/
+/local.properties
+/.idea/
+.DS_Store
+/build/
+/app/build/
+/captures/
+.externalNativeBuild/
+.cxx/
+*.apk
+*.aab
+*.jks
+*.keystore
+
+# Never commit signing keys or their encodings
+*.p12
+*.pfx
+*.pem
+*.p12.b64
+keystore.properties
+
+# Never commit exported usage logs (private typed text)
+mirabelle-usage-*
+usage_log/
+*.jsonl

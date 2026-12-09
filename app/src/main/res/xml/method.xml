@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<input-method xmlns:android="http://schemas.android.com/apk/res/android"
+    android:settingsActivity="com.t9bilingual.ime.SettingsActivity"
+    android:supportsSwitchingToNextInputMethod="true"
+    android:supportsInlineSuggestions="true">
+
+    <!-- One subtype: the keyboard is bilingual in one mode, and its EN/FR key switches. -->
+    <subtype
+        android:label="@string/subtype_bilingual"
+        android:imeSubtypeLocale="en_US"
+        android:imeSubtypeMode="keyboard" />
+</input-method>

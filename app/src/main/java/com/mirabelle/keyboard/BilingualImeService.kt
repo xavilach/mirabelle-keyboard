@@ -91,8 +91,7 @@ class BilingualImeService : InputMethodService() {
 
     /** Tint level (0 = none) currently drawn on each letter key. */
     private var keyTints: Map<Char, Int> = emptyMap()
-    private var shiftButton: Button? = null
-    private var shiftIdleColor = 0
+    private var shiftButton: KeyButton? = null
 
     /** Suggestions are computed here, off the main thread; results apply only if still current. */
     private lateinit var engineExecutor: java.util.concurrent.ExecutorService
@@ -187,6 +186,17 @@ class BilingualImeService : InputMethodService() {
         letterArea.onSwipe = { points -> onSwipe(points) }
 
         // One key for language and layout together: EN = QWERTY, FR = AZERTY.
+        // Long press: usage log on or off. The grey dot under EN/FR shows it is on.
+        btnLangToggle.setOnLongClickListener {
+            if (haptics) it.performHapticFeedback(HapticFeedbackConstants.LONG_PRESS)
+            val on = !logger.enabledInSettings
+            if (!on) logger.log("log_off")
+            logger.setEnabled(on)
+            if (on) logger.log("log_on")
+            updateLangLabel()
+            android.widget.Toast.makeText(this, if (on) "Usage log on" else "Usage log off", android.widget.Toast.LENGTH_SHORT).show()
+            true
+        }
         btnLangToggle.setOnClickListener {
             tap(it)
             commitActiveComposing("lang_switch")
@@ -392,12 +402,22 @@ class BilingualImeService : InputMethodService() {
         refreshWordSuggestions()
     }
 
+    private fun letterAfterCursor(): Boolean =
+        currentInputConnection?.getTextAfterCursor(1, 0)?.firstOrNull()?.isLetter() == true
+
     private fun isWordChar(c: Char) = c.isLetter() || c == '\'' || c == '’' || c == '-'
 
-    /** A single selected word gets suggestions; tapping one replaces the selection. */
+    /**
+     * A selected whole word gets suggestions; tapping one replaces the selection. Part of a
+     * word (a letter touching either end of the selection) gets none.
+     */
     private fun suggestForSelection() {
-        val selected = currentInputConnection?.getSelectedText(0)?.toString() ?: return
-        if (selected.length !in 2..40 || !selected.all { isWordChar(it) } || !selected[0].isLetter()) {
+        val ic = currentInputConnection ?: return
+        val selected = ic.getSelectedText(0)?.toString() ?: return
+        val before = ic.getTextBeforeCursor(1, 0)?.toString().orEmpty()
+        val after = ic.getTextAfterCursor(1, 0)?.toString().orEmpty()
+        val partOfWord = before.any { it.isLetter() } || after.any { it.isLetter() }
+        if (partOfWord || selected.length !in 2..40 || !selected.all { isWordChar(it) } || !selected[0].isLetter()) {
             if (stripMode == StripMode.SELECTION) clearSuggestions()
             return
         }
@@ -579,8 +599,9 @@ class BilingualImeService : InputMethodService() {
                 }
                 if (rawKey == "⇧") {
                     shiftButton = btn
-                    shiftIdleColor = btn.currentTextColor
-                    if (shiftState > 0) btn.setTextColor(getColor(R.color.kb_accent))
+                    btn.text = ""
+                    btn.iconScale = 0.55f
+                    btn.centerIcon = shiftIcon()
                 }
 
                 if (fullKeyPage == FullKeyPage.LETTERS && rawKey.length == 1 && rawKey[0].isLetter()) {
@@ -686,15 +707,28 @@ class BilingualImeService : InputMethodService() {
             val label = if (shiftState > 0) c.uppercase() else c.toString()
             btn.text = label
         }
-        shift.text = if (shiftState == 2) "⇪" else "⇧"
-        shift.setTextColor(if (shiftState > 0) getColor(R.color.kb_accent) else shiftIdleColor)
+        shift.centerIcon = shiftIcon()
+    }
+
+    /** Outline arrow when off, filled blue for one capital, filled blue with a bar for caps lock. */
+    private fun shiftIcon(): android.graphics.drawable.Drawable {
+        val res = when (shiftState) {
+            0 -> R.drawable.ic_shift_off
+            1 -> R.drawable.ic_shift_on
+            else -> R.drawable.ic_shift_lock
+        }
+        return getDrawable(res)!!.mutate().apply {
+            setTint(getColor(if (shiftState > 0) R.color.kb_accent else R.color.kb_text))
+        }
     }
 
     private fun onQwertyCharTouch(ch: Char, x: Float, y: Float) {
         spaceJustTyped = false
         chipSpaceText = null
         lastAutoAccept = null
-        if (isSensitiveField) {
+        if (isSensitiveField || (composingWord.isEmpty() && letterAfterCursor())) {
+            // Typing inside a word (a letter right after the cursor) types the letter plainly:
+            // suggestions and Space-correction only ever apply at the end of a word.
             currentInputConnection?.commitText(ch.toString(), 1)
             if (shiftState == 1) {
                 shiftState = 0

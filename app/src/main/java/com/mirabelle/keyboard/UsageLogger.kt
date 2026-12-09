@@ -38,8 +38,17 @@ class UsageLogger(context: Context) {
 
     val enabledInSettings: Boolean get() = isEnabled(prefs)
 
+    private var fieldAllowed = false
+
     fun beginField(allowed: Boolean) {
+        fieldAllowed = allowed
         active = allowed && enabledInSettings
+    }
+
+    /** Turns logging on or off (long press on EN/FR, or the Settings switch). */
+    fun setEnabled(on: Boolean) {
+        prefs.edit().putBoolean(KEY_LOG_ENABLED, on).apply()
+        active = fieldAllowed && on
     }
 
     /** For events from the app's own screens (typing test), which are always fine to record. */
@@ -82,7 +91,7 @@ class UsageLogger(context: Context) {
         private const val MAX_BYTES = 50L * 1024 * 1024
         private const val TRIM_EVERY = 500
 
-        fun isEnabled(prefs: android.content.SharedPreferences) = prefs.getBoolean(KEY_LOG_ENABLED, true)
+        fun isEnabled(prefs: android.content.SharedPreferences) = prefs.getBoolean(KEY_LOG_ENABLED, false)
 
         fun logDir(context: Context) = File(context.filesDir, "usage_log")
 

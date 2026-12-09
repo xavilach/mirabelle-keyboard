@@ -24,6 +24,7 @@ Every line has `t` (epoch ms) and `e` (event).
 | `inword_suggest` | `word`, `words` | Cursor placed inside a word: suggestions for the whole word. |
 | `edit` with `via: shift_hold` | `action` | An edit action picked by holding Shift and sliding. |
 | `crash` | `stack` | An uncaught exception: types and code lines only, no messages. Written to `crash.jsonl` even when the log is off; Settings shows the newest. |
+| `word_delete` with `swipe` | `swipe` (word count) | Words deleted by sliding left on Backspace. |
 | `flick` | `key`, `typed` | A flick up typed a key's first accent. |
 | `space_key` | `x` (0–1 across Space), `y` (0 = top), `bounce` | A Space tap. `bounce` = ignored second press. |
 | `space_slide` | `chars` | Cursor moved by sliding on Space (negative = left). |

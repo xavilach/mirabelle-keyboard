@@ -18,7 +18,7 @@ U = unit test, C = typo corpus or held-out sentences, P = on the phone (usage lo
 | K-7 | Next-letter hint: key background tinted towards the accent by probability; visual only. | U (`nextLetterProbabilities`) |
 | K-8 | Emoji panel in the body (same height; category columns left and right, ABC and ⌫ at their foot), recents on the phone, never logged. Backspace deletes a whole emoji. | P |
 | K-9 | Every key does one visible thing; a held key shows its slide choices in the strip before any is picked. | review |
-| K-11 | Hold Space, slide up: switch language; down: usage log on/off. Hold Shift, slide up: select all; up-right: copy; right: paste; down: undo. | P |
+| K-11 | Hold Space, slide up: switch language; down: usage log on/off. Hold Shift, slide up: select all; up-right: copy; right: paste; down: undo. Slide left on Backspace: select words back, delete on release. | P |
 
 ## Words and corrections
 

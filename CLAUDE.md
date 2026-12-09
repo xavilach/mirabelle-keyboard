@@ -40,7 +40,7 @@ English/French Android keyboard with deterministic autocorrect. Target device: P
   down undo.
 - Letter and bottom-row keys have no margins (the gap is an inset background): no dead zones.
 - Comma, period and letters act on press. Backspace deletes a whole emoji; held, it repeats,
-  then deletes whole words.
+  then deletes whole words; slid left, it selects whole words back and deletes them on release.
 - Look: dark only (keyboard and app), neutral greys, one mirabelle-gold accent (`kb_accent`, #E9B730), sans-serif,
   rounded keys without outlines, darker modifier keys, Enter filled with the accent. Likely
   next letters tint the key background towards the gold accent. The usage log is off by default; a small

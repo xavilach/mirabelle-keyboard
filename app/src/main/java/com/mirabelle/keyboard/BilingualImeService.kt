@@ -340,6 +340,7 @@ class BilingualImeService : InputMethodService() {
             put("new", JSONArray(listOf(newSelStart, newSelEnd)))
             put("cand", JSONArray(listOf(candidatesStart, candidatesEnd)))
         }
+        if (backspaceSelecting) return
         if (composingWord.isNotEmpty() && (newSelStart != candidatesEnd || newSelEnd != candidatesEnd)) {
             currentInputConnection?.finishComposingText()
             resetComposingState()
@@ -1149,22 +1150,94 @@ class BilingualImeService : InputMethodService() {
         }
     }
 
+    /**
+     * Backspace: a press deletes a character; held, it repeats, then deletes whole words. A
+     * slide left selects whole words back from the cursor (one more every
+     * [BACKSPACE_SWIPE_STEP_DP]), and lifting the finger deletes the selection; sliding back to
+     * the start selects nothing.
+     */
     @SuppressLint("ClickableViewAccessibility")
     private fun attachBackspaceRepeat(btn: Button) {
+        val density = resources.displayMetrics.density
+        val slop = SPACE_SLIDE_SLOP_DP * density
+        val step = BACKSPACE_SWIPE_STEP_DP * density
+        var downX = 0f
+        var swiping = false
+        var cursor = 0
+        var starts = IntArray(0)
+        var selected = 0
         btn.setOnTouchListener { view, event ->
             when (event.actionMasked) {
                 MotionEvent.ACTION_DOWN -> {
                     view.isPressed = true
+                    downX = event.x
+                    swiping = false
+                    selected = 0
                     tap(view)
                     startBackspaceRepeat(btn)
+                }
+                MotionEvent.ACTION_MOVE -> {
+                    val dx = downX - event.x
+                    if (!swiping && dx > slop) {
+                        val ic = currentInputConnection
+                        val extracted = ic?.getExtractedText(android.view.inputmethod.ExtractedTextRequest(), 0)
+                        if (ic != null && extracted != null && extracted.selectionStart == extracted.selectionEnd) {
+                            stopBackspaceRepeat()
+                            commitActiveComposing("backspace_swipe")
+                            swiping = true
+                            backspaceSelecting = true
+                            cursor = extracted.startOffset + extracted.selectionStart
+                            starts = wordStartsBefore(ic.getTextBeforeCursor(BACKSPACE_SWIPE_CHARS, 0)?.toString().orEmpty())
+                        }
+                    }
+                    if (swiping) {
+                        val n = if (dx <= slop) 0 else minOf(starts.size, ((dx - slop) / step).toInt() + 1)
+                        if (n != selected) {
+                            selected = n
+                            val back = if (n == 0) 0 else starts[n - 1]
+                            currentInputConnection?.setSelection(cursor - back, cursor)
+                            tap(view)
+                        }
+                    }
                 }
                 MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> {
                     view.isPressed = false
                     stopBackspaceRepeat()
+                    if (swiping) {
+                        swiping = false
+                        backspaceSelecting = false
+                        val ic = currentInputConnection
+                        if (selected > 0 && event.actionMasked == MotionEvent.ACTION_UP) {
+                            logger.log("word_delete") { put("swipe", selected) }
+                            ic?.commitText("", 1)
+                        } else {
+                            ic?.setSelection(cursor, cursor)
+                        }
+                        clearSuggestions()
+                    }
                 }
             }
             true
         }
+    }
+
+    /** True while a slide on Backspace is selecting words: the selection is not the user's. */
+    private var backspaceSelecting = false
+
+    /**
+     * How far back each word before the cursor starts, nearest first: "a bc d " -> [2, 5, 7]
+     * (each word with the spaces after it).
+     */
+    private fun wordStartsBefore(text: String): IntArray {
+        val out = ArrayList<Int>()
+        var i = text.length
+        while (i > 0) {
+            while (i > 0 && text[i - 1].isWhitespace()) i--
+            if (i == 0) break
+            while (i > 0 && !text[i - 1].isWhitespace()) i--
+            out.add(text.length - i)
+        }
+        return out.toIntArray()
     }
 
     /** Deletes one letter now; if the finger stays down, repeats, then deletes whole words. */
@@ -2049,6 +2122,8 @@ class BilingualImeService : InputMethodService() {
         private const val SPACE_BOUNCE_MS = 150L
         private const val SPACE_SLIDE_SLOP_DP = 14f
         private const val SPACE_SLIDE_STEP_DP = 9f
+        private const val BACKSPACE_SWIPE_STEP_DP = 24f
+        private const val BACKSPACE_SWIPE_CHARS = 400
         private const val MAX_TINT = 0.4f
         private const val MIN_TINT_PROBABILITY = 0.08
     }

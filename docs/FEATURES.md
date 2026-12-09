@@ -31,7 +31,7 @@ What the keyboard does and where the code is. Paths are under
 | Inside a word | With the cursor inside a word, the strip suggests for the whole word and a tap replaces it. Typing there types plainly (no Space correction on part of a word). | `suggestForWordAroundCursor()`, `letterAfterCursor()` |
 | Long press | Hints sit small in the key's top-right corner; the letter stays centred (`KeyButton`). A short flick up (straight, up-left or up-right) types the first corner character at once (`onFlick()`, `SwipeFrameLayout.isFlick()`, `FLICK_MAX_KEYS`). In French, letters give their accents (à â é è ê ë î ï ô œ ù û ç). English has none. | `alternatesFor()`, `ACCENTS_FR` |
 | Key tint | Likely next letters get a key tinted towards gold. Looks only; touch areas don't change. | `updateNextLetterHints()` |
-| Backspace | Deletes one character (a whole emoji). Held, it repeats, then deletes whole words (`⌫w`). | `startBackspaceRepeat()` |
+| Backspace | Deletes one character (a whole emoji). Held, it repeats, then deletes whole words (`⌫w`). Slide left: whole words back from the cursor are selected, one more every 24dp; lifting deletes them, sliding back cancels. | `startBackspaceRepeat()`, `attachBackspaceRepeat()` |
 | Haptics | A light tick per key. Can be turned off. | `tap()` |
 | Speed | Suggestions are computed on a background thread; keys never wait for them. | `refreshWordSuggestions()` |
 

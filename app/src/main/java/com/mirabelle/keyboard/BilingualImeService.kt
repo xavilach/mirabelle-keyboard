@@ -147,6 +147,11 @@ class BilingualImeService : InputMethodService() {
 
     override fun onCreate() {
         super.onCreate()
+        val previous = Thread.getDefaultUncaughtExceptionHandler()
+        Thread.setDefaultUncaughtExceptionHandler { thread, error ->
+            UsageLogger.recordCrash(applicationContext, error)
+            previous?.uncaughtException(thread, error)
+        }
         engineExecutor = java.util.concurrent.Executors.newSingleThreadExecutor { r ->
             Thread(r, "mirabelle-engine").apply { priority = Thread.NORM_PRIORITY + 1 }
         }

@@ -87,6 +87,8 @@ English/French Android keyboard with deterministic autocorrect. Target device: P
 
 ## Privacy and platform
 - No `INTERNET` permission, no telemetry.
+- A crash is recorded in `crash.jsonl` on the phone even with the log off (exception types
+  and code lines only, no messages); Settings shows the newest.
 - Usage log on the phone only; never in password, email, URL, number, phone or incognito
   fields; clipboard, emoji and autofill content never logged. Clipboard history is in memory
   only and skips sensitive clips.

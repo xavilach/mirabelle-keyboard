@@ -17,7 +17,8 @@ U = unit test, C = typo corpus or held-out sentences, P = on the phone (usage lo
 | K-6 | Letters centred; hints in the top-right corner; a short flick up types the first hint, long press offers all. Hints are French accents only (à â é è ê ë î ï ô œ ù û ç); EN has none. | P |
 | K-7 | Next-letter hint: key background tinted towards the accent by probability; visual only. | U (`nextLetterProbabilities`) |
 | K-8 | Emoji panel in the body (same height; category columns left and right, ABC and ⌫ at their foot), recents on the phone, never logged. Backspace deletes a whole emoji. | P |
-| K-9 | Every key does one visible thing. | review |
+| K-9 | Every key does one visible thing; a held key shows its slide choices in the strip before any is picked. | review |
+| K-11 | Hold Space, slide up: switch language; down: usage log on/off. Hold Shift, slide up: select all; up-right: copy; right: paste; down: undo. | P |
 
 ## Words and corrections
 
@@ -49,7 +50,7 @@ U = unit test, C = typo corpus or held-out sentences, P = on the phone (usage lo
 | ID | Requirement | Check |
 |---|---|---|
 | P-1 | No `INTERNET` permission, no telemetry, nothing learnt on the phone. | L (manifest review) |
-| P-2 | Usage log off by default (long press on `EN`/`FR` or Settings turns it on); on the phone only, never in password/email/number/incognito fields; clipboard and emoji content never logged. | P |
+| P-2 | Usage log off by default (hold Space and slide down, or Settings, turns it on); on the phone only, never in password/email/number/incognito fields; clipboard and emoji content never logged. | P |
 | P-3 | Password-manager inline autofill (Bitwarden) keeps working. | P |
 | P-4 | Dark theme only, one accent colour. | review |
 

@@ -187,22 +187,9 @@ class BilingualImeService : InputMethodService() {
         letterArea.onFlick = { x, y -> onFlick(x, y) }
 
         // One key for language and layout together: EN = QWERTY, FR = AZERTY.
-        // Long press: usage log on or off. The grey dot under EN/FR shows it is on.
-        btnLangToggle.setOnLongClickListener {
-            if (haptics) it.performHapticFeedback(HapticFeedbackConstants.LONG_PRESS)
-            val on = !logger.enabledInSettings
-            if (!on) logger.log("log_off")
-            logger.setEnabled(on)
-            if (on) logger.log("log_on")
-            updateLangLabel()
-            android.widget.Toast.makeText(this, if (on) "Usage log on" else "Usage log off", android.widget.Toast.LENGTH_SHORT).show()
-            true
-        }
         btnLangToggle.setOnClickListener {
             tap(it)
-            commitActiveComposing("lang_switch")
-            setFrench(!isFrench)
-            logger.log("lang") { put("lang", if (isFrench) "fr" else "en") }
+            switchLanguage()
         }
 
         btnSymbols.setOnClickListener {
@@ -644,6 +631,7 @@ class BilingualImeService : InputMethodService() {
                     btn.cornerHint = alternatesFor(rawKey[0]).take(3)
                 }
                 if (rawKey == "⇧") {
+                    attachShift(btn)
                     shiftButton = btn
                     btn.text = ""
                     btn.iconScale = 0.55f
@@ -1639,12 +1627,114 @@ class BilingualImeService : InputMethodService() {
         pendingLongPress = null
     }
 
+    private fun switchLanguage() {
+        commitActiveComposing("lang_switch")
+        setFrench(!isFrench)
+        logger.log("lang") { put("lang", if (isFrench) "fr" else "en") }
+    }
+
+    /** Usage log on or off. The grey dot under EN/FR shows it is on. */
+    private fun toggleLog() {
+        val on = !logger.enabledInSettings
+        if (!on) logger.log("log_off")
+        logger.setEnabled(on)
+        if (on) logger.log("log_on")
+        updateLangLabel()
+        android.widget.Toast.makeText(this, if (on) "Usage log on" else "Usage log off", android.widget.Toast.LENGTH_SHORT).show()
+    }
+
+    // --- Hold, then swipe: a key held still shows its menu in the strip; the swipe picks ---
+
+    private fun showHoldHint(text: String) {
+        if (haptics) rootView.performHapticFeedback(HapticFeedbackConstants.LONG_PRESS)
+        suggestionContainer.removeAllViews()
+        chipsInStrip = -1
+        suggestionContainer.addView(
+            stripButton(text, R.color.kb_accent) {}.apply {
+                layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.MATCH_PARENT, 1f)
+            }
+        )
+    }
+
+    /** Direction of a slide (dx, dy) longer than [min]: 'u' up, 'e' up-right, 'r' right, 'd' down, 'l' left; null if shorter. */
+    private fun holdDirection(dx: Float, dy: Float, min: Float): Char? {
+        if (kotlin.math.hypot(dx, dy) < min) return null
+        val angle = Math.toDegrees(kotlin.math.atan2(-dy.toDouble(), dx.toDouble()))
+        return when {
+            angle >= 157.5 || angle < -135 -> 'l'
+            angle >= 67.5 -> 'u' // up-left counts as up: Shift sits at the left edge
+            angle >= 22.5 -> 'e'
+            angle >= -45 -> 'r'
+            else -> 'd'
+        }
+    }
+
+    /**
+     * Shift: a tap cycles one capital, caps lock, off. Held still, the strip shows
+     * "↑ all ↗ copy → paste ↓ undo" and a slide that way does it on release.
+     */
+    @SuppressLint("ClickableViewAccessibility")
+    private fun attachShift(btn: Button) {
+        val min = SPACE_SLIDE_SLOP_DP * resources.displayMetrics.density
+        var downX = 0f
+        var downY = 0f
+        var held = false
+        val hold = Runnable {
+            held = true
+            showHoldHint("↑ all   ↗ copy   → paste   ↓ undo")
+        }
+        btn.setOnTouchListener { view, event ->
+            when (event.actionMasked) {
+                MotionEvent.ACTION_DOWN -> {
+                    view.isPressed = true
+                    downX = event.x
+                    downY = event.y
+                    held = false
+                    tap(view)
+                    longPressHandler.postDelayed(hold, TuningConfig.LONG_PRESS_MS)
+                }
+                MotionEvent.ACTION_MOVE -> if (!held && kotlin.math.hypot(event.x - downX, event.y - downY) > min) {
+                    longPressHandler.removeCallbacks(hold)
+                }
+                MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> {
+                    view.isPressed = false
+                    longPressHandler.removeCallbacks(hold)
+                    val up = event.actionMasked == MotionEvent.ACTION_UP
+                    if (held) {
+                        held = false
+                        val name = when (if (up) holdDirection(event.x - downX, event.y - downY, min) else null) {
+                            'u' -> "select_all"
+                            'e' -> "copy"
+                            'r' -> "paste"
+                            'd' -> "undo"
+                            else -> null
+                        }
+                        clearSuggestions()
+                        val tool = tools.firstOrNull { it.name == name }
+                        if (tool != null) {
+                            commitActiveComposing("edit")
+                            logger.log("edit") { put("action", tool.name); put("via", "shift_hold") }
+                            tool.action()
+                        }
+                    } else if (up && kotlin.math.hypot(event.x - downX, event.y - downY) <= min * 2) {
+                        logger.log("key") { put("key", "⇧"); put("composing", composingWord.toString()) }
+                        shiftState = (shiftState + 1) % 3
+                        refreshShiftViews()
+                    }
+                }
+            }
+            true
+        }
+    }
+
     // --- Cursor keys ---
 
     /**
      * Space: a tap types a space when the finger lifts (wherever it lifts, so a thumb that
      * drifts still counts); a slide left or right moves the cursor one character per step
-     * instead, and types nothing. The Space key shows ◂ ▸ to say so.
+     * instead, and types nothing. The Space key shows ◂ ▸ to say so. Held still, the strip
+     * shows "↑ EN/FR ↓ log": a slide up switches the language, down turns the usage log on
+     * or off, on release; a held Space types nothing.
      */
     @SuppressLint("ClickableViewAccessibility")
     private fun attachSpace(btn: Button) {
@@ -1655,6 +1745,11 @@ class BilingualImeService : InputMethodService() {
         var downY = 0f
         var sliding = false
         var moved = 0
+        var held = false
+        val hold = Runnable {
+            held = true
+            showHoldHint("↑ " + (if (isFrench) "EN" else "FR") + "      ↓ log " + (if (logger.enabledInSettings) "off" else "on"))
+        }
         btn.setOnTouchListener { view, event ->
             when (event.actionMasked) {
                 MotionEvent.ACTION_DOWN -> {
@@ -1662,11 +1757,15 @@ class BilingualImeService : InputMethodService() {
                     downX = event.x
                     downY = event.y
                     sliding = false
+                    held = false
                     moved = 0
                     tap(view)
+                    longPressHandler.postDelayed(hold, TuningConfig.LONG_PRESS_MS)
                 }
                 MotionEvent.ACTION_MOVE -> {
                     val dx = event.x - downX
+                    if (held) return@setOnTouchListener true
+                    if (kotlin.math.hypot(dx, event.y - downY) > slop) longPressHandler.removeCallbacks(hold)
                     if (!sliding && kotlin.math.abs(dx) > slop) {
                         sliding = true
                         spaceJustTyped = false
@@ -1687,7 +1786,16 @@ class BilingualImeService : InputMethodService() {
                 }
                 MotionEvent.ACTION_UP -> {
                     view.isPressed = false
-                    if (sliding) {
+                    longPressHandler.removeCallbacks(hold)
+                    if (held) {
+                        held = false
+                        val dy = event.y - downY
+                        clearSuggestions()
+                        when {
+                            dy < -slop -> switchLanguage()
+                            dy > slop -> toggleLog()
+                        }
+                    } else if (sliding) {
                         logger.log("space_slide") { put("chars", moved) }
                     } else {
                         // A thumb that bounces on Space (presses ~0.1 s apart, nothing typed between) types one space.
@@ -1703,7 +1811,12 @@ class BilingualImeService : InputMethodService() {
                         if (!bounce) handleSpace()
                     }
                 }
-                MotionEvent.ACTION_CANCEL -> view.isPressed = false
+                MotionEvent.ACTION_CANCEL -> {
+                    view.isPressed = false
+                    longPressHandler.removeCallbacks(hold)
+                    if (held) clearSuggestions()
+                    held = false
+                }
             }
             true
         }

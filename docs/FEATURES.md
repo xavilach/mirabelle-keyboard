@@ -8,7 +8,7 @@ What the keyboard does and where the code is. Paths are under
 | Feature | Behaviour | Code |
 |---|---|---|
 | QWERTY / AZERTY | English uses QWERTY, French uses AZERTY. Rows are built in code. | `KeyLayouts.kt`, `renderQwertyRows()` |
-| `EN`/`FR` key | Switches language, dictionary and layout. Long press turns the usage log on or off (off by default); a grey dot under it means the field is logged. | `setFrench()`, `updateLangLabel()` |
+| `EN`/`FR` key | Switches language, dictionary and layout. A grey dot under it means the field is logged (the log is off by default). | `setFrench()`, `updateLangLabel()` |
 | Strip | Under the keys. `EN`/`FR` on the left, `✎` on the right. In between: suggestions while typing, next words after a space, tools when `✎` is on. | `keyboard_root.xml`, `renderChips()` |
 | Fixed height | The body is always 228dp. Nothing in the keyboard changes its size. | `dimens.xml` (`kb_body_height`) |
 | Bottom row | Symbols (the mirabelle) `,` Space `.` Enter, lined up with the keys above, with a 12dp gap under it for the system ⌄. | `layout_qwerty_azerty.xml` |
@@ -26,6 +26,7 @@ What the keyboard does and where the code is. Paths are under
 | Taps | Letters, comma and period type on press. Each tap's position goes to the engine in key units. | `onQwertyCharTouch()`, `KeyCoordinateTracker.kt` |
 | Space | Types on release. Slide left or right on it to move the cursor (one character per ~9dp); it shows `◂ ▸`. A second press within 150 ms is ignored. | `attachSpace()` |
 | Swipe | Slide from a letter to swipe a word. The first match is typed, the rest are chips. | `SwipeFrameLayout.kt`, `predictSwipe()` |
+| Hold, then slide | Hold Space still: the strip shows the choices; slide up to switch language, down to turn the usage log on or off. Hold Shift still: slide up for select all, up-right for copy, right for paste, down for undo. Released without a slide, nothing happens. | `attachSpace()`, `attachShift()`, `holdDirection()` |
 | Shift | A drawn arrow: outline when off, filled gold for one capital, filled gold with a bar for caps lock. Tap for one capital, again for caps lock, again for off. Capital at sentence start when the field asks for it. | `shiftState`, `updateAutoCaps()` |
 | Inside a word | With the cursor inside a word, the strip suggests for the whole word and a tap replaces it. Typing there types plainly (no Space correction on part of a word). | `suggestForWordAroundCursor()`, `letterAfterCursor()` |
 | Long press | Hints sit small in the key's top-right corner; the letter stays centred (`KeyButton`). A short flick up (straight, up-left or up-right) types the first corner character at once (`onFlick()`, `SwipeFrameLayout.isFlick()`, `FLICK_MAX_KEYS`). In French, letters give their accents (à â é è ê ë î ï ô œ ù û ç). English has none. | `alternatesFor()`, `ACCENTS_FR` |

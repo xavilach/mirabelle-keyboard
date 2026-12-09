@@ -96,7 +96,7 @@ object TuningConfig {
     const val BACKSPACE_HOLD_DELAY_MS = 400L
     const val BACKSPACE_LETTER_INTERVAL_MS = 60L
     const val BACKSPACE_LETTER_REPEATS = 8
-    const val BACKSPACE_WORD_INTERVAL_MS = 300L
+    const val BACKSPACE_WORD_INTERVAL_MS = 120L
     const val CLIP_HISTORY_SIZE = 10
     const val CLIP_TTL_MS = 60 * 60 * 1000L
 

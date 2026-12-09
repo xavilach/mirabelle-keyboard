@@ -34,14 +34,17 @@ English/French Android keyboard with deterministic autocorrect. Target device: P
   a column on each side, ABC and ⌫ at their foot, emoji in the middle.
 - Space types on release; sliding on Space moves the cursor one character per step and types
   nothing. A Space within 150 ms of a Space that typed a space is a bounce and is ignored.
+- Hold, then slide: a key held still (`LONG_PRESS_MS`) shows its choices in the strip and a
+  slide picks one on release; released without a slide, nothing happens. Space: up switches
+  EN/FR, down turns the usage log on or off. Shift: up select all, up-right copy, right paste,
+  down undo.
 - Letter and bottom-row keys have no margins (the gap is an inset background): no dead zones.
 - Comma, period and letters act on press. Backspace deletes a whole emoji; held, it repeats,
   then deletes whole words.
 - Look: dark only (keyboard and app), neutral greys, one mirabelle-gold accent (`kb_accent`, #E9B730), sans-serif,
   rounded keys without outlines, darker modifier keys, Enter filled with the accent. Likely
-  next letters tint the key background towards the gold accent. The usage log is off by default; a long
-  press on `EN`/`FR` turns it on or off, and a small grey dot under `EN`/`FR` means the field
-  is logged. ⇧ is a drawn arrow (`ic_shift_*`).
+  next letters tint the key background towards the gold accent. The usage log is off by default; a small
+  grey dot under `EN`/`FR` means the field is logged. ⇧ is a drawn arrow (`ic_shift_*`).
 - Settings has a "Try it" card with the typing test (`TypingTest.kt`).
 
 ## Corrections

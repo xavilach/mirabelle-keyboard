@@ -9,7 +9,7 @@ Share (a `.txt` file, one JSON object per line), Save (file picker) or Copy (the
 - No internet permission. The log leaves the phone only when you export it.
 - Not recorded in password, email, URL, number or phone fields, or in incognito fields
   (`IME_FLAG_NO_PERSONALIZED_LEARNING`). Autofill chips, clipboard contents and emoji are not logged.
-- Off by default. A long press on `EN`/`FR`, or the Settings switch, turns it on or off; `log_on` and `log_off` mark the change. The grey dot under `EN`/`FR` means the field is logged.
+- Off by default. Holding Space and sliding down, or the Settings switch, turns it on or off; `log_on` and `log_off` mark the change. The grey dot under `EN`/`FR` means the field is logged.
 
 ## Events
 
@@ -22,6 +22,7 @@ Every line has `t` (epoch ms) and `e` (event).
 | `tap` | `key`, `x`, `y`, `shift`, `composing` (before the tap) | A letter key press. |
 | `key` | `key`, `composing` | Another key (⇧, symbols, apostrophe). |
 | `inword_suggest` | `word`, `words` | Cursor placed inside a word: suggestions for the whole word. |
+| `edit` with `via: shift_hold` | `action` | An edit action picked by holding Shift and sliding. |
 | `flick` | `key`, `typed` | A flick up typed a key's first accent. |
 | `space_key` | `x` (0–1 across Space), `y` (0 = top), `bounce` | A Space tap. `bounce` = ignored second press. |
 | `space_slide` | `chars` | Cursor moved by sliding on Space (negative = left). |

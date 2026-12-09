@@ -8,7 +8,7 @@
     android:paddingBottom="@dimen/kb_bottom_gap">
 
     <!-- Letter area: the letter rows; tap a key or swipe across them. -->
-    <com.t9bilingual.ime.SwipeFrameLayout
+    <com.mirabelle.keyboard.SwipeFrameLayout
         android:id="@+id/letterArea"
         android:layout_width="match_parent"
         android:layout_height="0dp"
@@ -44,7 +44,7 @@
                 android:orientation="horizontal"
                 android:gravity="center" />
         </LinearLayout>
-    </com.t9bilingual.ime.SwipeFrameLayout>
+    </com.mirabelle.keyboard.SwipeFrameLayout>
 
     <!-- Bottom Row: 123 (long press: emoji), Comma, Spacebar (slide: move the cursor), Period, Dynamic Enter.
          The system's close-keyboard ⌄ sits under the left end of this row. -->
@@ -56,7 +56,7 @@
         android:orientation="horizontal"
         android:gravity="center_vertical">
 
-        <com.t9bilingual.ime.KeyButton
+        <com.mirabelle.keyboard.KeyButton
             android:id="@+id/btnSymbols"
             style="@style/QwertyModKey"
             android:layout_weight="1.5"

@@ -1,7 +1,7 @@
 # Features
 
 What the keyboard does and where the code is. Paths are under
-`app/src/main/java/com/t9bilingual/ime/` unless noted.
+`app/src/main/java/com/mirabelle/keyboard/` unless noted.
 
 ## Layout
 
@@ -17,7 +17,7 @@ What the keyboard does and where the code is. Paths are under
 | Symbols | `123` and `#+=` pages. | `KeyLayouts.SYMBOLS_123`, `SYMBOLS_MORE` |
 | Enter | Shows and does the field's action (Send, Search, Go, Next, Done) or a new line. | `enterLabel()`, `handleEnter()` |
 | Look | Dark greys, one blue accent, rounded keys. Dark only. | `colors.xml`, `styles.xml` |
-| Name and icon | Mirabelle, with a mirabelle plum icon. The package id is still `com.t9bilingual.ime`. | `strings.xml`, `drawable/ic_launcher_*` |
+| Name and icon | Mirabelle (`com.mirabelle.keyboard`), with a mirabelle plum icon. | `strings.xml`, `drawable/ic_launcher_*` |
 
 ## Typing
 
@@ -31,7 +31,7 @@ What the keyboard does and where the code is. Paths are under
 | Key tint | Likely next letters get a bluer key. Looks only; touch areas don't change. | `updateNextLetterHints()` |
 | Backspace | Deletes one character (a whole emoji). Held, it repeats, then deletes whole words (`⌫w`). | `startBackspaceRepeat()` |
 | Haptics | A light tick per key. Can be turned off. | `tap()` |
-| Speed | Suggestions are computed on a background thread; keys never wait for them. | `refreshWordSuggestions()`, ADR 14 |
+| Speed | Suggestions are computed on a background thread; keys never wait for them. | `refreshWordSuggestions()` |
 
 ## Suggestions and corrections
 

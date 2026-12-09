@@ -3,35 +3,36 @@ plugins {
 }
 
 android {
-    namespace = "com.t9bilingual.ime"
+    namespace = "com.mirabelle.keyboard"
     compileSdk = 36
 
     defaultConfig {
-        applicationId = "com.t9bilingual.ime"
+        applicationId = "com.mirabelle.keyboard"
         minSdk = 26
         targetSdk = 36
-        versionCode = 49
-        versionName = "0.25.1"
+        versionCode = 1
+        versionName = "1.0.0"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
 
     // Personal signing key, so every new APK installs as an update over the previous one.
-    // CI decodes the SIGNING_KEYSTORE_B64 repo secret to the path in T9_KEYSTORE and passes the
-    // SIGNING_KEYSTORE_PASSWORD secret as T9_KEYSTORE_PASSWORD. The password is never in the repo.
-    // Without both, Android's throwaway debug key is used (then each install needs an uninstall first).
-    val personalKeystorePassword = System.getenv("T9_KEYSTORE_PASSWORD")?.takeIf { it.isNotEmpty() }
+    // CI decodes the SIGNING_KEYSTORE_B64 repo secret to the path in MIRABELLE_KEYSTORE, passes the
+    // SIGNING_KEYSTORE_PASSWORD secret as MIRABELLE_KEYSTORE_PASSWORD and the key's alias as
+    // MIRABELLE_KEY_ALIAS. Without them, Android's throwaway debug key is used.
+    val personalKeystorePassword = System.getenv("MIRABELLE_KEYSTORE_PASSWORD")?.takeIf { it.isNotEmpty() }
+    val personalKeyAlias = System.getenv("MIRABELLE_KEY_ALIAS")?.takeIf { it.isNotEmpty() }
     val personalKeystore =
-        System.getenv("T9_KEYSTORE")
+        System.getenv("MIRABELLE_KEYSTORE")
             ?.let { file(it) }
-            ?.takeIf { it.exists() && personalKeystorePassword != null }
+            ?.takeIf { it.exists() && personalKeystorePassword != null && personalKeyAlias != null }
     signingConfigs {
         if (personalKeystore != null) {
             create("personal") {
                 storeFile = personalKeystore
                 storeType = "pkcs12"
                 storePassword = personalKeystorePassword
-                keyAlias = "t9bilingual"
+                keyAlias = personalKeyAlias
                 keyPassword = personalKeystorePassword
             }
         }

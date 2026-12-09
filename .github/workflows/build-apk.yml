@@ -42,7 +42,7 @@ jobs:
 
       - name: Run JVM unit tests with coverage
         env:
-          T9_CONTEXT_SENTENCES: ${{ github.workspace }}/build/heldout
+          MIRABELLE_CONTEXT_SENTENCES: ${{ github.workspace }}/build/heldout
         run: gradle testDebugUnitTest createDebugUnitTestCoverageReport
 
       - name: Check engine coverage
@@ -70,12 +70,19 @@ jobs:
             exit 1
           fi
           if [ -n "$KEYSTORE_B64" ]; then
-            echo "T9_KEYSTORE_PASSWORD=$KEYSTORE_PASSWORD" >> "$GITHUB_ENV"
+            echo "MIRABELLE_KEYSTORE_PASSWORD=$KEYSTORE_PASSWORD" >> "$GITHUB_ENV"
             echo "$KEYSTORE_B64" | base64 -d > "$RUNNER_TEMP/personal.p12"
-            echo "T9_KEYSTORE=$RUNNER_TEMP/personal.p12" >> "$GITHUB_ENV"
+            ALIAS=$(keytool -list -storetype pkcs12 -keystore "$RUNNER_TEMP/personal.p12" -storepass "$KEYSTORE_PASSWORD" \
+              | awk -F, '/PrivateKeyEntry/ { print $1; exit }')
+            if [ -z "$ALIAS" ]; then
+              echo "::error::No private key found in SIGNING_KEYSTORE_B64 with SIGNING_KEYSTORE_PASSWORD."
+              exit 1
+            fi
+            echo "MIRABELLE_KEY_ALIAS=$ALIAS" >> "$GITHUB_ENV"
+            echo "MIRABELLE_KEYSTORE=$RUNNER_TEMP/personal.p12" >> "$GITHUB_ENV"
             echo "Signing with the personal key."
           else
-            echo "::warning::SIGNING_KEYSTORE_B64 secret not set; APK is signed with a throwaway debug key and cannot update a previous install."
+            echo "::warning::SIGNING_KEYSTORE_B64 secret not set; the APK is signed with a throwaway debug key."
           fi
 
       - name: Build Debug APK

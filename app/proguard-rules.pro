@@ -1,2 +1,2 @@
 # Keep IME Service entry point
--keep class com.t9bilingual.ime.BilingualImeService { *; }
+-keep class com.mirabelle.keyboard.BilingualImeService { *; }

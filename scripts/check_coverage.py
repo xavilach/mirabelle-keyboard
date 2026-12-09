@@ -2,7 +2,7 @@
 # requires-python = ">=3.11"
 # ///
 """Prints line/branch coverage from the JaCoCo report of the JVM tests and fails when the word
-engine (com/t9bilingual/ime/engine) drops below the thresholds below.
+engine (com/mirabelle/keyboard/engine) drops below the thresholds below.
 
 The engine is pure Kotlin and fully unit-tested; the Android service is checked on the phone
 (usage log), so it has no threshold.
@@ -15,7 +15,7 @@ import xml.etree.ElementTree as ET
 from pathlib import Path
 
 REPORT = Path("app/build/reports/coverage/test/debug/report.xml")
-ENGINE = "com/t9bilingual/ime/engine"
+ENGINE = "com/mirabelle/keyboard/engine"
 MIN_LINE = 90.0    # percent
 MIN_BRANCH = 70.0  # percent
 

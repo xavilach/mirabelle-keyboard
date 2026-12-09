@@ -8,9 +8,10 @@ import android.util.TypedValue
 import android.view.View
 
 /**
- * Bubbles drawn over the keyboard while a key is held: one choice per slide direction, placed
- * that way from the key, the one the finger points at filled with the accent. Draws only;
- * touches go through to the keys underneath.
+ * Drawn over the keyboard. Bubbles while a key is held: one choice per slide direction, placed
+ * that way from the finger, the one it points at filled with the accent. The trackpad: the
+ * keys fade under an outlined pad with its label. Draws only; touches go through to the keys
+ * underneath.
  */
 class HoldBubbles(context: Context) : View(context) {
 
@@ -18,12 +19,19 @@ class HoldBubbles(context: Context) : View(context) {
     private var centerY = 0f
     private var choices: Map<Char, String> = emptyMap()
     private var target: Char? = null
+    private var padLabel: String? = null
 
     private val density = resources.displayMetrics.density
     private val distance = 58f * density
     private val bubbleHeight = 38f * density
     private val pad = 12f * density
     private val box = RectF()
+    private val veil = Paint().apply { color = context.getColor(R.color.kb_bg); alpha = 235 }
+    private val outline = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        style = Paint.Style.STROKE
+        strokeWidth = 2f * density
+        color = context.getColor(R.color.kb_accent)
+    }
     private val fill = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = context.getColor(R.color.kb_mod_pressed) }
     private val fillOn = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = context.getColor(R.color.kb_accent) }
     private val text = Paint(Paint.ANTI_ALIAS_FLAG).apply {
@@ -61,6 +69,18 @@ class HoldBubbles(context: Context) : View(context) {
         invalidate()
     }
 
+    /** Fades the keys under a trackpad labelled [label]. */
+    fun showPad(label: String) {
+        padLabel = label
+        invalidate()
+    }
+
+    fun hidePad() {
+        if (padLabel == null) return
+        padLabel = null
+        invalidate()
+    }
+
     fun hide() {
         if (choices.isEmpty()) return
         choices = emptyMap()
@@ -70,6 +90,14 @@ class HoldBubbles(context: Context) : View(context) {
 
     override fun onDraw(canvas: Canvas) {
         super.onDraw(canvas)
+        padLabel?.let { label ->
+            canvas.drawRect(0f, 0f, width.toFloat(), height.toFloat(), veil)
+            val inset = 8f * density
+            box.set(inset, inset, width - inset, height - inset)
+            canvas.drawRoundRect(box, 3 * inset, 3 * inset, outline)
+            text.color = context.getColor(R.color.kb_subtext)
+            canvas.drawText(label, width / 2f, height / 2f - (text.ascent() + text.descent()) / 2, text)
+        }
         for ((dir, label) in choices) {
             val (ux, uy) = OFFSETS[dir] ?: continue
             val w = text.measureText(label) + 2 * pad

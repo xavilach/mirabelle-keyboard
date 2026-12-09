@@ -16,7 +16,7 @@ English/French Android keyboard with deterministic autocorrect. Target device: P
 
 ## Keyboard
 - One keyboard: `EN` = English + QWERTY, `FR` = French + AZERTY; Space shows which and
-  switches both (hold, slide up). Tap or swipe on the same keys (`SwipeFrameLayout`). No other modes, no drawn
+  a slide up on Space switches both. Tap or swipe on the same keys (`SwipeFrameLayout`). No other modes, no drawn
   pads.
 - Every key does one visible thing; no hidden zones. A two-word split is a chip only.
 - The keyboard has one fixed height (`@dimen/kb_body_height` plus the strip); nothing changes
@@ -25,27 +25,33 @@ English/French Android keyboard with deterministic autocorrect. Target device: P
   accents, selection chips, autofill), next words after a space, or the clipboard history
   (`‹` closes it). No buttons of its own, no digits, and no row is ever inserted between the
   strip and the keys.
+- Gestures live only on keys that never start a swiped word (Space, Backspace, comma, period,
+  the symbols key), and each is shown on the key or by the hold bubbles. Letters have tap,
+  swipe and hold only; Shift only shifts.
 - No digits on letter keys. In French, accented letters show small in the key's top-right
-  corner; a short flick up (up, up-left or up-right) types the first one without waiting, and
-  long press offers them all. French accents only (à â é è ê ë î ï ô œ ù û ç, `ACCENTS_FR`);
+  corner and long press offers them. French accents only (à â é è ê ë î ï ô œ ù û ç, `ACCENTS_FR`);
   English offers none.
 - Bottom row: symbols key (shows the mirabelle, small ☺ in its corner) `,` Space `.` Enter,
   weights 1.5 / 1 / 5 / 1 / 1.5, just above the strip. ⇧ and ⌫ are 1.5 wide so key edges
-  line up. Long press on the symbols key opens `EmojiPanel` over the body and the strip: the
+  line up. The symbols key held shows bubbles: ↑ emoji (also on release without a slide),
+  ↗ clipboard history, → usage log on/off. Emoji opens `EmojiPanel` over the body and the strip: the
   mirabelle key (back to letters), ⌫ and Enter stay where they are; emoji in the middle;
   categories fill the rest of the side columns and the strip's row.
 - Space shows `◂ EN ▸` / `◂ FR ▸` (with `•` when the field is logged), or `␣ ›word` when it
-  will correct. Space types on release; sliding on Space moves the cursor one character per step and types
-  nothing. A Space within 150 ms of a Space that typed a space is a bounce and is ignored.
+  will correct; the other language is printed small at its top. Space types on release;
+  sliding left/right moves the cursor one character per step and types nothing; sliding up
+  switches EN/FR. Held still, the keyboard becomes a trackpad (`HoldBubbles.showPad`): keys
+  fade, the finger moves the cursor sideways and between lines, and a pause after moving
+  turns selection on. A Space within 150 ms of a Space that typed a space is a bounce and is
+  ignored.
 - Hold, then slide: a key held still (`LONG_PRESS_MS`) shows its choices as bubbles around
-  the finger (`HoldBubbles`), the one pointed at filled gold, and a slide picks one on release;
-  released without a slide, nothing happens. Space: up switches EN/FR, down turns the usage
-  log on or off. Shift (small ✎ in its corner): up select all, up-right copy, right paste,
-  down-right clipboard history, down undo.
+  the finger (`HoldBubbles`), the one pointed at filled gold, and a slide picks one on release.
+- Comma and period: a tap types the mark; a flick (or a hold and slide) types the mark printed
+  on that side: period ↑ ? → ! ← … ↓ :, comma ↑ ' → - ← ; ↓ ". They act on release.
 - Letter and bottom-row keys have no margins (the gap is an inset background): no dead zones.
-- Comma, period and letters act on press. Backspace deletes a whole emoji; held, it repeats,
-  then deletes whole words; slid left, it deletes whole words back, more the further it goes,
-  and sliding back right types them back.
+- Letters act on press. Backspace deletes a whole emoji; held, it repeats, then deletes whole
+  words; slid left, it highlights whole words back (one more per step, fewer when sliding
+  back) and deletes them on release.
 - Look: dark only (keyboard and app), neutral greys, one mirabelle-gold accent (`kb_accent`, #E9B730), sans-serif,
   rounded keys without outlines, darker modifier keys, Enter filled with the accent. Likely
   next letters tint the key background towards the gold accent. The usage log is off by default; a `•`

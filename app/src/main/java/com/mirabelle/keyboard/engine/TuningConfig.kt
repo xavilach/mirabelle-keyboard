@@ -90,8 +90,6 @@ object TuningConfig {
     /** A slide this long (in key widths) from the pressed letter turns the press into a swipe. */
     const val SWIPE_START_KEYS = 0.8f
 
-    /** A flick (short straight slide up from a letter, types its corner character) is at most this many key widths long. */
-    const val FLICK_MAX_KEYS = 1.8f
     const val LONG_PRESS_MS = 350L
     const val BACKSPACE_HOLD_DELAY_MS = 400L
     const val BACKSPACE_LETTER_INTERVAL_MS = 60L

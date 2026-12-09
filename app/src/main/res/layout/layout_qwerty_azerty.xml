@@ -46,7 +46,7 @@
         </LinearLayout>
     </com.mirabelle.keyboard.SwipeFrameLayout>
 
-    <!-- Bottom row: symbols key (long press: emoji; ABC on a symbol page), comma, Space (slide: move the cursor), period, Enter. -->
+    <!-- Bottom row: symbols key (hold: emoji, clipboard, log; ABC on a symbol page), comma and period (flicks: the marks on their sides), Space (slide: cursor, up: language, hold: trackpad), Enter. -->
     <LinearLayout
         android:id="@+id/row4"
         android:layout_width="match_parent"
@@ -62,7 +62,7 @@
             android:layout_height="match_parent"
             android:contentDescription="Symbols; long press for emoji" />
 
-        <Button
+        <com.mirabelle.keyboard.KeyButton
             android:id="@+id/btnComma"
             style="@style/QwertyModKey"
             android:layout_weight="1.0"
@@ -70,7 +70,7 @@
             android:text="," />
 
 
-        <Button
+        <com.mirabelle.keyboard.KeyButton
             android:id="@+id/btnSpace"
             style="@style/QwertyKey"
             android:layout_weight="5.0"
@@ -81,7 +81,7 @@
 
 
 
-        <Button
+        <com.mirabelle.keyboard.KeyButton
             android:id="@+id/btnPeriod"
             style="@style/QwertyModKey"
             android:layout_weight="1.0"

@@ -83,21 +83,18 @@ class HoldBubbles(context: Context) : View(context) {
             val p = ((now - grownAt[l]).toFloat() / MENU_GROW_MS).coerceIn(0f, 1f)
             if (p < 1f) growing = true
             // The root first grows its trunk, then its branches.
-            val branchP = if (l == 0) {
+            if (l == 0) {
                 wood.strokeWidth = 7f * density
-                branch(canvas, m.cx, m.cy, m.fork.first, m.fork.second, (p / TRUNK_SHARE).coerceAtMost(1f))
-                ((p - TRUNK_SHARE) / (1f - TRUNK_SHARE)).coerceIn(0f, 1f)
-            } else {
-                p
+                branch(canvas, m.cx, m.cy, m.fork.first, m.fork.second, (p / MenuTracker.TRUNK_SHARE).coerceAtMost(1f))
             }
+            val branchP = MenuTracker.branchProgress(p, root = l == 0)
             wood.strokeWidth = (if (l == 0) 4f else 3f) * density
             for ((x, y) in level.points) branch(canvas, level.from.first, level.from.second, x, y, branchP)
         }
         levels.forEachIndexed { l, level ->
             val p = ((now - grownAt[l]).toFloat() / MENU_GROW_MS).coerceIn(0f, 1f)
-            val shown = if (l == 0) ((p - TRUNK_SHARE) / (1f - TRUNK_SHARE)).coerceIn(0f, 1f) else p
-            if (shown < 0.6f) return@forEachIndexed
-            val scale = (shown - 0.6f) / 0.4f
+            val scale = MenuTracker.bubbleScale(p, root = l == 0)
+            if (scale == 0f) return@forEachIndexed
             level.items.forEachIndexed { i, item ->
                 val (cx, cy) = level.points[i]
                 val w = (text.measureText(item.label) + 2 * pad) * scale
@@ -106,7 +103,7 @@ class HoldBubbles(context: Context) : View(context) {
                 box.set(x - w / 2, cy - h / 2, x + w / 2, cy + h / 2)
                 val on = m.highlighted == (l to i)
                 canvas.drawRoundRect(box, h / 2, h / 2, if (on) fillOn else fill)
-                if (scale >= 1f) {
+                if (scale == 1f) {
                     text.color = context.getColor(if (on) R.color.kb_on_accent else R.color.kb_text)
                     canvas.drawText(item.label, x, cy - (text.ascent() + text.descent()) / 2, text)
                 }
@@ -139,9 +136,6 @@ class HoldBubbles(context: Context) : View(context) {
     companion object {
         /** How long a level of the tree takes to grow in. */
         const val MENU_GROW_MS = 220L
-
-        /** Share of the root's growing time spent on the trunk. */
-        private const val TRUNK_SHARE = 0.35f
 
         /** How much a branch bows, as a share of its length. */
         private const val BOW = 0.12f

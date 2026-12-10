@@ -124,4 +124,16 @@ class MenuTreeTest {
             assertTrue(abs(pts[i].first - pts[i - 1].first) + abs(pts[i].second - pts[i - 1].second) > 1f)
         }
     }
+
+    @Test
+    fun grownBubblesAreFullSizeSoTheirLabelsShow() {
+        // Spec: K-15
+        for (root in listOf(true, false)) {
+            assertEquals(1f, MenuTracker.bubbleScale(1f, root))
+            assertEquals(0f, MenuTracker.bubbleScale(0f, root))
+            assertTrue(MenuTracker.bubbleScale(0.9f, root) in 0f..1f)
+        }
+        assertEquals(0f, MenuTracker.branchProgress(MenuTracker.TRUNK_SHARE, root = true))
+        assertEquals(1f, MenuTracker.branchProgress(1f, root = true))
+    }
 }

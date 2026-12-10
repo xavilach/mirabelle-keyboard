@@ -138,8 +138,12 @@ tasks.register<JavaExec>("mutationTest") {
     outputs.dir(reportDir)
     doFirst {
         val testClasspath = unitTests.get().classpath.files.filter { it.exists() }
-        // Only the app's own compiled classes are mutated, never the tests'.
-        val mutable = testClasspath.filter { it.isDirectory && !it.path.contains("UnitTest") }
+        // Only the app's own compiled classes (a folder or a jar in build/) are mutated, never the tests'.
+        val buildDir = layout.buildDirectory.get().asFile
+        val mutable = testClasspath.filter {
+            it.startsWith(buildDir) && !it.path.contains("UnitTest") && it.name != "R.jar"
+        }
+        println("Pitest mutates: " + mutable.joinToString { it.relativeTo(buildDir).path })
         args(
             "--classPath", testClasspath.joinToString(","),
             "--mutableCodePaths", mutable.joinToString(","),

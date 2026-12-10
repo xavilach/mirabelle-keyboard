@@ -8,10 +8,13 @@ import kotlin.math.sin
 data class MenuItem(val id: String, val label: String, val children: List<MenuItem> = emptyList())
 
 /**
- * A menu tree that grows from a key at ([cx], [cy]): a trunk to [fork], then branches to each
- * level's bubbles, on an arc of the level's own radius ([radii]) from [FROM_DEG] to [TO_DEG]
- * (up and to the right), kept [hitRadius] inside the [width] x [height] keyboard. Root
- * branches start at the fork; an opened bubble's children branch from that bubble. The finger's position ([move]) highlights the bubble under it
+ * A menu tree that grows from a key at ([cx], [cy]): a trunk up and to the right to [fork]
+ * (at [FORK_X_SHARE] of the [width], [TRUNK_RISE] × the first radius above the key), then a
+ * crown: the root's bubbles spread evenly from [CROWN_FROM_DEG] to [CROWN_TO_DEG] on an arc
+ * around the fork, [radii] high and [CROWN_WIDTH] × as wide. An opened bubble's children sit
+ * below, on the next arc's lower right, spread evenly from [CHILD_FROM_DEG] to [CHILD_TO_DEG]
+ * (the crown continued clockwise); their branches start at that bubble. Bubbles are kept [hitRadius] inside the
+ * [width] x [height] keyboard. The finger's position ([move]) highlights the bubble under it
  * and opens that bubble's children; [release] gives the leaf under the finger, if any.
  */
 class MenuTracker(
@@ -28,9 +31,10 @@ class MenuTracker(
 
     /** Where the trunk forks into the root's branches. */
     val fork: Pair<Float, Float> = run {
-        val a = Math.toRadians((FROM_DEG + TO_DEG) / 2)
-        val r = radii.first() * FORK_SHARE
-        (cx + r * cos(a)).toFloat() to (cy - r * sin(a)).toFloat()
+        val r = radii.first()
+        val x = maxOf(width * FORK_X_SHARE, cx + r / 2)
+        val y = maxOf(cy - r * TRUNK_RISE, hitRadius + r)
+        x to y
     }
 
     private val open = ArrayList<Level>()
@@ -41,17 +45,20 @@ class MenuTracker(
         private set
 
     init {
-        open += level(root, 0, fork)
+        val n = root.size
+        val degs = root.indices.map { i ->
+            if (n == 1) (CROWN_FROM_DEG + CROWN_TO_DEG) / 2 else CROWN_FROM_DEG - (CROWN_FROM_DEG - CROWN_TO_DEG) * i / (n - 1)
+        }
+        open += level(root, degs, 0, fork)
     }
 
-    private fun level(items: List<MenuItem>, depth: Int, from: Pair<Float, Float>): Level {
+    private fun level(items: List<MenuItem>, degs: List<Double>, depth: Int, from: Pair<Float, Float>): Level {
         val r = radii[minOf(depth, radii.size - 1)]
-        val n = items.size
-        val points = items.indices.map { i ->
-            val deg = if (n == 1) (FROM_DEG + TO_DEG) / 2 else FROM_DEG - (FROM_DEG - TO_DEG) * i / (n - 1)
+        val (fx, fy) = fork
+        val points = degs.map { deg ->
             val a = Math.toRadians(deg)
-            val x = (cx + r * cos(a)).toFloat().coerceIn(hitRadius, width - hitRadius)
-            val y = (cy - r * sin(a)).toFloat().coerceIn(hitRadius, height - hitRadius)
+            val x = (fx + r * CROWN_WIDTH * cos(a)).toFloat().coerceIn(hitRadius, width - hitRadius)
+            val y = (fy - r * sin(a)).toFloat().coerceIn(hitRadius, height - hitRadius)
             x to y
         }
         return Level(items, points, from)
@@ -78,7 +85,13 @@ class MenuTracker(
             val (l, i) = found
             while (open.size > l + 1) open.removeAt(open.size - 1)
             val item = open[l].items[i]
-            if (item.children.isNotEmpty()) open += level(item.children, l + 1, open[l].points[i])
+            if (item.children.isNotEmpty()) {
+                val n = item.children.size
+                val degs = item.children.indices.map { k ->
+                    if (n == 1) CHILD_FROM_DEG else CHILD_FROM_DEG - (CHILD_FROM_DEG - CHILD_TO_DEG) * k / (n - 1)
+                }
+                open += level(item.children, degs, l + 1, open[l].points[i])
+            }
         }
         return true
     }
@@ -91,12 +104,22 @@ class MenuTracker(
     }
 
     companion object {
-        /** The arc each level's bubbles sit on, in degrees from the key (90 = straight up). */
-        const val FROM_DEG = 80.0
-        const val TO_DEG = 10.0
+        /** The crown: the root's bubbles from left to right, in degrees around the fork (90 = straight up). */
+        const val CROWN_FROM_DEG = 165.0
+        const val CROWN_TO_DEG = 15.0
 
-        /** How far out the trunk forks, as a share of the root's radius. */
-        const val FORK_SHARE = 0.4
+        /** How much wider than tall the crown is. */
+        const val CROWN_WIDTH = 1.8
+
+        /** Where the fork is across the keyboard, as a share of its width. */
+        const val FORK_X_SHARE = 0.46f
+
+        /** How far above the key the fork is, in crown radii. */
+        const val TRUNK_RISE = 0.7f
+
+        /** Children: below the crown, from the right round to below the fork. */
+        const val CHILD_FROM_DEG = -28.0
+        const val CHILD_TO_DEG = -118.0
 
         /** Share of the root's growing time spent on the trunk. */
         const val TRUNK_SHARE = 0.35f

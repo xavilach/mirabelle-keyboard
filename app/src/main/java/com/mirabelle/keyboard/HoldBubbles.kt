@@ -38,6 +38,7 @@ class HoldBubbles(context: Context) : View(context) {
         strokeCap = Paint.Cap.ROUND
         strokeJoin = Paint.Join.ROUND
     }
+    private val leafPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = context.getColor(R.color.kb_leaf) }
     private val fill = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = context.getColor(R.color.kb_mod_pressed) }
     private val fillOn = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = context.getColor(R.color.kb_accent) }
     private val text = Paint(Paint.ANTI_ALIAS_FLAG).apply {
@@ -123,12 +124,12 @@ class HoldBubbles(context: Context) : View(context) {
             if (p < 1f) growing = true
             // The root first grows its trunk, then its branches.
             if (l == 0) {
-                wood.strokeWidth = 7f * density
-                branch(canvas, m.cx, m.cy, m.fork.first, m.fork.second, (p / MenuTracker.TRUNK_SHARE).coerceAtMost(1f))
+                val trunkP = (p / MenuTracker.TRUNK_SHARE).coerceAtMost(1f)
+                branch(canvas, m.cx, m.cy, m.fork.first, m.fork.second, trunkP, 10f, 6f, leaves = false)
             }
             val branchP = MenuTracker.branchProgress(p, root = l == 0)
-            wood.strokeWidth = (if (l == 0) 4f else 3f) * density
-            for ((x, y) in level.points) branch(canvas, level.from.first, level.from.second, x, y, branchP)
+            val (w0, w1) = if (l == 0) 5f to 2f else 3.5f to 1.5f
+            for ((x, y) in level.points) branch(canvas, level.from.first, level.from.second, x, y, branchP, w0, w1, leaves = true)
         }
         levels.forEachIndexed { l, level ->
             val p = ((now - grownAt[l]).toFloat() / MENU_GROW_MS).coerceIn(0f, 1f)
@@ -151,25 +152,68 @@ class HoldBubbles(context: Context) : View(context) {
         if (growing) postInvalidateOnAnimation()
     }
 
-    /** A branch from (x0, y0) to (x1, y1), bowed upwards like a bough, drawn up to [t] of its length. */
-    private fun branch(canvas: Canvas, x0: Float, y0: Float, x1: Float, y1: Float, t: Float) {
+    /**
+     * A branch from (x0, y0) to (x1, y1), bowed upwards like a bough and tapering from [w0] to
+     * [w1] dp, drawn up to [t] of its length; with [leaves], green leaves sprout along it, on
+     * alternate sides, as it grows past them.
+     */
+    private fun branch(
+        canvas: Canvas,
+        x0: Float,
+        y0: Float,
+        x1: Float,
+        y1: Float,
+        t: Float,
+        w0: Float,
+        w1: Float,
+        leaves: Boolean
+    ) {
         if (t <= 0f) return
-        val mx = (x0 + x1) / 2
-        val my = (y0 + y1) / 2
-        // Bend: the control point sits off the middle, towards the top-left.
         val dx = x1 - x0
         val dy = y1 - y0
-        val qx = mx + dy * BOW
-        val qy = my - dx * BOW
-        path.reset()
-        path.moveTo(x0, y0)
-        val steps = 12
+        // Bend: the control point sits off the middle, always on the upper side.
+        val (nx, ny) = if (-dx < 0f) (dy to -dx) else (-dy to dx)
+        val qx = (x0 + x1) / 2 + nx * BOW
+        val qy = (y0 + y1) / 2 + ny * BOW
+        fun at(s: Float): Pair<Float, Float> {
+            val u = 1 - s
+            return (u * u * x0 + 2 * u * s * qx + s * s * x1) to (u * u * y0 + 2 * u * s * qy + s * s * y1)
+        }
+        val steps = 16
+        var prev = at(0f)
         for (k in 1..steps) {
             val s = t * k / steps
-            val u = 1 - s
-            path.lineTo(u * u * x0 + 2 * u * s * qx + s * s * x1, u * u * y0 + 2 * u * s * qy + s * s * y1)
+            val next = at(s)
+            wood.strokeWidth = (w0 + (w1 - w0) * s) * density
+            canvas.drawLine(prev.first, prev.second, next.first, next.second, wood)
+            prev = next
         }
-        canvas.drawPath(path, wood)
+        if (!leaves) return
+        LEAVES_AT.forEachIndexed { n, f ->
+            if (t <= f) return@forEachIndexed
+            val grow = ((t - f) / (1 - f)).coerceIn(0f, 1f)
+            val (bx, by) = at(f)
+            val (ax, ay) = at(f + 0.02f)
+            val dir = kotlin.math.atan2(ay - by, ax - bx) + if (n % 2 == 0) LEAF_ANGLE else -LEAF_ANGLE
+            leaf(canvas, bx, by, dir, LEAF_DP * density * grow)
+        }
+    }
+
+    /** An almond-shaped leaf from (x, y) pointing at angle [dir], [len] long. */
+    private fun leaf(canvas: Canvas, x: Float, y: Float, dir: Float, len: Float) {
+        if (len <= 0f) return
+        val cos = kotlin.math.cos(dir)
+        val sin = kotlin.math.sin(dir)
+        val tx = x + cos * len
+        val ty = y + sin * len
+        val half = len * 0.32f
+        val mx = x + cos * len / 2
+        val my = y + sin * len / 2
+        path.reset()
+        path.moveTo(x, y)
+        path.quadTo(mx - sin * half, my + cos * half, tx, ty)
+        path.quadTo(mx + sin * half, my - cos * half, x, y)
+        canvas.drawPath(path, leafPaint)
     }
 
     companion object {
@@ -178,5 +222,10 @@ class HoldBubbles(context: Context) : View(context) {
 
         /** How much a branch bows, as a share of its length. */
         private const val BOW = 0.12f
+
+        /** Where leaves sprout along a branch, its angle off the branch (radians), and its length. */
+        private val LEAVES_AT = floatArrayOf(0.35f, 0.6f, 0.8f)
+        private const val LEAF_ANGLE = 0.8f
+        private const val LEAF_DP = 13f
     }
 }

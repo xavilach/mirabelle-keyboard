@@ -2048,14 +2048,14 @@ class BilingualImeService : InputMethodService() {
         private const val SPACE_SLIDE_STEP_DP = 9f
 
         /** The mirabelle menu: radius of the root arc and of the children's arc, and a bubble's reach. */
-        private const val MENU_INNER_DP = 120f
-        private const val MENU_OUTER_DP = 215f
+        private const val MENU_INNER_DP = 92f
+        private const val MENU_OUTER_DP = 110f
         private const val MENU_HIT_DP = 36f
 
         /** Backspace slide: finger travel per extra word highlighted. */
         private const val BACKSPACE_SWIPE_STEP_DP = 40f
         private const val BACKSPACE_SWIPE_CHARS = 400
-        private const val MAX_TINT = 0.4f
+        private const val MAX_TINT = 0.7f
         private const val MIN_TINT_PROBABILITY = 0.08
     }
 

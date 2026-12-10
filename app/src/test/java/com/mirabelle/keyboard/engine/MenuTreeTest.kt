@@ -1,7 +1,6 @@
 package com.mirabelle.keyboard.engine
 
 import kotlin.math.abs
-import kotlin.math.hypot
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
@@ -22,35 +21,39 @@ class MenuTreeTest {
     )
 
     // A keyboard 400 x 300 with the mirabelle key at the bottom left.
-    private fun tracker() = MenuTracker(root, cx = 40f, cy = 250f, radii = listOf(110f, 220f), width = 400f, height = 300f, hitRadius = 34f)
+    private fun tracker() = MenuTracker(root, cx = 40f, cy = 250f, radii = listOf(70f, 90f), width = 400f, height = 300f, hitRadius = 34f)
 
     @Test
-    fun rootGrowsUpAndToTheRightOnAnArc() {
-        // Spec: K-15
-        val t = tracker()
-        assertEquals(1, t.levels.size)
-        val points = t.levels[0].points
-        assertEquals(4, points.size)
-        for ((x, y) in points) {
-            assertEquals(110f, hypot(x - 40f, y - 250f), 0.5f)
-            assertTrue("up", y < 250f)
-            assertTrue("right", x > 40f)
-        }
-        assertTrue(points.first().second < points.last().second) // first nearest straight up
-        assertTrue(points.first().first < points.last().first) // last nearest straight right
-    }
-
-    @Test
-    fun aTrunkLeadsToAForkAndBranchesStartThere() {
+    fun aTrunkRisesToAForkNearTheMiddle() {
         // Spec: K-15
         val t = tracker()
         val (fx, fy) = t.fork
         assertTrue(fx > 40f && fy < 250f) // up and to the right of the key
-        assertTrue(hypot(fx - 40f, fy - 250f) < 110f) // below the bubbles
+        assertEquals(400f * MenuTracker.FORK_X_SHARE, fx, 0.5f)
         assertEquals(t.fork, t.levels[0].from)
         val options = t.levels[0].points[3]
         t.move(options.first, options.second)
         assertEquals(options, t.levels[1].from) // children branch from the opened bubble
+    }
+
+    @Test
+    fun rootBubblesSpreadEvenlyAndSymmetricallyOnTheCrown() {
+        // Spec: K-15
+        val t = tracker()
+        val (fx, fy) = t.fork
+        val points = t.levels[0].points
+        assertEquals(4, points.size)
+        for ((_, y) in points) assertTrue("above the fork", y < fy)
+        for (i in 1 until points.size) assertTrue("left to right", points[i].first > points[i - 1].first)
+        // Mirror pairs: same height, same distance either side of the fork.
+        for (i in 0 until 2) {
+            val a = points[i]
+            val b = points[3 - i]
+            assertEquals(a.second, b.second, 0.5f)
+            assertEquals(fx - a.first, b.first - fx, 0.5f)
+        }
+        // Wider than tall.
+        assertTrue(fx - points[0].first > fy - points[1].second)
     }
 
     @Test
@@ -61,7 +64,12 @@ class MenuTreeTest {
         assertTrue(t.move(ox, oy))
         assertEquals(2, t.levels.size)
         assertEquals(listOf("fixes", "next", "app"), t.levels[1].items.map { it.id })
-        for ((x, y) in t.levels[1].points) assertTrue(hypot(x - 40f, y - 250f) > 150f)
+        val (fx, fy) = t.fork
+        // Below the crown, from the right round towards below the fork.
+        val kids = t.levels[1].points
+        for ((_, y) in kids) assertTrue("below the fork", y > fy)
+        for (i in 1 until kids.size) assertTrue("clockwise", kids[i].first < kids[i - 1].first)
+        assertTrue(kids.first().first > fx)
         assertEquals(0 to 3, t.highlighted)
     }
 
@@ -111,7 +119,7 @@ class MenuTreeTest {
     @Test
     fun bubblesStayInsideTheKeyboard() {
         // Spec: K-15, K-3
-        val t = MenuTracker(root, cx = 10f, cy = 190f, radii = listOf(110f, 260f), width = 240f, height = 200f, hitRadius = 30f)
+        val t = MenuTracker(root, cx = 10f, cy = 190f, radii = listOf(80f, 100f), width = 240f, height = 200f, hitRadius = 30f)
         t.move(t.levels[0].points[3].first, t.levels[0].points[3].second)
         for (level in t.levels) {
             for ((x, y) in level.points) {

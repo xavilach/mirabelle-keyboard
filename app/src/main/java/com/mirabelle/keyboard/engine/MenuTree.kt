@@ -8,14 +8,15 @@ import kotlin.math.sin
 data class MenuItem(val id: String, val label: String, val children: List<MenuItem> = emptyList())
 
 /**
- * A menu tree that grows from a key at ([cx], [cy]): a trunk up and to the right to [fork]
- * (at [FORK_X_SHARE] of the [width], [TRUNK_RISE] × the first radius above the key), then a
- * crown: the root's bubbles spread evenly from [CROWN_FROM_DEG] to [CROWN_TO_DEG] on an arc
- * around the fork, [radii] high and [CROWN_WIDTH] × as wide. An opened bubble's children sit
- * below, on the next arc's lower right, spread evenly from [CHILD_FROM_DEG] to [CHILD_TO_DEG]
- * (the crown continued clockwise); their branches start at that bubble. Bubbles are kept [hitRadius] inside the
- * [width] x [height] keyboard. The finger's position ([move]) highlights the bubble under it
- * and opens that bubble's children; [release] gives the leaf under the finger, if any.
+ * A menu tree that grows from a key at ([cx], [cy]), only upwards and sideways: a trunk up and
+ * to the right to [fork] (at [FORK_X_SHARE] of the [width], [TRUNK_RISE] × the first radius
+ * above the key, and low enough for the outer crown to fit above it), then a crown: the root's
+ * bubbles spread evenly from [CROWN_FROM_DEG] to [CROWN_TO_DEG] on an arc around the fork,
+ * [radii] high and [CROWN_WIDTH] × as wide. An opened bubble's children sit on the next, outer
+ * arc, [CHILD_STEP_DEG] apart and symmetric about that bubble's direction from the fork; their
+ * branches start at that bubble. Bubbles are kept [hitRadius] inside the [width] x [height]
+ * keyboard. The finger's position ([move]) highlights the bubble under it and opens that
+ * bubble's children; [release] gives the leaf under the finger, if any.
  */
 class MenuTracker(
     root: List<MenuItem>,
@@ -33,12 +34,15 @@ class MenuTracker(
     val fork: Pair<Float, Float> = run {
         val r = radii.first()
         val x = maxOf(width * FORK_X_SHARE, cx + r / 2)
-        val y = maxOf(cy - r * TRUNK_RISE, hitRadius + r)
+        val y = maxOf(cy - r * TRUNK_RISE, hitRadius + radii.last())
         x to y
     }
 
     private val open = ArrayList<Level>()
     val levels: List<Level> get() = open
+
+    /** The angle (degrees around the fork) of each open level's bubbles. */
+    private val angles = ArrayList<List<Double>>()
 
     /** (level, index) of the bubble under the finger, or null. */
     var highlighted: Pair<Int, Int>? = null
@@ -61,6 +65,7 @@ class MenuTracker(
             val y = (fy - r * sin(a)).toFloat().coerceIn(hitRadius, height - hitRadius)
             x to y
         }
+        angles += degs
         return Level(items, points, from)
     }
 
@@ -83,13 +88,15 @@ class MenuTracker(
         highlighted = found
         if (found != null) {
             val (l, i) = found
-            while (open.size > l + 1) open.removeAt(open.size - 1)
+            while (open.size > l + 1) {
+                open.removeAt(open.size - 1)
+                angles.removeAt(angles.size - 1)
+            }
             val item = open[l].items[i]
             if (item.children.isNotEmpty()) {
+                val centre = angles[l][i]
                 val n = item.children.size
-                val degs = item.children.indices.map { k ->
-                    if (n == 1) CHILD_FROM_DEG else CHILD_FROM_DEG - (CHILD_FROM_DEG - CHILD_TO_DEG) * k / (n - 1)
-                }
+                val degs = item.children.indices.map { k -> centre + CHILD_STEP_DEG * ((n - 1) / 2.0 - k) }
                 open += level(item.children, degs, l + 1, open[l].points[i])
             }
         }
@@ -109,17 +116,16 @@ class MenuTracker(
         const val CROWN_TO_DEG = 15.0
 
         /** How much wider than tall the crown is. */
-        const val CROWN_WIDTH = 1.8
+        const val CROWN_WIDTH = 1.9
 
         /** Where the fork is across the keyboard, as a share of its width. */
-        const val FORK_X_SHARE = 0.46f
+        const val FORK_X_SHARE = 0.5f
 
         /** How far above the key the fork is, in crown radii. */
-        const val TRUNK_RISE = 0.7f
+        const val TRUNK_RISE = 0.5f
 
-        /** Children: below the crown, from the right round to below the fork. */
-        const val CHILD_FROM_DEG = -28.0
-        const val CHILD_TO_DEG = -118.0
+        /** Children's spacing on the outer crown, in degrees. */
+        const val CHILD_STEP_DEG = 32.0
 
         /** Share of the root's growing time spent on the trunk. */
         const val TRUNK_SHARE = 0.35f

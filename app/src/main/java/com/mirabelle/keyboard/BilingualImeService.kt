@@ -586,8 +586,7 @@ class BilingualImeService : InputMethodService() {
                 // the inset background.
                 btn.layoutParams = params
                 if (rawKey in MOD_KEYS) {
-                    val mod = if (fullKeyPage == KeyPage.LETTERS) R.drawable.key_mod_bg else R.drawable.key_alt_mod_bg
-                    btn.background = insetKey(getDrawable(mod)!!)
+                    btn.background = insetKey(getDrawable(R.drawable.key_mod_bg)!!)
                     btn.textSize = 26f
                 } else {
                     btn.background = keyBackground(0)
@@ -1473,7 +1472,7 @@ class BilingualImeService : InputMethodService() {
     private fun keyBackground(level: Int): android.graphics.drawable.Drawable = insetKey(
         when {
             level > 0 -> tintedKeyBackground(level)
-            fullKeyPage != KeyPage.LETTERS -> getDrawable(R.drawable.key_alt_bg)!! // leaf green pages (K-5)
+            fullKeyPage != KeyPage.LETTERS -> getDrawable(R.drawable.key_alt_bg)!! // lighter character keys (K-5)
             else -> getDrawable(R.drawable.key_bg)!!
         }
     )
@@ -1685,8 +1684,7 @@ class BilingualImeService : InputMethodService() {
         return listOf(
             MenuItem("lang", if (isFrench) "EN" else "FR"),
             MenuItem("auto", check("auto", autoLanguage)),
-            MenuItem("clip", "clip"),
-            MenuItem("log", check("log", logger.enabledInSettings)),
+            // The node with children in the middle, so they grow up and out from it (K-15).
             MenuItem(
                 "options",
                 "options ›",
@@ -1696,7 +1694,9 @@ class BilingualImeService : InputMethodService() {
                     MenuItem("tint", check("tint", showNextLetters)),
                     MenuItem("app", "settings")
                 )
-            )
+            ),
+            MenuItem("clip", "clip"),
+            MenuItem("log", check("log", logger.enabledInSettings))
         )
     }
 
@@ -2053,8 +2053,8 @@ class BilingualImeService : InputMethodService() {
         private const val SPACE_SLIDE_STEP_DP = 9f
 
         /** The mirabelle menu: radius of the root arc and of the children's arc, and a bubble's reach. */
-        private const val MENU_INNER_DP = 92f
-        private const val MENU_OUTER_DP = 110f
+        private const val MENU_INNER_DP = 78f
+        private const val MENU_OUTER_DP = 150f
         private const val MENU_HIT_DP = 36f
 
         /** Backspace slide: finger travel per extra word highlighted. */

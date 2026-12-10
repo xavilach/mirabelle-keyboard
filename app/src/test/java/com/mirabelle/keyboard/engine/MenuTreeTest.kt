@@ -11,17 +11,18 @@ class MenuTreeTest {
 
     private val root = listOf(
         MenuItem("lang", "FR"),
-        MenuItem("clip", "clip"),
-        MenuItem("log", "log on"),
+        MenuItem("auto", "auto"),
         MenuItem(
             "options",
             "options",
             listOf(MenuItem("fixes", "fixes"), MenuItem("next", "next words"), MenuItem("app", "settings"))
-        )
+        ),
+        MenuItem("clip", "clip"),
+        MenuItem("log", "log on")
     )
 
     // A keyboard 400 x 300 with the mirabelle key at the bottom left.
-    private fun tracker() = MenuTracker(root, cx = 40f, cy = 250f, radii = listOf(70f, 90f), width = 400f, height = 300f, hitRadius = 34f)
+    private fun tracker() = MenuTracker(root, cx = 40f, cy = 250f, radii = listOf(70f, 130f), width = 400f, height = 300f, hitRadius = 34f)
 
     @Test
     fun aTrunkRisesToAForkNearTheMiddle() {
@@ -31,7 +32,7 @@ class MenuTreeTest {
         assertTrue(fx > 40f && fy < 250f) // up and to the right of the key
         assertEquals(400f * MenuTracker.FORK_X_SHARE, fx, 0.5f)
         assertEquals(t.fork, t.levels[0].from)
-        val options = t.levels[0].points[3]
+        val options = t.levels[0].points[2]
         t.move(options.first, options.second)
         assertEquals(options, t.levels[1].from) // children branch from the opened bubble
     }
@@ -42,13 +43,14 @@ class MenuTreeTest {
         val t = tracker()
         val (fx, fy) = t.fork
         val points = t.levels[0].points
-        assertEquals(4, points.size)
+        assertEquals(5, points.size)
         for ((_, y) in points) assertTrue("above the fork", y < fy)
         for (i in 1 until points.size) assertTrue("left to right", points[i].first > points[i - 1].first)
+        assertEquals(fx, points[2].first, 0.5f) // the middle one straight up
         // Mirror pairs: same height, same distance either side of the fork.
         for (i in 0 until 2) {
             val a = points[i]
-            val b = points[3 - i]
+            val b = points[4 - i]
             assertEquals(a.second, b.second, 0.5f)
             assertEquals(fx - a.first, b.first - fx, 0.5f)
         }
@@ -57,27 +59,27 @@ class MenuTreeTest {
     }
 
     @Test
-    fun slidingOntoANodeOpensItsChildrenFurtherOut() {
+    fun slidingOntoANodeOpensItsChildrenAbove() {
         // Spec: K-15
         val t = tracker()
-        val (ox, oy) = t.levels[0].points[3]
+        val (ox, oy) = t.levels[0].points[2]
         assertTrue(t.move(ox, oy))
         assertEquals(2, t.levels.size)
         assertEquals(listOf("fixes", "next", "app"), t.levels[1].items.map { it.id })
-        val (fx, fy) = t.fork
-        // Below the crown, from the right round towards below the fork.
+        // Up and out: above the opened bubble, left to right, symmetric about it.
         val kids = t.levels[1].points
-        for ((_, y) in kids) assertTrue("below the fork", y > fy)
-        for (i in 1 until kids.size) assertTrue("clockwise", kids[i].first < kids[i - 1].first)
-        assertTrue(kids.first().first > fx)
-        assertEquals(0 to 3, t.highlighted)
+        for ((_, y) in kids) assertTrue("above", y < oy)
+        for (i in 1 until kids.size) assertTrue("left to right", kids[i].first > kids[i - 1].first)
+        assertEquals(ox - kids.first().first, kids.last().first - ox, 0.5f)
+        assertEquals(kids.first().second, kids.last().second, 0.5f)
+        assertEquals(0 to 2, t.highlighted)
     }
 
     @Test
     fun releasingOnALeafPicksIt() {
         // Spec: K-15
         val t = tracker()
-        val (ox, oy) = t.levels[0].points[3]
+        val (ox, oy) = t.levels[0].points[2]
         t.move(ox, oy)
         val (ax, ay) = t.levels[1].points[2]
         t.move(ax + 10f, ay - 10f)
@@ -94,10 +96,10 @@ class MenuTreeTest {
         // Spec: K-15
         val t = tracker()
         assertNull(t.release())
-        val (ox, oy) = t.levels[0].points[3]
+        val (ox, oy) = t.levels[0].points[2]
         t.move(ox, oy)
         assertNull(t.release())
-        t.move(390f, 10f)
+        t.move(390f, 290f)
         assertNull(t.highlighted)
         assertNull(t.release())
     }
@@ -106,10 +108,10 @@ class MenuTreeTest {
     fun hoveringAnotherRootItemClosesTheChildren() {
         // Spec: K-15
         val t = tracker()
-        val (ox, oy) = t.levels[0].points[3]
+        val (ox, oy) = t.levels[0].points[2]
         t.move(ox, oy)
         assertEquals(2, t.levels.size)
-        val (cx, cy) = t.levels[0].points[1]
+        val (cx, cy) = t.levels[0].points[3]
         t.move(cx, cy)
         assertEquals(1, t.levels.size)
         assertEquals("clip", t.release()?.id)
@@ -120,7 +122,7 @@ class MenuTreeTest {
     fun bubblesStayInsideTheKeyboard() {
         // Spec: K-15, K-3
         val t = MenuTracker(root, cx = 10f, cy = 190f, radii = listOf(80f, 100f), width = 240f, height = 200f, hitRadius = 30f)
-        t.move(t.levels[0].points[3].first, t.levels[0].points[3].second)
+        t.move(t.levels[0].points[2].first, t.levels[0].points[2].second)
         for (level in t.levels) {
             for ((x, y) in level.points) {
                 assertTrue("x=$x", x in 30f..210f)

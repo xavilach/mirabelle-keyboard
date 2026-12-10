@@ -26,6 +26,15 @@ jobs:
         with:
           gradle-version: 9.3.1
 
+      # Robolectric's Android jars come from Maven Central, which rate-limits (HTTP 429):
+      # share the build job's copy.
+      - name: Cache Robolectric Android jars
+        uses: actions/cache@v4
+        with:
+          path: ~/.m2/repository/org/robolectric
+          key: robolectric-${{ hashFiles('app/build.gradle.kts') }}
+          restore-keys: robolectric-
+
       - name: Mutation testing (Pitest)
         run: gradle mutationTest
 

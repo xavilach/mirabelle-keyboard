@@ -9,8 +9,8 @@ data class MenuItem(val id: String, val label: String, val children: List<MenuIt
 
 /**
  * A menu tree that grows from a key at ([cx], [cy]): a trunk to [fork], then branches to each
- * level's bubbles, on an arc of the level's own radius ([radii]) from [fromDeg] to [toDeg]
- * (up and to the right by default; [accentArc] for a letter's accents), kept [hitRadius] inside the [width] x [height] keyboard. Root
+ * level's bubbles, on an arc of the level's own radius ([radii]) from [FROM_DEG] to [TO_DEG]
+ * (up and to the right), kept [hitRadius] inside the [width] x [height] keyboard. Root
  * branches start at the fork; an opened bubble's children branch from that bubble. The finger's position ([move]) highlights the bubble under it
  * and opens that bubble's children; [release] gives the leaf under the finger, if any.
  */
@@ -21,16 +21,14 @@ class MenuTracker(
     private val radii: List<Float>,
     private val width: Float,
     private val height: Float,
-    private val hitRadius: Float,
-    private val fromDeg: Double = FROM_DEG,
-    private val toDeg: Double = TO_DEG
+    private val hitRadius: Float
 ) {
     /** One level: its items, where their bubbles sit, and where their branches start. */
     class Level(val items: List<MenuItem>, val points: List<Pair<Float, Float>>, val from: Pair<Float, Float>)
 
     /** Where the trunk forks into the root's branches. */
     val fork: Pair<Float, Float> = run {
-        val a = Math.toRadians((fromDeg + toDeg) / 2)
+        val a = Math.toRadians((FROM_DEG + TO_DEG) / 2)
         val r = radii.first() * FORK_SHARE
         (cx + r * cos(a)).toFloat() to (cy - r * sin(a)).toFloat()
     }
@@ -50,7 +48,7 @@ class MenuTracker(
         val r = radii[minOf(depth, radii.size - 1)]
         val n = items.size
         val points = items.indices.map { i ->
-            val deg = if (n == 1) (fromDeg + toDeg) / 2 else fromDeg - (fromDeg - toDeg) * i / (n - 1)
+            val deg = if (n == 1) (FROM_DEG + TO_DEG) / 2 else FROM_DEG - (FROM_DEG - TO_DEG) * i / (n - 1)
             val a = Math.toRadians(deg)
             val x = (cx + r * cos(a)).toFloat().coerceIn(hitRadius, width - hitRadius)
             val y = (cy - r * sin(a)).toFloat().coerceIn(hitRadius, height - hitRadius)
@@ -96,14 +94,6 @@ class MenuTracker(
         /** The arc each level's bubbles sit on, in degrees from the key (90 = straight up). */
         const val FROM_DEG = 80.0
         const val TO_DEG = 10.0
-
-        /** A letter's accents: fanned above the key when [radius] fits above it, else below. */
-        fun accentArc(cy: Float, radius: Float, hitRadius: Float): Pair<Double, Double> =
-            if (cy - radius >= hitRadius) ACCENT_UP else ACCENT_DOWN
-
-        /** Accent fans, left to right, above and below the key. */
-        val ACCENT_UP = 150.0 to 30.0
-        val ACCENT_DOWN = -150.0 to -30.0
 
         /** How far out the trunk forks, as a share of the root's radius. */
         const val FORK_SHARE = 0.4

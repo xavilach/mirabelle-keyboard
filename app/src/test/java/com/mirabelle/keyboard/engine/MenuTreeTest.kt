@@ -136,41 +136,4 @@ class MenuTreeTest {
         assertEquals(0f, MenuTracker.branchProgress(MenuTracker.TRUNK_SHARE, root = true))
         assertEquals(1f, MenuTracker.branchProgress(1f, root = true))
     }
-
-    private val accents = "éèêë".map { MenuItem(it.toString(), it.toString()) }
-
-    private fun accentTracker(cx: Float, cy: Float): MenuTracker {
-        val (from, to) = MenuTracker.accentArc(cy, 80f, 24f)
-        return MenuTracker(accents, cx, cy, listOf(80f), 400f, 300f, 24f, from, to)
-    }
-
-    @Test
-    fun accentsFanBelowATopRowKey() {
-        // Spec: K-6
-        val t = accentTracker(200f, 25f)
-        val points = t.levels[0].points
-        assertEquals(4, points.size)
-        for ((_, y) in points) assertTrue("below", y > 25f)
-        for (i in 1 until points.size) assertTrue("left to right", points[i].first > points[i - 1].first)
-        assertTrue(t.fork.second > 25f)
-    }
-
-    @Test
-    fun accentsFanAboveWhenThereIsRoom() {
-        // Spec: K-6
-        val t = accentTracker(200f, 200f)
-        for ((_, y) in t.levels[0].points) assertTrue("above", y < 200f)
-        assertTrue(t.fork.second < 200f)
-    }
-
-    @Test
-    fun slidingOntoAnAccentPicksIt() {
-        // Spec: K-6
-        val t = accentTracker(200f, 25f)
-        val (x, y) = t.levels[0].points[1]
-        assertTrue(t.move(x, y))
-        assertEquals("è", t.release()?.label)
-        t.move(200f, 25f)
-        assertNull(t.release())
-    }
 }

@@ -11,8 +11,8 @@ import android.view.View
 import com.mirabelle.keyboard.engine.MenuTracker
 
 /**
- * Drawn over the whole keyboard while the mirabelle key is held: the keys grey out and a
- * mirabelle tree grows from the key, up and to the right ([MenuTracker]): a trunk to the
+ * Drawn over the whole keyboard while the mirabelle key, or a letter with accents, is held: the
+ * keys grey out and a mirabelle tree grows from the key ([MenuTracker]): a trunk to the
  * fork, branches to the bubbles, the one under the finger filled gold like the fruit. Each
  * level's branches grow in over [MENU_GROW_MS]. Draws only; the held key keeps the touch.
  */

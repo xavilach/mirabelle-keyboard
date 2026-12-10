@@ -99,6 +99,13 @@ class SwipeFrameLayout @JvmOverloads constructor(
         return super.dispatchTouchEvent(ev)
     }
 
+    /** The rest of this touch never becomes a swipe (a held letter's accents take it). */
+    fun stopTracking() {
+        tracking = false
+        points.clear()
+        trail.reset()
+    }
+
     private fun add(loc: IntArray, x: Float, y: Float) {
         points.add((loc[0] + x) to (loc[1] + y))
         trail.lineTo(x, y)

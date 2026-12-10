@@ -38,3 +38,5 @@ Spec → test → code.
 4. Code: make the test pass.
 5. Update `docs/FEATURES.md` (and `docs/USAGE_LOG.md` for new events).
 6. Bump `versionCode`/`versionName` in `app/build.gradle.kts`.
+7. Merge to `main` once CI is green: one pull request per build or small change, and the next
+   change starts from `main`. No long-lived branches.

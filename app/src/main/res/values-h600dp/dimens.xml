@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Height of the keys above the strip on a screen at least 600dp tall (K-3, K-17). -->
+    <dimen name="kb_body_height">236dp</dimen>
+</resources>

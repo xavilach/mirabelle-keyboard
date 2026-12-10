@@ -233,4 +233,24 @@ class MenuTreeTest {
         assertEquals(0f, MenuTracker.branchProgress(-1f, root = false), 0f)
         assertEquals(1f, MenuTracker.branchProgress(2f, root = false), 0f)
     }
+
+    @Test
+    fun theTreeFitsALowWideKeyboard() {
+        // Spec: K-17
+        val radii = MenuTracker.fit(height = 200f, inner = 78f, outer = 150f)
+        assertTrue(radii[0] < 78f && radii[1] < 150f) // shrunk to the low keyboard
+        assertEquals(listOf(78f, 150f), MenuTracker.fit(height = 300f, inner = 78f, outer = 150f))
+        val t = MenuTracker(root, cx = 40f, cy = 170f, radii = radii, width = 800f, height = 200f, hitRadius = 30f)
+        val (ox, oy) = t.levels[0].points[2]
+        t.move(ox, oy)
+        for (level in t.levels) {
+            for ((x, y) in level.points) {
+                assertTrue("x=$x", x in 30f..770f)
+                assertTrue("y=$y", y in 30f..170f)
+            }
+        }
+        for ((_, y) in t.levels[1].points) assertTrue("children above", y < oy)
+        val root = t.levels[0].points
+        assertTrue("the crown widens", root.last().first - root.first().first > 400f)
+    }
 }

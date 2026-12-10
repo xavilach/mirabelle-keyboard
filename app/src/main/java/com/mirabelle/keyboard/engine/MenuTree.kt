@@ -12,7 +12,7 @@ data class MenuItem(val id: String, val label: String, val children: List<MenuIt
  * to the right to [fork] (at [FORK_X_SHARE] of the [width], [TRUNK_RISE] × the first radius
  * above the key, and low enough for the outer crown to fit above it), then a crown: the root's
  * bubbles spread evenly from [CROWN_FROM_DEG] to [CROWN_TO_DEG] on an arc around the fork,
- * [radii] high and [CROWN_WIDTH] × as wide. An opened bubble's children sit on the next, outer
+ * [radii] high and [CROWN_WIDTH] × as wide (wider still on a keyboard wider than [CROWN_ASPECT] × its height). An opened bubble's children sit on the next, outer
  * arc, [CHILD_STEP_DEG] apart and symmetric about that bubble's direction from the fork; their
  * branches start at that bubble. Bubbles are kept [hitRadius] inside the [width] x [height]
  * keyboard. The finger's position ([move]) highlights the bubble under it and opens that
@@ -38,6 +38,9 @@ class MenuTracker(
         x to y
     }
 
+    /** How much wider the crown is drawn on a wide, low keyboard (landscape). */
+    private val stretch = maxOf(1f, width / (height * CROWN_ASPECT))
+
     private val open = ArrayList<Level>()
     val levels: List<Level> get() = open
 
@@ -61,7 +64,7 @@ class MenuTracker(
         val (fx, fy) = fork
         val points = degs.map { deg ->
             val a = Math.toRadians(deg)
-            val x = (fx + r * CROWN_WIDTH * cos(a)).toFloat().coerceIn(hitRadius, width - hitRadius)
+            val x = (fx + r * CROWN_WIDTH * stretch * cos(a)).toFloat().coerceIn(hitRadius, width - hitRadius)
             val y = (fy - r * sin(a)).toFloat().coerceIn(hitRadius, height - hitRadius)
             x to y
         }
@@ -123,6 +126,17 @@ class MenuTracker(
 
         /** How far above the key the fork is, in crown radii. */
         const val TRUNK_RISE = 0.5f
+
+        /** A keyboard wider than this × its height gets a wider crown. */
+        const val CROWN_ASPECT = 1.45f
+
+        /** The crowns' radii on a keyboard [height] high: at most [INNER_SHARE] and [OUTER_SHARE] of it. */
+        const val INNER_SHARE = 0.27f
+        const val OUTER_SHARE = 0.52f
+
+        /** [inner] and [outer] radii, shrunk to fit a keyboard [height] high (K-17). */
+        fun fit(height: Float, inner: Float, outer: Float): List<Float> =
+            listOf(minOf(inner, height * INNER_SHARE), minOf(outer, height * OUTER_SHARE))
 
         /** Children's spacing on the outer crown, in degrees. */
         const val CHILD_STEP_DEG = 32.0

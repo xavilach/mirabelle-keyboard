@@ -1762,7 +1762,7 @@ class BilingualImeService : InputMethodService() {
                 menuTree(),
                 cx = cx,
                 cy = cy,
-                radii = listOf(MENU_INNER_DP * density, MENU_OUTER_DP * density),
+                radii = MenuTracker.fit(overlay.height.toFloat(), MENU_INNER_DP * density, MENU_OUTER_DP * density),
                 width = overlay.width.toFloat(),
                 height = overlay.height.toFloat(),
                 hitRadius = MENU_HIT_DP * density

@@ -11,13 +11,13 @@ What the keyboard does and where the code is. Paths are under
 | `EN`/`FR` | Shown on Space (`◂ EN ▸`); the mirabelle key's menu switches language, dictionary and layout. A `•` after it means the field is logged (the log is off by default). | `setFrench()`, `refreshSpaceLabel()` |
 | Auto language | `auto` in the mirabelle menu: the layout stays, and each word goes to the English or the French dictionary, whichever has it, else whichever suggests better, leaning to the language of the sentence's last words. Space shows `◂ FR+EN ▸` (picked language first). French accents on held letters in both layouts. | `engine/AutoLanguage.kt`, `AUTO_LANG_LEAN`, `AUTO_LANG_WORDS` |
 | Strip | Under the keys, the full width: suggestions while typing, or the clipboard history. Empty after a space. | `keyboard_root.xml`, `renderChips()` |
-| Fixed height | The body is always 236dp, the strip 44dp. Nothing in the keyboard changes its size. | `dimens.xml` (`kb_body_height`) |
+| Fixed height | The body is 236dp on screens at least 600dp tall and 210dp on shorter ones; in landscape 140dp. The strip is 44dp. Nothing in the keyboard changes its size. | `dimens.xml` (`kb_body_height`) |
 | Bottom row | Symbols (the mirabelle) `,` Space `.` Enter, lined up with the keys above, with a 12dp gap under it for the system ⌄. | `layout_qwerty_azerty.xml` |
 | No dead zones | Keys fill their cells; the gap between keys is drawn, not empty. A tap between two keys goes to one of them. | `insetKey()`, `insetBottomRow()` |
 | Emoji | The third alternate page (Shift from `#+=`): common text faces (`:) ;) :D …`) and the most used emoji, as keys. Never logged by name. | `KeyLayouts.EMOJI`, `commitEmoji()` |
 | Symbols | Tap the mirabelle key to switch between the letters and the alternate pages (opening on `123`). On those, Shift cycles `123` → `#+=` → emoji and shows the next page's name. The mirabelle key always shows the mirabelle. The page stays when another field is selected. On the alternate pages the character keys are a lighter grey, so the page shows at a glance; Shift, Backspace and the bottom row keep their colours. | `KeyLayouts.toggleAlternate()`, `nextAlternate()`, `toggleSymbols()` |
 | Enter | Shows and does the field's action (Send, Search, Go, Next, Done) or a new line. | `enterLabel()`, `handleEnter()` |
-| Look | Dark greys, one mirabelle-gold accent, rounded keys. The symbols key shows the mirabelle in its colours. Dark only. | `colors.xml`, `styles.xml` |
+| Look | Dark greys, one mirabelle-gold accent, rounded keys. Sized for 320–480dp-wide phones at any density; a lower body in landscape (`values-land/dimens.xml`); the menu tree scales to the keyboard (`MenuTracker.fit`). `ScreenSizesTest` saves a screenshot of each size in the test reports (`screens/`). The symbols key shows the mirabelle in its colours. Dark only. | `colors.xml`, `styles.xml` |
 | Name and icon | Mirabelle (`com.mirabelle.keyboard`), with a mirabelle plum icon. | `strings.xml`, `drawable/ic_launcher_*` |
 
 ## Typing
@@ -43,7 +43,7 @@ What the keyboard does and where the code is. Paths are under
 | Chips | Up to 4. Tapping one types it and a space. | `renderSuggestionChips()`, `onChipTapped()` |
 | Engine | Weighted edit distance over a letters-only trie; where you tapped sets the cost. Details below. | `engine/DeterministicPredictor.kt` |
 | Space correction | Space fixes a word only if it isn't in the dictionary, the fix is ±1 letter and clearly better than the next one, and it's shown first (`›word`, also on Space). Can be turned off. | `spaceChoice()`, `handleSpace()` |
-| Space won't fix | A word from the other language, a word with an apostrophe you typed, or when another word is closer to your taps. | `isForeignWord`, `SPACE_COST_SLACK` |
+| Space won't fix | A word from the other language, a word with an apostrophe you typed, a word whose first letter it would drop ("gboard"), or when another word is closer to your taps. | `isForeignWord`, `SPACE_COST_SLACK` |
 | `i` → `I` | English only, shown on Space like any fix. | `capitalForm()` |
 | "typed" chip | Keeps what you typed. | `applyEngineResult()` |
 | Undo a fix | Backspace right after a Space fix puts your word back. | `lastAutoAccept`, `revertedWord` |

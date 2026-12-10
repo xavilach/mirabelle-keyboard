@@ -233,7 +233,7 @@ class DeterministicPredictor {
             val fix = Candidate(capital, Kind.CORRECTION, 0.0, (ranked.firstOrNull()?.score ?: 0.0) - 1.0)
             return Suggestions((listOf(fix) + ranked.filter { it.word != capital }).take(limit), 0, typedIsWord)
         }
-        val space = if (typedIsWord) -1 else spaceChoice(ranked, stem, foreign)
+        val space = if (typedIsWord) -1 else spaceChoice(ranked, typed, foreign)
         return Suggestions(ranked, space, typedIsWord)
     }
 
@@ -246,6 +246,7 @@ class DeterministicPredictor {
     }
 
     /** Index of the correction Space may apply: clearly best, close in length, within budget. */
+    /** [stem] is the whole token as typed, elision included, like the ranked words. */
     private fun spaceChoice(ranked: List<Candidate>, stem: String, foreign: Boolean): Int {
         val typedKey = stem.lettersKey()
         val typedLetters = typedKey.length
@@ -254,6 +255,8 @@ class DeterministicPredictor {
         val bestKey = best.value.word.lettersKey()
         // A word of the other language may only gain an apostrophe or accents ("dont" -> "don't").
         if (foreign && bestKey != typedKey) return -1
+        // Never drop the first letter typed ("gboard" -> "board"): it was meant.
+        if (typedKey.length == bestKey.length + 1 && typedKey.substring(1) == bestKey) return -1
         // Never take away an apostrophe the user typed ("J'ai" -> "Jai").
         if (stem.any { it == '\'' || it == '’' } && best.value.word.none { it == '\'' || it == '’' }) return -1
         // The best correction must also be the best suggestion overall (a much likelier

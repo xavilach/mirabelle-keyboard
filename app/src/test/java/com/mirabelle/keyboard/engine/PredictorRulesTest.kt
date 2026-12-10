@@ -148,8 +148,10 @@ class PredictorRulesTest {
         // Spec: W-2
         val p = dict("école" to 8000, "est" to 9000)
         assertEquals("l'école", p.fr("l'ecole").spaceWord)
-        assertEquals("qu'école", p.fr("qu'ecole").words.first())
-        assertEquals("ell'école", p.fr("ell'ecole").words.first())
+        assertEquals("qu'école", p.fr("qu'ecole").spaceWord)
+        assertEquals("ell'école", p.fr("ell'ecole").spaceWord)
+        // The elision counts towards the length: "l'ecol" is one letter short of "l'école".
+        assertEquals("l'école", p.fr("l'ecol").spaceWord)
         assertFalse(p.fr("abcd'ecole").words.any { it.endsWith("'école") })
         val bare = p.fr("l'")
         assertTrue(bare.candidates.isEmpty())

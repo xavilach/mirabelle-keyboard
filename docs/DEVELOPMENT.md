@@ -22,15 +22,17 @@ python3 scripts/check_spec_trace.py                # every test names its spec I
 gradle ktlintCheck      # or ktlintFormat to fix
 gradle lintDebug
 uvx ruff check scripts
-gradle assembleDebug
+gradle assembleDebug assembleRelease
 ```
 Do not commit the generated `res/raw` files: the repo keeps small seed files
 (`git checkout app/src/main/res/raw` after generating).
 
 ## CI
 `.github/workflows/build-apk.yml` runs all of the above on every push and pull request and uploads
-`mirabelle-<version>` (the keyboard APK, `mirabelle-<version>.apk`), `mirabelle-updater-<version>`
-(the updater APK) and `mirabelle-reports` (tests, coverage, lint).
+`mirabelle-<version>` (the release builds `mirabelle-<version>.apk` and
+`mirabelle-updater-<version>.apk`, and the keyboard's debug build `mirabelle-<version>-debug.apk`)
+and `mirabelle-reports` (tests, coverage, lint). Release builds are shrunk by R8 (not obfuscated,
+so crash lines stay readable) and signed with the same key as debug builds.
 A second job runs Pitest on the engine and uploads `mirabelle-mutation`; both write their coverage
 and mutation tables to the run's summary page.
 

@@ -12,8 +12,8 @@ android {
         applicationId = "com.mirabelle.updater"
         minSdk = 26
         targetSdk = 36
-        versionCode = 2
-        versionName = "1.0.1"
+        versionCode = 3
+        versionName = "1.0.2"
     }
 
     // The same personal key as the keyboard (see app/build.gradle.kts), so each build installs
@@ -39,6 +39,10 @@ android {
     buildTypes {
         debug {
             if (personalKeystore != null) signingConfig = signingConfigs.getByName("personal")
+        }
+        // The APK that is released and installed: not debuggable, same key as debug builds.
+        release {
+            signingConfig = signingConfigs.findByName("personal") ?: signingConfigs.getByName("debug")
         }
     }
 

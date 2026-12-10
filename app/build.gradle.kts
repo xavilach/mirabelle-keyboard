@@ -10,8 +10,8 @@ android {
         applicationId = "com.mirabelle.keyboard"
         minSdk = 26
         targetSdk = 36
-        versionCode = 28
-        versionName = "1.17.2"
+        versionCode = 29
+        versionName = "1.17.3"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
@@ -46,6 +46,9 @@ android {
             enableUnitTestCoverage = true
         }
         release {
+            // The APK the updater installs: shrunk, not debuggable. Signed like debug builds
+            // (the personal key, else the debug key) so either installs over the other.
+            signingConfig = signingConfigs.findByName("personal") ?: signingConfigs.getByName("debug")
             isMinifyEnabled = true
             proguardFiles(
                 getDefaultProguardFile("proguard-android-optimize.txt"),

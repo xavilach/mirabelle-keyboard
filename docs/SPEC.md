@@ -44,7 +44,7 @@ and prints which requirements no test checks yet.
 | W-6 | French context accents (à, dû, où, sûr) are offered like a Space correction and replace the word before only if unchanged. | U (`ContextAccentsTest`) |
 | W-7 | Going back into a word (Backspace, tap, Space slide) makes it the active word again; with the cursor inside a word, chips suggest for the whole word and replace it; a selected word gets chips that replace it; nothing changes without Space, a word-ending mark or a chip. | P |
 | W-8 | Lookup under 2 ms per keystroke. | U |
-| W-9 | Space never corrects a word of the other language (except adding an apostrophe or accents), never removes a typed apostrophe, and never picks a correction when another is closer to the taps by more than `SPACE_COST_SLACK`. | U, C |
+| W-9 | Space never corrects a word of the other language (except adding an apostrophe or accents), never removes a typed apostrophe, never drops the first letter typed ("gboard" stays, not "board"), and never picks a correction when another is closer to the taps by more than `SPACE_COST_SLACK`. | U, C |
 | W-10 | Keys never wait for suggestions. Space only applies a fix shown for the word as typed. | P |
 | W-11 | Case is kept: `Teh` → `The`, `TEH` → `THE`. | U |
 | W-12 | A word-ending mark (`. , ? ! : ; ) …`) accepts the fix shown on Space. The space Space added is taken back before `. , ) …` (and `? ! : ;` in English; French keeps it). | P |

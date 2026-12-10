@@ -1,5 +1,6 @@
 package com.mirabelle.keyboard
 
+import android.content.Context
 import android.graphics.Bitmap
 import android.graphics.Canvas
 import android.os.SystemClock
@@ -22,8 +23,8 @@ import org.robolectric.shadows.ShadowLooper
 
 /**
  * The keyboard on phones of several sizes and densities, upright and sideways: keys big enough
- * to hit, the keyboard leaving room for the app, and a screenshot of each (with the mirabelle
- * tree open) in `build/reports/screens/` for a look.
+ * to hit, the keyboard leaving room for the app, and screenshots of each (plain, with the
+ * mirabelle tree open, and with the accent row of "e") in `build/reports/screens/` for a look.
  */
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [34])
@@ -47,6 +48,8 @@ class ScreenSizesTest {
         for (screen in screens) {
             RuntimeEnvironment.setQualifiers(screen.qualifiers)
             val service = Robolectric.buildService(BilingualImeService::class.java).create().get()
+            service.getSharedPreferences(UsageLogger.PREFS, Context.MODE_PRIVATE).edit()
+                .putBoolean(BilingualImeService.KEY_AUTO_LANG, true).commit()
             val view = service.onCreateInputView()
             val info = EditorInfo().apply {
                 inputType = InputType.TYPE_CLASS_TEXT
@@ -86,6 +89,14 @@ class ScreenSizesTest {
             ShadowLooper.idleMainLooper(Duration.ofMillis(500))
             save(view, "${screen.name}-tree")
             symbols.dispatchTouchEvent(MotionEvent.obtain(t, SystemClock.uptimeMillis(), MotionEvent.ACTION_UP, x, y, 0))
+
+            // Hold "e" (auto language offers French accents on QWERTY too): the accent row.
+            val e = row.getChildAt(2)
+            val te = SystemClock.uptimeMillis()
+            e.dispatchTouchEvent(MotionEvent.obtain(te, te, MotionEvent.ACTION_DOWN, e.width / 2f, e.height / 2f, 0))
+            ShadowLooper.idleMainLooper(Duration.ofMillis(500))
+            save(view, "${screen.name}-accents")
+            e.dispatchTouchEvent(MotionEvent.obtain(te, SystemClock.uptimeMillis(), MotionEvent.ACTION_UP, e.width / 2f, e.height / 2f, 0))
         }
     }
 

@@ -254,6 +254,8 @@ class DeterministicPredictor {
         val bestKey = best.value.word.lettersKey()
         // A word of the other language may only gain an apostrophe or accents ("dont" -> "don't").
         if (foreign && bestKey != typedKey) return -1
+        // Never drop the first letter typed ("gboard" -> "board"): it was meant.
+        if (typedKey.length == bestKey.length + 1 && typedKey.substring(1) == bestKey) return -1
         // Never take away an apostrophe the user typed ("J'ai" -> "Jai").
         if (stem.any { it == '\'' || it == '’' } && best.value.word.none { it == '\'' || it == '’' }) return -1
         // The best correction must also be the best suggestion overall (a much likelier

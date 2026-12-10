@@ -224,4 +224,14 @@ class DeterministicPredictorTest {
         // Never drop a typed apostrophe.
         assertEquals(null, enPredictor.suggest("j'ai", emptyList(), centers, elision = false).spaceWord)
     }
+
+    @Test
+    fun spaceNeverDropsTheFirstLetter() {
+        // Spec: W-9
+        val p = DeterministicPredictor().apply { loadDictionary(listOf(WordEntry("board", 6000), WordEntry("think", 6500))) }
+        val centers = KeyGeometry.centers(KeyLayouts.QWERTY)
+        assertEquals(null, p.suggest("gboard", emptyList(), centers, elision = false).spaceWord)
+        // A wrong first letter is still a slip Space fixes.
+        assertEquals("think", p.suggest("rhink", emptyList(), centers, elision = false).spaceWord)
+    }
 }

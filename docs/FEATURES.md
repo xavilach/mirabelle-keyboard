@@ -43,7 +43,7 @@ What the keyboard does and where the code is. Paths are under
 | Chips | Up to 4. Tapping one types it and a space. | `renderSuggestionChips()`, `onChipTapped()` |
 | Engine | Weighted edit distance over a letters-only trie; where you tapped sets the cost. Details below. | `engine/DeterministicPredictor.kt` |
 | Space correction | Space fixes a word only if it isn't in the dictionary, the fix is ±1 letter and clearly better than the next one, and it's shown first (`›word`, also on Space). Can be turned off. | `spaceChoice()`, `handleSpace()` |
-| Space won't fix | A word from the other language, a word with an apostrophe you typed, or when another word is closer to your taps. | `isForeignWord`, `SPACE_COST_SLACK` |
+| Space won't fix | A word from the other language, a word with an apostrophe you typed, a word whose first letter it would drop ("gboard"), or when another word is closer to your taps. | `isForeignWord`, `SPACE_COST_SLACK` |
 | `i` → `I` | English only, shown on Space like any fix. | `capitalForm()` |
 | "typed" chip | Keeps what you typed. | `applyEngineResult()` |
 | Undo a fix | Backspace right after a Space fix puts your word back. | `lastAutoAccept`, `revertedWord` |

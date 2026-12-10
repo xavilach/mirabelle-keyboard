@@ -10,6 +10,7 @@
     <color name="kb_accent">#E9B730</color>   <!-- the only accent: highlights, active state, Enter, logging dot -->
     <color name="kb_on_accent">#2A1D00</color>
     <color name="kb_accent_pressed">#F4CF5E</color>
+    <color name="kb_branch">#6B5844</color>   <!-- the mirabelle menu's tree: wood, not an accent -->
     <color name="kb_text">#E3E5E8</color>
     <color name="kb_subtext">#9AA0A6</color>
 </resources>

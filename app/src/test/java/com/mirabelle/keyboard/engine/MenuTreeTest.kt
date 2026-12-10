@@ -25,15 +25,32 @@ class MenuTreeTest {
     private fun tracker() = MenuTracker(root, cx = 40f, cy = 250f, radii = listOf(110f, 220f), width = 400f, height = 300f, hitRadius = 34f)
 
     @Test
-    fun rootSitsOnAnArcFromStraightUpToStraightRight() {
+    fun rootGrowsUpAndToTheRightOnAnArc() {
         // Spec: K-15
         val t = tracker()
         assertEquals(1, t.levels.size)
         val points = t.levels[0].points
         assertEquals(4, points.size)
-        for ((x, y) in points) assertEquals(110f, hypot(x - 40f, y - 250f), 0.5f)
-        assertEquals(40f, points.first().first, 0.5f) // straight up
-        assertEquals(250f, points.last().second, 0.5f) // straight right
+        for ((x, y) in points) {
+            assertEquals(110f, hypot(x - 40f, y - 250f), 0.5f)
+            assertTrue("up", y < 250f)
+            assertTrue("right", x > 40f)
+        }
+        assertTrue(points.first().second < points.last().second) // first nearest straight up
+        assertTrue(points.first().first < points.last().first) // last nearest straight right
+    }
+
+    @Test
+    fun aTrunkLeadsToAForkAndBranchesStartThere() {
+        // Spec: K-15
+        val t = tracker()
+        val (fx, fy) = t.fork
+        assertTrue(fx > 40f && fy < 250f) // up and to the right of the key
+        assertTrue(hypot(fx - 40f, fy - 250f) < 110f) // below the bubbles
+        assertEquals(t.fork, t.levels[0].from)
+        val options = t.levels[0].points[3]
+        t.move(options.first, options.second)
+        assertEquals(options, t.levels[1].from) // children branch from the opened bubble
     }
 
     @Test

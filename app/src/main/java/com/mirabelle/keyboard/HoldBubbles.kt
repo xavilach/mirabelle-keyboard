@@ -3,25 +3,38 @@ package com.mirabelle.keyboard
 import android.content.Context
 import android.graphics.Canvas
 import android.graphics.Paint
+import android.graphics.Path
 import android.graphics.RectF
+import android.os.SystemClock
 import android.util.TypedValue
 import android.view.View
 import com.mirabelle.keyboard.engine.MenuTracker
 
 /**
- * Drawn over the whole keyboard while the mirabelle key is held: the keys grey out and the
- * menu tree's bubbles ([MenuTracker]) sit on top, the one under the finger filled with the
- * accent. Draws only; the held key keeps the touch.
+ * Drawn over the whole keyboard while the mirabelle key is held: the keys grey out and a
+ * mirabelle tree grows from the key, up and to the right ([MenuTracker]): a trunk to the
+ * fork, branches to the bubbles, the one under the finger filled gold like the fruit. Each
+ * level's branches grow in over [MENU_GROW_MS]. Draws only; the held key keeps the touch.
  */
 class HoldBubbles(context: Context) : View(context) {
 
     private var menu: MenuTracker? = null
 
+    /** When each open level started growing. */
+    private val grownAt = ArrayList<Long>()
+
     private val density = resources.displayMetrics.density
     private val bubbleHeight = 40f * density
     private val pad = 14f * density
     private val box = RectF()
-    private val veil = Paint().apply { color = context.getColor(R.color.kb_bg); alpha = 220 }
+    private val path = Path()
+    private val veil = Paint().apply { color = context.getColor(R.color.kb_bg); alpha = 225 }
+    private val wood = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        color = context.getColor(R.color.kb_branch)
+        style = Paint.Style.STROKE
+        strokeCap = Paint.Cap.ROUND
+        strokeJoin = Paint.Join.ROUND
+    }
     private val fill = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = context.getColor(R.color.kb_mod_pressed) }
     private val fillOn = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = context.getColor(R.color.kb_accent) }
     private val text = Paint(Paint.ANTI_ALIAS_FLAG).apply {
@@ -43,33 +56,94 @@ class HoldBubbles(context: Context) : View(context) {
         setMeasuredDimension(size(widthMeasureSpec), size(heightMeasureSpec))
     }
 
-    /** Greys the keyboard and shows [tracker]'s bubbles; call [invalidate] when it changes. */
+    /** Greys the keyboard and grows [tracker]'s tree; call [invalidate] when it changes. */
     fun showMenu(tracker: MenuTracker) {
         menu = tracker
+        grownAt.clear()
         invalidate()
     }
 
     fun hideMenu() {
         if (menu == null) return
         menu = null
+        grownAt.clear()
         invalidate()
     }
 
     override fun onDraw(canvas: Canvas) {
         super.onDraw(canvas)
         val m = menu ?: return
+        val now = SystemClock.uptimeMillis()
+        val levels = m.levels
+        while (grownAt.size > levels.size) grownAt.removeAt(grownAt.size - 1)
+        while (grownAt.size < levels.size) grownAt += now
         canvas.drawRect(0f, 0f, width.toFloat(), height.toFloat(), veil)
-        m.levels.forEachIndexed { l, level ->
+        var growing = false
+        levels.forEachIndexed { l, level ->
+            val p = ((now - grownAt[l]).toFloat() / MENU_GROW_MS).coerceIn(0f, 1f)
+            if (p < 1f) growing = true
+            // The root first grows its trunk, then its branches.
+            val branchP = if (l == 0) {
+                wood.strokeWidth = 7f * density
+                branch(canvas, m.cx, m.cy, m.fork.first, m.fork.second, (p / TRUNK_SHARE).coerceAtMost(1f))
+                ((p - TRUNK_SHARE) / (1f - TRUNK_SHARE)).coerceIn(0f, 1f)
+            } else {
+                p
+            }
+            wood.strokeWidth = (if (l == 0) 4f else 3f) * density
+            for ((x, y) in level.points) branch(canvas, level.from.first, level.from.second, x, y, branchP)
+        }
+        levels.forEachIndexed { l, level ->
+            val p = ((now - grownAt[l]).toFloat() / MENU_GROW_MS).coerceIn(0f, 1f)
+            val shown = if (l == 0) ((p - TRUNK_SHARE) / (1f - TRUNK_SHARE)).coerceIn(0f, 1f) else p
+            if (shown < 0.6f) return@forEachIndexed
+            val scale = (shown - 0.6f) / 0.4f
             level.items.forEachIndexed { i, item ->
                 val (cx, cy) = level.points[i]
-                val w = text.measureText(item.label) + 2 * pad
+                val w = (text.measureText(item.label) + 2 * pad) * scale
+                val h = bubbleHeight * scale
                 val x = cx.coerceIn(w / 2, width - w / 2)
-                box.set(x - w / 2, cy - bubbleHeight / 2, x + w / 2, cy + bubbleHeight / 2)
+                box.set(x - w / 2, cy - h / 2, x + w / 2, cy + h / 2)
                 val on = m.highlighted == (l to i)
-                canvas.drawRoundRect(box, bubbleHeight / 2, bubbleHeight / 2, if (on) fillOn else fill)
-                text.color = context.getColor(if (on) R.color.kb_on_accent else R.color.kb_text)
-                canvas.drawText(item.label, x, cy - (text.ascent() + text.descent()) / 2, text)
+                canvas.drawRoundRect(box, h / 2, h / 2, if (on) fillOn else fill)
+                if (scale >= 1f) {
+                    text.color = context.getColor(if (on) R.color.kb_on_accent else R.color.kb_text)
+                    canvas.drawText(item.label, x, cy - (text.ascent() + text.descent()) / 2, text)
+                }
             }
         }
+        if (growing) postInvalidateOnAnimation()
+    }
+
+    /** A branch from (x0, y0) to (x1, y1), bowed upwards like a bough, drawn up to [t] of its length. */
+    private fun branch(canvas: Canvas, x0: Float, y0: Float, x1: Float, y1: Float, t: Float) {
+        if (t <= 0f) return
+        val mx = (x0 + x1) / 2
+        val my = (y0 + y1) / 2
+        // Bend: the control point sits off the middle, towards the top-left.
+        val dx = x1 - x0
+        val dy = y1 - y0
+        val qx = mx + dy * BOW
+        val qy = my - dx * BOW
+        path.reset()
+        path.moveTo(x0, y0)
+        val steps = 12
+        for (k in 1..steps) {
+            val s = t * k / steps
+            val u = 1 - s
+            path.lineTo(u * u * x0 + 2 * u * s * qx + s * s * x1, u * u * y0 + 2 * u * s * qy + s * s * y1)
+        }
+        canvas.drawPath(path, wood)
+    }
+
+    companion object {
+        /** How long a level of the tree takes to grow in. */
+        const val MENU_GROW_MS = 220L
+
+        /** Share of the root's growing time spent on the trunk. */
+        private const val TRUNK_SHARE = 0.35f
+
+        /** How much a branch bows, as a share of its length. */
+        private const val BOW = 0.12f
     }
 }

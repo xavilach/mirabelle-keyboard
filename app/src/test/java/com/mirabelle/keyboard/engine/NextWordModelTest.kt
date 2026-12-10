@@ -111,4 +111,22 @@ class NextWordModelTest {
         assertNull(NextWordModel.contextOf("the cat 42 ", complete = true))
         assertEquals(listOf("x", "hello"), NextWordModel.contextOf("x hello ", complete = false))
     }
+
+    @Test
+    fun thePairWeightScalesEachEstimate() {
+        // Spec: N-3
+        val m = model("the\t10\tcat 5 dog 5", "see the\t10\tdog 5 cow 5")
+        val f = m.followers(listOf("see", "the"))
+        assertEquals(NextWordModel.PAIR_WEIGHT * 0.5, f.getValue("cow"), 1e-3)
+        assertEquals((1 - NextWordModel.PAIR_WEIGHT) * 0.5, f.getValue("cat"), 1e-3)
+        assertEquals(0.5, f.getValue("dog"), 1e-3)
+    }
+
+    @Test
+    fun aMarkAtTheVeryStartEndsASentence() {
+        // Spec: N-1
+        val s = NextWordModel.START
+        assertEquals(listOf(s, "hello"), NextWordModel.contextOf(".hello ", complete = false))
+        assertEquals(listOf(s), NextWordModel.contextOf(".", complete = false))
+    }
 }

@@ -3,7 +3,7 @@
 An offline English/French keyboard for Android: QWERTY for English, AZERTY for French, with
 deterministic autocorrect that only changes a word when the fix is shown first.
 
-- [docs/SPEC.md](docs/SPEC.md): what it does
+- [docs/SPEC.md](docs/SPEC.md): what it does (spec → test → code)
 - [docs/FEATURES.md](docs/FEATURES.md): where the code is
 - [docs/DEVELOPMENT.md](docs/DEVELOPMENT.md): build, test, lint
 - [docs/USAGE_LOG.md](docs/USAGE_LOG.md): the optional on-device usage log

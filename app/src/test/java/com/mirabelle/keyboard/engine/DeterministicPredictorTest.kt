@@ -44,6 +44,7 @@ class DeterministicPredictorTest {
 
     @Test
     fun isWordIsExactSoUnaccentedTypingIsNotAWord() {
+        // Spec: W-2, W-3
         assertTrue(frPredictor.isWord("école"))
         assertTrue(frPredictor.isWord("École"))
         assertTrue(!frPredictor.isWord("ecole")) // Space may correct this to "école"
@@ -53,6 +54,7 @@ class DeterministicPredictorTest {
 
     @Test
     fun nextLettersRankedByBestWordAndIgnoreAccents() {
+        // Spec: K-7
         // good 8000 / goodness 3000 after "goo" -> only 'd'; after "go" -> 'o'
         assertEquals(listOf('d'), enPredictor.nextLetters("goo"))
         assertEquals(listOf('o'), enPredictor.nextLetters("go"))
@@ -62,6 +64,7 @@ class DeterministicPredictorTest {
 
     @Test
     fun swipeFindsWordFromGesturePath() {
+        // Spec: K-2
         val rows = listOf("qwertyuiop", "asdfghjkl", "zxcvbnm")
         val centers = HashMap<Char, Pair<Float, Float>>()
         rows.forEachIndexed { r, row ->
@@ -111,24 +114,28 @@ class DeterministicPredictorTest {
 
     @Test
     fun frenchAccentNormalizationFindsAccentedWords() {
+        // Spec: W-2
         assertEquals("école", fr("ecole").spaceWord)
         assertEquals("l'école", fr("l'ecole").spaceWord)
     }
 
     @Test
     fun apostropheFreeContractionIndexingWorks() {
+        // Spec: W-2
         assertEquals("don't", en("dont").spaceWord)
         assertEquals("aujourd'hui", fr("aujourdhui").spaceWord)
     }
 
     @Test
     fun neighbourKeyIsCheaperThanFarKey() {
+        // Spec: W-1
         // "tomorroe": e is next to w.
         assertEquals("tomorrow", en("tomorroe").spaceWord)
     }
 
     @Test
     fun tapBetweenTwoKeysCountsForBoth() {
+        // Spec: W-1
         // Real case from the phone: "multipke" typed for "multiple", the tap on the k/l border.
         val predictor = DeterministicPredictor().apply {
             loadDictionary(listOf(WordEntry("multiple", 4000), WordEntry("multi", 3000), WordEntry("multiply", 2000)))
@@ -142,24 +149,28 @@ class DeterministicPredictorTest {
 
     @Test
     fun droppedLetterAndTranspositionAreFound() {
+        // Spec: W-1
         assertEquals("Aujourd'hui", fr("Aujordhui").spaceWord)
         assertEquals("slower", en("slwoer").spaceWord)
     }
 
     @Test
     fun splitChipsForMissingSpace() {
+        // Spec: W-5
         assertTrue("I tried" in en("ibtried").words)
         assertTrue("mais c'est" in fr("maisnc'est").words)
     }
 
     @Test
     fun realWordIsNeverCorrectedOnSpace() {
+        // Spec: W-3
         assertEquals(-1, en("good").spaceIndex)
         assertEquals(-1, en("home").spaceIndex)
     }
 
     @Test
     fun completionsAreOfferedButNotAppliedBySpace() {
+        // Spec: W-3
         val s = en("goodne")
         assertTrue("goodness" in s.words)
         assertEquals(-1, s.spaceIndex)
@@ -167,18 +178,21 @@ class DeterministicPredictorTest {
 
     @Test
     fun capsArePreserved() {
+        // Spec: W-11
         assertEquals("TOMORROW", en("TOMORROE").spaceWord)
         assertEquals("Tomorrow", en("Tomorroe").spaceWord)
     }
 
     @Test
     fun mergeJoinsAWordSplitByASpace() {
+        // Spec: W-5
         assertEquals("aujourd'hui", frPredictor.mergeWith("aujourd", "hui"))
         assertEquals(null, enPredictor.mergeWith("good", "home"))
     }
 
     @Test
     fun nextLetterProbabilitiesFavourTheLikelyLetter() {
+        // Spec: K-7
         val p = enPredictor.nextLetterProbabilities("go")
         // good 8000 and goodness 3000 both continue with 'o'.
         assertTrue(p.getValue('o') > 0.99)
@@ -190,6 +204,7 @@ class DeterministicPredictorTest {
 
     @Test
     fun lowerCaseIBecomesCapitalOnSpace() {
+        // Spec: W-3
         val centers = KeyGeometry.centers(KeyLayouts.QWERTY)
         val s = enPredictor.suggest("i", emptyList(), centers, elision = false)
         assertEquals("I", s.spaceWord)
@@ -201,6 +216,7 @@ class DeterministicPredictorTest {
 
     @Test
     fun spaceKeepsWordsOfTheOtherLanguage() {
+        // Spec: W-9
         val centers = KeyGeometry.centers(KeyLayouts.QWERTY)
         enPredictor.isForeignWord = { frPredictor.isWordWithElision(it, elision = true) }
         // "mais" would be a fine slip for nothing here, but it is French: Space keeps it.

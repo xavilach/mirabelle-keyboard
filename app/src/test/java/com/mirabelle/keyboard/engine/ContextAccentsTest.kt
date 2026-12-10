@@ -15,6 +15,7 @@ class ContextAccentsTest {
 
     @Test
     fun aBeforeSetPhraseOrInfinitiveBecomesAccented() {
+        // Spec: W-6
         assertEquals(ContextAccents.Fix("a ", "à "), fix("dormir a ", "côté"))
         assertEquals(ContextAccents.Fix("a ", "à "), fix("des choses a ", "faire"))
         assertEquals(ContextAccents.Fix("A ", "À "), fix("A ", "côté"))
@@ -22,12 +23,14 @@ class ContextAccentsTest {
 
     @Test
     fun aAfterSubjectIsTheVerb() {
+        // Spec: W-6
         assertNull(fix("il a ", "faire"))
         assertNull(fix("qu'elle a ", "manger"))
     }
 
     @Test
     fun aBeforeOrdinaryNounIsLeftAlone() {
+        // Spec: W-6
         assertNull(fix("Paul a ", "maison"))
         assertNull(fix("a ", "frère"))
         assertNull(fix("a ", "hier"))
@@ -35,24 +38,28 @@ class ContextAccentsTest {
 
     @Test
     fun duAfterAvoirBeforeInfinitiveBecomesDu() {
+        // Spec: W-6
         assertEquals(ContextAccents.Fix("du ", "dû "), fix("j'ai du ", "dormir"))
         assertEquals(ContextAccents.Fix("du ", "dû "), fix("il aurait du ", "prendre"))
     }
 
     @Test
     fun partitiveDuIsLeftAlone() {
+        // Spec: W-6
         assertNull(fix("j'ai du ", "pain"))
         assertNull(fix("je mange du ", "dormir"))
     }
 
     @Test
     fun needsExactlyOneSpaceBeforeTheWord() {
+        // Spec: W-6
         assertNull(fix("dormir a", "côté"))
         assertNull(fix("dormir a  ", "côté"))
     }
 
     @Test
     fun ouOfPlaceBecomesOu() {
+        // Spec: W-6
         assertEquals(ContextAccents.Fix("ou ", "où "), fix("là ou ", "tu"))
         assertEquals(ContextAccents.Fix("ou ", "où "), fix("n'importe ou ", "dans"))
         assertEquals(ContextAccents.Fix("d'ou ", "d'où "), fix("d'ou ", "vient"))
@@ -61,12 +68,14 @@ class ContextAccentsTest {
 
     @Test
     fun ouAsOrIsLeftAlone() {
+        // Spec: W-6
         assertNull(fix("du pain ou ", "du"))
         assertNull(fix("ou ", "bien"))
     }
 
     @Test
     fun surMeaningSureBecomesSur() {
+        // Spec: W-6
         assertEquals(ContextAccents.Fix("sur ", "sûr "), fix("bien sur ", "que"))
         assertEquals(ContextAccents.Fix("sur ", "sûr "), fix("je suis sur ", "que"))
         assertEquals(ContextAccents.Fix("sur ", "sûr "), fix("pas sur ", "qu'il"))
@@ -75,6 +84,7 @@ class ContextAccentsTest {
 
     @Test
     fun surAsOnIsLeftAlone() {
+        // Spec: W-6
         assertNull(fix("bien sur ", "la"))
         assertNull(fix("c'est sur ", "la"))
         assertNull(fix("posé sur ", "que"))

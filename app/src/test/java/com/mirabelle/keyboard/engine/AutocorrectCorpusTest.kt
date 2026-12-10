@@ -227,6 +227,7 @@ class AutocorrectCorpusTest {
 
     @Test
     fun englishCorpus() {
+        // Spec: W-1, W-3, Q-2
         val p = en
         assumeTrue("full dictionaries not generated", p != null)
         val results = run(p!!, EN, enCenters, french = false)
@@ -238,6 +239,7 @@ class AutocorrectCorpusTest {
 
     @Test
     fun frenchCorpus() {
+        // Spec: W-1, W-3, Q-2
         val p = fr
         assumeTrue("full dictionaries not generated", p != null)
         val results = run(p!!, FR, frCenters, french = true)
@@ -249,6 +251,7 @@ class AutocorrectCorpusTest {
     /** "Aok" with the o tapped near p: the taps say "Apk", so Space must not pick the more frequent "All". */
     @Test
     fun tapsBeatFrequencyOnSpace() {
+        // Spec: W-9
         val p = en
         assumeTrue("full dictionaries not generated", p != null)
         val o = enCenters.getValue('o')
@@ -262,6 +265,7 @@ class AutocorrectCorpusTest {
 
     @Test
     fun lookupIsFast() {
+        // Spec: W-8
         val p = fr ?: en
         assumeTrue("full dictionaries not generated", p != null)
         val centers = if (p === fr) frCenters else enCenters

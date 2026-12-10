@@ -34,7 +34,7 @@ class UpdaterActivity : Activity() {
             isChecked = prefs.getBoolean(Updater.KEY_AUTO, true)
             setOnCheckedChangeListener { _, on ->
                 prefs.edit().putBoolean(Updater.KEY_AUTO, on).apply()
-                UpdateJob.schedule(this@UpdaterActivity)
+                runCatching { UpdateJob.schedule(this@UpdaterActivity) }.onFailure { status.text = it.toString() }
             }
         }
         findViewById<Button>(R.id.checkNow).setOnClickListener { check() }
@@ -42,7 +42,8 @@ class UpdaterActivity : Activity() {
             install(release?.keyboard, Releases.KEYBOARD_PACKAGE)
         }
         findViewById<Button>(R.id.installUpdater).setOnClickListener { install(release?.updater, packageName) }
-        UpdateJob.schedule(this)
+        // A refused schedule must not keep the screen from opening: show it instead.
+        runCatching { UpdateJob.schedule(this) }.onFailure { status.text = it.toString() }
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
             requestPermissions(arrayOf(Manifest.permission.POST_NOTIFICATIONS), 0)
         }

@@ -24,6 +24,7 @@ import androidx.autofill.inline.UiVersions
 import androidx.autofill.inline.v1.InlineSuggestionUi
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowInsetsCompat
+import com.mirabelle.keyboard.engine.AccentRow
 import com.mirabelle.keyboard.engine.AutoLanguage
 import com.mirabelle.keyboard.engine.ContextAccents
 import com.mirabelle.keyboard.engine.DeterministicPredictor
@@ -621,21 +622,23 @@ class BilingualImeService : InputMethodService() {
                         if (event.actionMasked == MotionEvent.ACTION_UP || event.actionMasked == MotionEvent.ACTION_CANCEL) {
                             cancelLongPress()
                         }
-                        // A held letter's accent twig takes the rest of the touch (K-6).
+                        // A held letter's accent row takes the rest of the touch (K-6).
                         accentTracker?.let { t ->
                             when (event.actionMasked) {
                                 MotionEvent.ACTION_MOVE -> {
                                     val (ox, oy) = overlayPoint(view, event.x, event.y)
-                                    if (t.move(ox, oy)) {
+                                    val was = t.highlighted
+                                    t.move(ox, oy)
+                                    if (t.highlighted != was) {
                                         holdBubbles?.invalidate()
                                         if (t.highlighted != null) tap(view)
                                     }
                                 }
                                 MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> {
                                     accentTracker = null
-                                    holdBubbles?.hideMenu()
+                                    holdBubbles?.hideRow()
                                     view.isPressed = false
-                                    if (event.actionMasked == MotionEvent.ACTION_UP) t.release()?.let { replaceTypedLetter(it.label) }
+                                    if (event.actionMasked == MotionEvent.ACTION_UP) t.release()?.let { replaceTypedLetter(it) }
                                 }
                             }
                             return@setOnTouchListener true
@@ -1596,8 +1599,8 @@ class BilingualImeService : InputMethodService() {
         longPressHandler.postDelayed(r, TuningConfig.LONG_PRESS_MS)
     }
 
-    /** The accent twig of the letter being held, while it is open. */
-    private var accentTracker: MenuTracker? = null
+    /** The accent row of the letter being held, while it is open. */
+    private var accentTracker: AccentRow? = null
 
     /** ([x], [y]) on [view] in the bubble overlay's coordinates. */
     private fun overlayPoint(view: View, x: Float, y: Float): Pair<Float, Float> {
@@ -1609,31 +1612,25 @@ class BilingualImeService : InputMethodService() {
     }
 
     /**
-     * Long-press result (K-6): the keyboard greys and a twig of the key's accents grows from
-     * the finger, above the key when there is room, below it otherwise.
+     * Long-press result (K-6): a row over the keys, the letter under the finger and its accents
+     * beside it, one key-height above the key.
      */
     private fun showAlternates(typed: Char, alternates: String, key: View, x: Float, y: Float) {
         if (composingWord.isEmpty() || composingWord.last() != typed) return
         val overlay = holdBubbles ?: return
         val upper = typed.isUpperCase()
-        val items = alternates.map {
-            val s = if (upper) it.uppercaseChar().toString() else it.toString()
-            MenuItem(s, s)
-        }
-        val density = resources.displayMetrics.density
-        val (cx, cy) = overlayPoint(key, x, y)
-        val radius = ACCENT_RADIUS_DP * density
-        val hit = ACCENT_HIT_DP * density
-        val (from, to) = MenuTracker.accentArc(cy, radius, hit)
-        val t = MenuTracker(items, cx, cy, listOf(radius), overlay.width.toFloat(), overlay.height.toFloat(), hit, from, to)
+        val items = listOf(typed.toString()) + alternates.map { if (upper) it.uppercaseChar().toString() else it.toString() }
+        val (cx, _) = overlayPoint(key, x, y)
+        val (_, keyTop) = overlayPoint(key, 0f, 0f)
+        val r = AccentRow(items, cx, keyTop, key.width.toFloat(), key.height.toFloat(), overlay.width.toFloat())
         letterArea.stopTracking()
-        accentTracker = t
-        overlay.showMenu(t)
+        accentTracker = r
+        overlay.showRow(r)
         if (haptics) rootView.performHapticFeedback(HapticFeedbackConstants.LONG_PRESS)
         logger.log("long_press") { put("key", typed.toString()) }
     }
 
-    /** Replaces the letter just typed by the accent picked on its twig. */
+    /** Replaces the letter just typed by the accent picked on its row. */
     private fun replaceTypedLetter(accent: String) {
         val ic = currentInputConnection ?: return
         if (composingWord.isNotEmpty()) {
@@ -2054,10 +2051,6 @@ class BilingualImeService : InputMethodService() {
         private const val MENU_INNER_DP = 120f
         private const val MENU_OUTER_DP = 215f
         private const val MENU_HIT_DP = 36f
-
-        /** A held letter's accent twig: its radius and each bubble's reach. */
-        private const val ACCENT_RADIUS_DP = 80f
-        private const val ACCENT_HIT_DP = 24f
 
         /** Backspace slide: finger travel per extra word highlighted. */
         private const val BACKSPACE_SWIPE_STEP_DP = 40f

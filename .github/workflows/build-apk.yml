@@ -43,6 +43,15 @@ jobs:
       - name: Kotlin style (ktlint)
         run: gradle ktlintCheck
 
+      # Robolectric's Android jars come from Maven Central, which rate-limits (HTTP 429):
+      # keep them between runs.
+      - name: Cache Robolectric Android jars
+        uses: actions/cache@v4
+        with:
+          path: ~/.m2/repository/org/robolectric
+          key: robolectric-${{ hashFiles('app/build.gradle.kts') }}
+          restore-keys: robolectric-
+
       - name: Run JVM unit tests with coverage
         env:
           MIRABELLE_CONTEXT_SENTENCES: ${{ github.workspace }}/build/heldout

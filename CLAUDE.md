@@ -40,8 +40,10 @@ English/French Android keyboard with deterministic autocorrect. Target device: P
   (`KeyLayouts.toggleAlternate`, `nextAlternate`). The emoji page is a key page of common text
   faces and the most used emoji (`KeyLayouts.EMOJI`).
 - The mirabelle key held: the keyboard greys out and a mirabelle tree (`engine/MenuTree.kt`,
-  drawn by `HoldBubbles`) grows from the key, up and to the right: a trunk to a fork, branches
-  (`kb_branch`, wood, not an accent) ending in bubbles on arcs: the other language, auto, clip, log, options › (fixes,
+  drawn by `HoldBubbles`) grows from the key: a tapering trunk up and to the right to a fork near
+  the middle, tapering branches (`kb_branch`, wood) with green leaves (`kb_leaf`; wood and leaves
+  are drawing, not accents) ending in bubbles spread evenly on a symmetric crown; children hang
+  below it on the right, the crown continued clockwise: the other language, auto, clip, log, options › (fixes,
   vibrate, tint, settings). Sliding onto a bubble highlights it and opens its children;
   lifting on a leaf does it, anywhere else nothing. Switches show ✓ while on.
 - Space shows `◂ EN ▸` / `◂ FR ▸` (with `•` when the field is logged), or `␣ ›word` when it will
@@ -54,7 +56,7 @@ English/French Android keyboard with deterministic autocorrect. Target device: P
   when sliding back) and deletes them on release.
 - Look: dark only (keyboard and app), neutral greys, one mirabelle-gold accent (`kb_accent`,
   #E9B730), sans-serif, rounded keys without outlines, darker modifier keys, Enter filled with
-  the accent. Likely next letters tint the key background towards the gold accent. The usage log
+  the accent. Likely next letters tint the key background towards the gold accent (up to `MAX_TINT` 0.7, so it reads gold). The usage log
   is off by default; a `•` after `EN`/`FR` on Space means the field is logged. ⇧ is a drawn
   arrow (`ic_shift_*`).
 - Settings has a "Try it" card with the typing test (`TypingTest.kt`).

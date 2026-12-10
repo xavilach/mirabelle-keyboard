@@ -1,8 +1,8 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <!-- Height of the keyboard below the top bar. Fixed: digits and tools live in the top strip,
-         so the app above never jumps. Letter rows keep the size they had with a number row. -->
-    <dimen name="kb_body_height">228dp</dimen>
-    <!-- Gap under the bottom row, so a low tap misses the system's close-keyboard ⌄ below it. -->
+    <!-- Height of the keys above the strip. Fixed: tools live in the strip, so the app above
+         never jumps. -->
+    <dimen name="kb_body_height">236dp</dimen>
+    <!-- Gap under the strip, so a low tap misses the system's close-keyboard ⌄ below it. -->
     <dimen name="kb_bottom_gap">12dp</dimen>
 </resources>

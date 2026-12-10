@@ -9,7 +9,7 @@ Share (a `.txt` file, one JSON object per line), Save (file picker) or Copy (the
 - No internet permission. The log leaves the phone only when you export it.
 - Not recorded in password, email, URL, number or phone fields, or in incognito fields
   (`IME_FLAG_NO_PERSONALIZED_LEARNING`). Autofill chips, clipboard contents and emoji are not logged.
-- The grey dot under `EN`/`FR` means the field is logged. Logging can be turned off in Settings.
+- Off by default. Holding the mirabelle key and sliding down, or the Settings switch, turns it on or off; `log_on` and `log_off` mark the change. A `•` after `EN`/`FR` on Space means the field is logged.
 
 ## Events
 
@@ -21,6 +21,9 @@ Every line has `t` (epoch ms) and `e` (event).
 | `layout` | `layout`, `density`, `screenW`, `screenH`, `keys` {char: [left, top, width, height]} | Letter key rectangles, in the same pixels as `tap`. |
 | `tap` | `key`, `x`, `y`, `shift`, `composing` (before the tap) | A letter key press. |
 | `key` | `key`, `composing` | Another key (⇧, symbols, apostrophe). |
+| `inword_suggest` | `word`, `words` | Cursor placed inside a word: suggestions for the whole word. |
+| `crash` | `stack` | An uncaught exception: types and code lines only, no messages. Written to `crash.jsonl` even when the log is off; Settings shows the newest. |
+| `word_delete` with `swipe` | `swipe` (word count) | Words highlighted by sliding left on Backspace and deleted on release. |
 | `space_key` | `x` (0–1 across Space), `y` (0 = top), `bounce` | A Space tap. `bounce` = ignored second press. |
 | `space_slide` | `chars` | Cursor moved by sliding on Space (negative = left). |
 | `engine` | `typed`, `space`, `cands` (`word:kind:cost`) | What the engine returned for a keystroke. |
@@ -33,10 +36,9 @@ Every line has `t` (epoch ms) and `e` (event).
 | `word_delete` | `composing`, `deleted` | Held ⌫ deleted a word. |
 | `reopen` | `word` | The cursor landed after a word and it became active again. |
 | `selection_suggest` | `word`, `words` | Chips for a selected word. |
-| `long_press` | `key` | Held a letter for its accents or digit. |
+| `long_press` | `key` | Held a letter for its accents. |
 | `swipe` | `points`, `words`, `composing` | A swipe and its words. |
-| `edit` | `action` | A ✎ tool (select_all, copy, cut, paste, undo, redo, clip). |
-| `tools` | `shown` | ✎ strip opened or closed. |
+| `edit` | `action` | Clipboard history opened (clipboard) or a clip pasted (clip_paste). |
 | `emoji_panel` | `open` | Emoji panel opened or closed. |
 | `emoji` | | An emoji was typed (not which one). |
 | `space_after_chip` | | Space right after a chip; no second space typed. |

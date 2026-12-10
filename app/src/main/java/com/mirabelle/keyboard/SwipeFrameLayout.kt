@@ -88,7 +88,9 @@ class SwipeFrameLayout @JvmOverloads constructor(
                 trail.reset()
                 if (wasSwiping) {
                     invalidate()
-                    if (ev.actionMasked == MotionEvent.ACTION_UP) onSwipe(gesture)
+                    if (ev.actionMasked == MotionEvent.ACTION_UP) {
+                        onSwipe(gesture)
+                    }
                     return true
                 }
             }

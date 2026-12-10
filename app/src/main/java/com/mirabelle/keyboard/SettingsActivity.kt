@@ -126,11 +126,9 @@ class SettingsActivity : AppCompatActivity() {
 
     private fun refreshLogSize() {
         val kb = UsageLogger.totalBytes(this) / 1024
-        txtLogSize.text = if (kb == 0L) {
-            "Empty."
-        } else {
-            "$kb KB"
-        }
+        val crash = UsageLogger.lastCrash(this)
+        txtLogSize.text = (if (kb == 0L) "Empty." else "$kb KB") +
+            (if (crash != null) "\n\nThe keyboard crashed. Copy or export the log to send it:\n$crash" else "")
     }
 
     private fun shareLog() {

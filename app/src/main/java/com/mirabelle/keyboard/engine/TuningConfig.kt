@@ -89,11 +89,12 @@ object TuningConfig {
 
     /** A slide this long (in key widths) from the pressed letter turns the press into a swipe. */
     const val SWIPE_START_KEYS = 0.8f
+
     const val LONG_PRESS_MS = 350L
     const val BACKSPACE_HOLD_DELAY_MS = 400L
     const val BACKSPACE_LETTER_INTERVAL_MS = 60L
     const val BACKSPACE_LETTER_REPEATS = 8
-    const val BACKSPACE_WORD_INTERVAL_MS = 300L
+    const val BACKSPACE_WORD_INTERVAL_MS = 120L
     const val CLIP_HISTORY_SIZE = 10
     const val CLIP_TTL_MS = 60 * 60 * 1000L
 

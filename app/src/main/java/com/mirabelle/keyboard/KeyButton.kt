@@ -10,7 +10,7 @@ import android.util.TypedValue
 import android.widget.Button
 
 /**
- * A key whose label sits in the middle and whose long-press hint (digit, accents, ☺) is drawn
+ * A key whose label sits in the middle and whose long-press hint (accents, ☺) is drawn
  * small in the top-right corner, so the hint never pushes the label off centre.
  */
 @SuppressLint("AppCompatCustomView")
@@ -41,6 +41,9 @@ class KeyButton @JvmOverloads constructor(
             invalidate()
         }
 
+    /** Icon size as a share of the key's smaller side. */
+    var iconScale = 0.62f
+
     private val hintPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
         textAlign = Paint.Align.RIGHT
         textSize = TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_SP, 10f, resources.displayMetrics)
@@ -50,7 +53,7 @@ class KeyButton @JvmOverloads constructor(
     override fun onDraw(canvas: Canvas) {
         super.onDraw(canvas)
         centerIcon?.let { icon ->
-            val size = (minOf(width - 2 * insetX, height - 2 * insetY) * 0.62f).toInt()
+            val size = (minOf(width - 2 * insetX, height - 2 * insetY) * iconScale).toInt()
             val left = (width - size) / 2
             val top = (height - size) / 2
             icon.setBounds(left, top, left + size, top + size)

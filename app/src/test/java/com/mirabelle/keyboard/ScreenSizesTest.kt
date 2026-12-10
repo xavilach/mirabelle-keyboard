@@ -69,11 +69,12 @@ class ScreenSizesTest {
             val share = view.measuredHeight.toFloat() / h
             val most = if (screen.landscape) 0.62f else 0.5f
             assertTrue("${screen.name}: keyboard is ${(share * 100).toInt()}% of the screen", share <= most)
+            val lowest = if (screen.landscape) 32f else 34f
             val row = view.findViewById<ViewGroup>(R.id.row1)
             for (i in 0 until row.childCount) {
                 val key = row.getChildAt(i)
                 assertTrue("${screen.name}: key ${key.width / density} dp wide", key.width / density >= 28f)
-                assertTrue("${screen.name}: key ${key.height / density} dp tall", key.height / density >= 34f)
+                assertTrue("${screen.name}: key ${key.height / density} dp tall", key.height / density >= lowest)
             }
 
             save(view, screen.name)

@@ -113,7 +113,4 @@ object TuningConfig {
 
     /** Bonus for the next item of a series in progress ("five six" -> seven), as a completion. */
     const val SERIES_BONUS = 5.0
-
-    /** Next-word suggestions shown after a space. */
-    const val NEXT_WORDS = 3
 }

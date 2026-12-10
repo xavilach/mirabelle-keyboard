@@ -9,7 +9,7 @@ What the keyboard does and where the code is. Paths are under
 |---|---|---|
 | QWERTY / AZERTY | English uses QWERTY, French uses AZERTY. Rows are built in code. | `KeyLayouts.kt`, `renderQwertyRows()` |
 | `EN`/`FR` | Shown on Space (`◂ EN ▸`); the mirabelle key's menu switches language, dictionary and layout. A `•` after it means the field is logged (the log is off by default). | `setFrench()`, `refreshSpaceLabel()` |
-| Strip | Under the keys, the full width: suggestions while typing, next words after a space, or the clipboard history. | `keyboard_root.xml`, `renderChips()` |
+| Strip | Under the keys, the full width: suggestions while typing, or the clipboard history. Empty after a space. | `keyboard_root.xml`, `renderChips()` |
 | Fixed height | The body is always 236dp, the strip 44dp. Nothing in the keyboard changes its size. | `dimens.xml` (`kb_body_height`) |
 | Bottom row | Symbols (the mirabelle) `,` Space `.` Enter, lined up with the keys above, with a 12dp gap under it for the system ⌄. | `layout_qwerty_azerty.xml` |
 | No dead zones | Keys fill their cells; the gap between keys is drawn, not empty. A tap between two keys goes to one of them. | `insetKey()`, `insetBottomRow()` |
@@ -26,7 +26,7 @@ What the keyboard does and where the code is. Paths are under
 | Taps | Letters, comma and period type on press. Each tap's position goes to the engine in key units. | `onQwertyCharTouch()`, `KeyCoordinateTracker.kt` |
 | Space | Types on release. Slide left or right to move the cursor (one character per ~9dp); it shows `◂ EN ▸` or `◂ FR ▸`. A second press within 150 ms is ignored. | `attachSpace()` |
 | Swipe | Slide from a letter to swipe a word. The first match is typed, the rest are chips. | `SwipeFrameLayout.kt`, `predictSwipe()` |
-| Mirabelle menu | Hold the mirabelle key: the keyboard greys out and a mirabelle tree grows from the key, up and to the right: a trunk, a fork, and branches ending in bubbles on an arc (80° to 10°): other language, clip, log, options ›. Sliding onto options grows branches to fixes, next, vibrate, tint, settings further out. Lift on a bubble to do it; elsewhere does nothing. The bubble under the finger is gold like the fruit; switches show ✓ while on. Branches grow in over `MENU_GROW_MS` (220 ms). | `engine/MenuTree.kt`, `HoldBubbles.kt`, `attachSymbolsKey()`, `runMenu()` |
+| Mirabelle menu | Hold the mirabelle key: the keyboard greys out and a mirabelle tree grows from the key, up and to the right: a trunk, a fork, and branches ending in bubbles on an arc (80° to 10°): other language, clip, log, options ›. Sliding onto options grows branches to fixes, vibrate, tint, settings further out. Lift on a bubble to do it; elsewhere does nothing. The bubble under the finger is gold like the fruit; switches show ✓ while on. Branches grow in over `MENU_GROW_MS` (220 ms). | `engine/MenuTree.kt`, `HoldBubbles.kt`, `attachSymbolsKey()`, `runMenu()` |
 | Shift | A drawn arrow: outline when off, filled gold for one capital, filled gold with a bar for caps lock. Tap for one capital, again for caps lock, again for off. Capital at sentence start when the field asks for it. No gestures. | `shiftState`, `updateAutoCaps()` |
 | Inside a word | With the cursor inside a word, the strip suggests for the whole word and a tap replaces it. Typing there types plainly (no Space correction on part of a word). | `suggestForWordAroundCursor()`, `letterAfterCursor()` |
 | Long press | Hints sit small in the key's top-right corner; the letter stays centred (`KeyButton`). In French, holding a letter offers its accents (à â é è ê ë î ï ô œ ù û ç). English has none. No flicks on letters: a slide from a letter is always a swipe. | `alternatesFor()`, `ACCENTS_FR` |
@@ -55,7 +55,7 @@ What the keyboard does and where the code is. Paths are under
 | Punctuation | `. , ? ! : ; ) …` accept the fix shown on Space. The space Space added is taken back before `. , ) …` (and `? ! : ;` in English). | `commitPunctuation()` |
 | Back into a word | When the cursor lands right after a word, it becomes the active word again. | `reopenWordBeforeCursor()` |
 | Selected word | Select one word to get chips that replace it. | `suggestForSelection()` |
-| Next words | After a space, up to 3 likely next words show in the strip. They come from the last two words of the sentence or line, counted from Tatoeba in CI. Counting, days, months and seasons continue ("five six" → seven). A pair already written in the last 24 words is not offered again, so tapping only next words never loops. Can be turned off. | `engine/NextWordModel.kt` (`recentWords()`), `engine/Sequences.kt` |
+| Context model | A second-order chain from Tatoeba (the last two words of the sentence or line) that only ranks corrections and completions while a word is typed. Nothing is offered after a space. | `engine/NextWordModel.kt`, `scripts/generate_bigrams.py` |
 | Context while typing | A word that often follows the previous one gets a small, capped boost. | `contextBonus()` |
 | No double space | Space right after a picked chip adds nothing; the chip already typed one. | `chipSpaceText` |
 | Dictionaries | ~40k English and ~60k French words from wordfreq, built in CI, with common misspellings removed. The two languages are never mixed. | `scripts/generate_dictionaries.py`, `DictionaryManager.kt` |
@@ -79,7 +79,7 @@ What the keyboard does and where the code is. Paths are under
 
 | Feature | Behaviour | Code |
 |---|---|---|
-| Settings | Enable/switch keyboard, Space fixes, vibration, next words, key tint, typing test, usage log. | `SettingsActivity.kt` |
+| Settings | Enable/switch keyboard, Space fixes, vibration, key tint, typing test, usage log. | `SettingsActivity.kt` |
 | Typing test | On the settings screen: type the sentence, tap Done, get speed and errors. Logged. | `TypingTest.kt` |
 | Usage log | Taps, suggestions and commits, on the phone only. Share, save or copy from Settings. A crash is recorded (types and code lines only) and shown in Settings. | `UsageLogger.kt`, `docs/USAGE_LOG.md` |
 | Builds | CI builds dictionaries, runs checks and tests, and uploads `mirabelle-<version>.apk`. | `.github/workflows/build-apk.yml` |

@@ -120,19 +120,13 @@ class NextWordModel(private val series: List<List<String>> = emptyList()) {
      * start of a sentence or line), most likely first: what follows the last two words, then
      * what follows the last one.
      */
-    fun next(context: List<String>?, limit: Int, recent: List<String> = emptyList()): List<String> {
+    fun next(context: List<String>?, limit: Int): List<String> {
         val (two, one) = contexts(context)
         val out = LinkedHashSet<String>()
         Sequences.next(context, series)?.let { out.add(it) }
         forEachFollower(two) { w, _ -> out.add(w) }
         forEachFollower(one) { w, _ -> out.add(w) }
-        val last = context?.lastOrNull()?.lowercase()
-        if (last == null || recent.size < 2) return out.take(limit)
-        // A pair already written in the recent text is not offered again: picking only next
-        // words would otherwise go round the same few words for ever.
-        val used = HashSet<String>()
-        for (i in 1 until recent.size) if (recent[i - 1] == last) used.add(recent[i])
-        return out.filter { it.lowercase() !in used }.take(limit)
+        return out.take(limit)
     }
 
     /**
@@ -199,12 +193,5 @@ class NextWordModel(private val series: List<List<String>> = emptyList()) {
         }
 
         private const val OPENERS = "\"'«»“”(-–—"
-
-        /** The last [n] words of [textBefore], lowercase, across sentences (for [next]'s `recent`). */
-        fun recentWords(textBefore: String, n: Int = RECENT_WORDS): List<String> =
-            WORD.findAll(textBefore).map { it.value.lowercase() }.toList().takeLast(n)
-
-        /** How many words back a pair counts as recently written. */
-        const val RECENT_WORDS = 24
     }
 }

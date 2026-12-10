@@ -22,7 +22,7 @@
         android:layout_marginHorizontal="8dp"
         android:background="@color/kb_outline" />
 
-    <!-- Strip under the keys (44dp): suggestions, next words or the clipboard history. The gap
+    <!-- Strip under the keys (44dp): suggestions or the clipboard history. The gap
          under it keeps a low tap off the system's close-keyboard ⌄. -->
     <LinearLayout
         android:id="@+id/strip"

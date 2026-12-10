@@ -54,7 +54,7 @@ import org.json.JSONObject
 class BilingualImeService : InputMethodService() {
 
     /** What the suggestion strip currently holds, which decides what a chip tap does. */
-    private enum class StripMode { NONE, WORDS, SWIPE, PUNCTUATION, ALTERNATES, SELECTION, NEXT }
+    private enum class StripMode { NONE, WORDS, SWIPE, PUNCTUATION, ALTERNATES, SELECTION }
 
     /** What the strip shows instead of suggestions (the clipboard history); the keys never change. */
     private enum class ToolPage { OFF, CLIPS }
@@ -84,7 +84,6 @@ class BilingualImeService : InputMethodService() {
     /** Index in [stripWords] of the "keep what I typed" chip, or -1. */
     private var rawIndex = -1
     private var spaceAccepts = true
-    private var showNextWords = true
     private var haptics = true
     private var showNextLetters = true
 
@@ -248,7 +247,6 @@ class BilingualImeService : InputMethodService() {
 
         val prefs = getSharedPreferences(UsageLogger.PREFS, MODE_PRIVATE)
         spaceAccepts = prefs.getBoolean(KEY_SPACE_ACCEPTS, true)
-        showNextWords = prefs.getBoolean(KEY_NEXT_WORDS, true)
         haptics = prefs.getBoolean(KEY_HAPTICS, true)
         lastAutoAccept = null
         revertedWord = null
@@ -322,7 +320,7 @@ class BilingualImeService : InputMethodService() {
         if (composingWord.isEmpty() && newSelStart == newSelEnd && moved) {
             // Recompute the capital from the real text before the cursor.
             updateAutoCaps()
-            if (!suppress && (stripMode == StripMode.NONE || stripMode == StripMode.NEXT)) clearSuggestions()
+            if (!suppress && stripMode == StripMode.NONE) clearSuggestions()
         }
         if (suppress || composingWord.isNotEmpty() || isSensitiveField) return
         if (newSelStart != newSelEnd) {
@@ -964,17 +962,6 @@ class BilingualImeService : InputMethodService() {
                 spaceJustTyped = true
                 rememberChipSpace()
             }
-            StripMode.NEXT -> {
-                // A predicted next word: typed whole, with its space, like a picked suggestion.
-                ic.commitText("$word ", 1)
-                if (shiftState == 1) {
-                    shiftState = 0
-                    refreshShiftViews()
-                }
-                afterWordCommitted()
-                spaceJustTyped = true
-                rememberChipSpace()
-            }
             StripMode.SWIPE -> {
                 // Swap the previewed word; Space (0) commits it.
                 composingWord.clear()
@@ -1413,39 +1400,10 @@ class BilingualImeService : InputMethodService() {
         ic.deleteSurroundingText(lastGraphemeLength(before), 0)
     }
 
+    /** Empties the strip: after a space nothing is offered (N-2). */
     private fun clearSuggestions() {
-        val next = nextWordPredictions()
-        showSuggestions(next, if (next.isEmpty()) StripMode.NONE else StripMode.NEXT)
+        showSuggestions(emptyList(), StripMode.NONE)
         updateNextLetterHints()
-    }
-
-    /**
-     * Likely next words, from the word before in the same sentence or line (or the sentence
-     * start), when nothing is being typed and the cursor follows a space or starts the field.
-     * They show in the strip; Settings can turn them off.
-     */
-    private fun nextWordPredictions(): List<String> {
-        if (!showNextWords ||
-            isSensitiveField ||
-            composingWord.isNotEmpty() ||
-            toolPage != ToolPage.OFF ||
-            fullKeyPage != KeyPage.LETTERS
-        ) {
-            return emptyList()
-        }
-        val ic = currentInputConnection ?: return emptyList()
-        if (!ic.getSelectedText(0).isNullOrEmpty()) return emptyList()
-        val before = ic.getTextBeforeCursor(CONTEXT_CHARS, 0)?.toString() ?: return emptyList()
-        if (before.isNotEmpty() && !before.last().isWhitespace()) return emptyList()
-        val previous = NextWordModel.contextOf(before, complete = before.length < CONTEXT_CHARS) ?: return emptyList()
-        val recent = NextWordModel.recentWords(before)
-        return dictionaryManager.predictor(isFrench).predictNext(previous, TuningConfig.NEXT_WORDS, recent).map { w ->
-            when (shiftState) {
-                2 -> w.uppercase()
-                1 -> w.replaceFirstChar { it.uppercase() }
-                else -> w
-            }
-        }
     }
 
     /**
@@ -1668,7 +1626,6 @@ class BilingualImeService : InputMethodService() {
                 "options ›",
                 listOf(
                     MenuItem("fixes", check("fixes", spaceAccepts)),
-                    MenuItem("next", check("next", showNextWords)),
                     MenuItem("haptics", check("vibrate", haptics)),
                     MenuItem("tint", check("tint", showNextLetters)),
                     MenuItem("app", "settings")
@@ -1691,11 +1648,6 @@ class BilingualImeService : InputMethodService() {
                 spaceAccepts = !spaceAccepts
                 prefs.edit().putBoolean(KEY_SPACE_ACCEPTS, spaceAccepts).apply()
                 if (composingWord.isNotEmpty()) refreshWordSuggestions()
-            }
-            "next" -> {
-                showNextWords = !showNextWords
-                prefs.edit().putBoolean(KEY_NEXT_WORDS, showNextWords).apply()
-                clearSuggestions()
             }
             "haptics" -> {
                 haptics = !haptics
@@ -1998,8 +1950,6 @@ class BilingualImeService : InputMethodService() {
 
     companion object {
         const val KEY_SPACE_ACCEPTS = "space_accepts_correction"
-        const val KEY_NEXT_WORDS = "next_words"
-        private const val CONTEXT_CHARS = 160
         private const val CHIP_SPACE_CHARS = 40
         const val KEY_HAPTICS = "haptics"
 

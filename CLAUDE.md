@@ -21,7 +21,7 @@ English/French Android keyboard with deterministic autocorrect. Target device: P
 - The keyboard has one fixed height (`@dimen/kb_body_height` plus the strip); nothing changes
   its size.
 - The strip: one row under the keys, 12dp above the system ⌄: suggestions while typing (or
-  accents, selection chips, autofill), next words after a space, or the clipboard history (`‹`
+  accents, selection chips, autofill) or the clipboard history; empty after a space (`‹`
   closes it). No buttons of its own, no digits, and no row is ever inserted between the strip
   and the keys.
 - Gestures live only on keys that never start a swiped word (Space, Backspace, the symbols key),
@@ -39,7 +39,7 @@ English/French Android keyboard with deterministic autocorrect. Target device: P
 - The mirabelle key held: the keyboard greys out and a mirabelle tree (`engine/MenuTree.kt`,
   drawn by `HoldBubbles`) grows from the key, up and to the right: a trunk to a fork, branches
   (`kb_branch`, wood, not an accent) ending in bubbles on arcs: the other language, clip, log, options › (fixes,
-  next, vibrate, tint, settings). Sliding onto a bubble highlights it and opens its children;
+  vibrate, tint, settings). Sliding onto a bubble highlights it and opens its children;
   lifting on a leaf does it, anywhere else nothing. Switches show ✓ while on.
 - Space shows `◂ EN ▸` / `◂ FR ▸` (with `•` when the field is logged), or `␣ ›word` when it will
   correct. Space types on release; sliding left/right moves the cursor one character per step
@@ -81,14 +81,11 @@ English/French Android keyboard with deterministic autocorrect. Target device: P
 - `AutocorrectCorpusTest` must not get worse. The dictionary script removes frequent
   misspellings that wordfreq lists as words.
 
-## Next words
+## Context model
 - Static second-order Markov chain per language (`engine/NextWordModel.kt`, `{en,fr}_next.txt`
   built in CI by `scripts/generate_bigrams.py` from Tatoeba). Context is the last two words of
   the current sentence or line (`<s>` at its start).
-- A pair of words already written in the last `RECENT_WORDS` words is not offered again, so
-  picking only next words never loops.
-- After a space, up to 3 next words show in the strip (Settings can turn this off); a tap types
-  the word and its space, and a Space right after adds no second space.
+- It only ranks corrections and completions; no next-word chips are offered after a space.
 - While typing, likely followers get a capped bonus (`CONTEXT_WEIGHT`, `CONTEXT_MAX_BONUS`,
   `CONTEXT_MAX_BONUS_COMPLETION`) and are offered as completions.
 - Series (`engine/Sequences.kt`): counting, ordinals, days, months, seasons continue.

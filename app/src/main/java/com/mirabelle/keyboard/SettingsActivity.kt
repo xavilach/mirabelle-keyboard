@@ -74,7 +74,6 @@ class SettingsActivity : AppCompatActivity() {
             sw.setOnCheckedChangeListener { _, checked -> prefs.edit().putBoolean(key, checked).apply() }
         }
         bindSwitch(R.id.switchHaptics, BilingualImeService.KEY_HAPTICS)
-        bindSwitch(R.id.switchNextWords, BilingualImeService.KEY_NEXT_WORDS)
         bindSwitch(R.id.switchNextLetters, BilingualImeService.KEY_NEXT_LETTERS)
 
         txtLogSize = findViewById(R.id.txtLogSize)

@@ -63,13 +63,27 @@ and prints which requirements no test checks yet.
 
 | ID | Requirement | Check |
 |---|---|---|
-| P-1 | No `INTERNET` permission, no telemetry, nothing learnt on the phone. | L (manifest review) |
+| P-1 | The keyboard has no `INTERNET` permission, no telemetry, nothing learnt on the phone. Only the separate updater app (D-1) goes online. | L (manifest review) |
 | P-2 | Usage log off by default (the mirabelle key's menu, or Settings, turns it on); on the phone only; clipboard, emoji and autofill content never logged. | P |
 | P-3 | Password-manager inline autofill (Bitwarden) keeps working. | P |
 | P-4 | Dark theme only, one accent colour (gold); the tree's leaves are the icon's leaf green. | R |
 | P-5 | Password, email, URL, number and phone fields: no suggestions, no swipe, no log. Incognito fields: no log. | P |
 | P-6 | Clipboard history: the last 10 clips for an hour, in memory only, sensitive clips skipped. | P |
 | P-7 | A crash is recorded on the phone even with the log off (exception types and code lines only) and the newest shows in Settings. | P |
+
+## Updater
+
+A separate app, `Mirabelle updater` (`updater/`, `com.mirabelle.updater`), keeps the keyboard up
+to date, so the keyboard itself stays offline.
+
+| ID | Requirement | Check |
+|---|---|---|
+| D-1 | The updater is the only part with `INTERNET`. It talks only to this repository's latest GitHub release (`api.github.com`) and its APK downloads; it sends nothing about the phone or the typing. | R |
+| D-2 | It reads the release's assets: `mirabelle-<version>.apk` is the keyboard, `mirabelle-updater-<version>.apk` the updater. An asset is offered when its version is newer than the installed one (versions compared number by number: 1.10.0 > 1.9.2), or when that app is not installed. A release without the asset offers nothing. | U (`ReleasesTest`) |
+| D-3 | Its screen shows, for the keyboard and the updater, the installed and the latest version, with an Install button when there is a newer one, and a "Check now" button. | P |
+| D-4 | Installing downloads the APK and hands it to Android's package installer, asking without user action where Android allows it (an app the updater installed before); otherwise Android's own confirmation is shown. The first time, Android asks to allow installs from the updater. | P |
+| D-5 | Automatic updates (on by default, a switch on its screen): about twice a day, with a network, it checks and installs a newer keyboard or updater; when Android needs a confirmation, a notification asks for it. | P |
+| D-6 | Each build on `main` releases both APKs, signed with the same key as before, so each installs over the last. | L |
 
 ## Quality gates (CI)
 

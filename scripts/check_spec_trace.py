@@ -11,7 +11,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 SPEC = ROOT / "docs" / "SPEC.md"
-TESTS = ROOT / "app" / "src" / "test"
+TESTS = [ROOT / "app" / "src" / "test", ROOT / "updater" / "src" / "test"]
 
 ID = r"[A-Z]-\d+"
 TEST_FUN = re.compile(r"@Test\s+fun (\w+)\([^)]*\)[^{]*\{\s*(// Spec: ([^\n]*))?")
@@ -26,7 +26,7 @@ def main() -> int:
     known = set(ids)
     tested: dict[str, list[str]] = {i: [] for i in ids}
     errors = []
-    for path in sorted(TESTS.rglob("*.kt")):
+    for path in sorted(p for tests in TESTS for p in tests.rglob("*.kt")):
         for match in TEST_FUN.finditer(path.read_text(encoding="utf-8")):
             name, tag = match.group(1), match.group(3)
             where = f"{path.stem}.{name}"

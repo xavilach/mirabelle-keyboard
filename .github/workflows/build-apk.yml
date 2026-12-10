@@ -26,6 +26,15 @@ jobs:
         with:
           gradle-version: 9.3.1
 
+      # Robolectric's Android jars come from Maven Central, which rate-limits (HTTP 429):
+      # share the build job's copy.
+      - name: Cache Robolectric Android jars
+        uses: actions/cache@v4
+        with:
+          path: ~/.m2/repository/org/robolectric
+          key: robolectric-${{ hashFiles('app/build.gradle.kts') }}
+          restore-keys: robolectric-
+
       - name: Mutation testing (Pitest)
         run: gradle mutationTest
 
@@ -105,6 +114,7 @@ jobs:
           name: mirabelle-reports
           path: |
             app/build/reports/
+            updater/build/reports/
           if-no-files-found: ignore
 
       - name: Decode personal signing key
@@ -135,12 +145,15 @@ jobs:
       - name: Build Debug APK
         run: gradle assembleDebug
 
-      - name: Name the APK after the app and version
+      - name: Name the APKs after the app and version
         run: |
           VERSION=$(sed -n 's/.*versionName = "\(.*\)".*/\1/p' app/build.gradle.kts)
+          UPDATER_VERSION=$(sed -n 's/.*versionName = "\(.*\)".*/\1/p' updater/build.gradle.kts)
           mkdir -p dist
           cp app/build/outputs/apk/debug/app-debug.apk "dist/mirabelle-$VERSION.apk"
+          cp updater/build/outputs/apk/debug/updater-debug.apk "dist/mirabelle-updater-$UPDATER_VERSION.apk"
           echo "APK_NAME=mirabelle-$VERSION" >> "$GITHUB_ENV"
+          echo "UPDATER_APK_NAME=mirabelle-updater-$UPDATER_VERSION" >> "$GITHUB_ENV"
           echo "VERSION=$VERSION" >> "$GITHUB_ENV"
 
       - name: Upload Debug APK Artifact
@@ -149,8 +162,14 @@ jobs:
           name: ${{ env.APK_NAME }}
           path: dist/${{ env.APK_NAME }}.apk
 
-      # Each version built on main gets a tag (v<version>) and a release with its APK: a
-      # stable download link. A version already released is left as it is.
+      - name: Upload updater APK Artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: ${{ env.UPDATER_APK_NAME }}
+          path: dist/${{ env.UPDATER_APK_NAME }}.apk
+
+      # Each version built on main gets a tag (v<version>) and a release with the keyboard's and
+      # the updater's APKs: a stable download link, and what the updater installs. A version already released is left as it is.
       - name: Release the version built on main
         if: github.event_name == 'push' && github.ref == 'refs/heads/main'
         env:
@@ -159,6 +178,6 @@ jobs:
           if gh release view "v$VERSION" > /dev/null 2>&1; then
             echo "v$VERSION is already released."
           else
-            gh release create "v$VERSION" "dist/$APK_NAME.apk" --target "$GITHUB_SHA" \
+            gh release create "v$VERSION" "dist/$APK_NAME.apk" "dist/$UPDATER_APK_NAME.apk" --target "$GITHUB_SHA" \
               --title "Mirabelle $VERSION" --notes "APK built from $GITHUB_SHA."
           fi

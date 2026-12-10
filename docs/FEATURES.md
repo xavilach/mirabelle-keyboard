@@ -74,7 +74,7 @@ What the keyboard does and where the code is. Paths are under
 |---|---|---|
 | Sensitive fields | Password, email, URL, number and phone fields: no suggestions, no swipe, no log. | `isSensitiveField` |
 | Autofill | Password-manager chips (Bitwarden) show in the strip. | `onInlineSuggestionsResponse()` |
-| Offline | No internet permission. Nothing is learnt on the phone. | `AndroidManifest.xml` |
+| Offline | The keyboard has no internet permission. Nothing is learnt on the phone. | `AndroidManifest.xml` |
 
 ## App
 
@@ -83,7 +83,18 @@ What the keyboard does and where the code is. Paths are under
 | Settings | Enable/switch keyboard, Space fixes, vibration, key tint, typing test, usage log. | `SettingsActivity.kt` |
 | Typing test | On the settings screen: type the sentence, tap Done, get speed and errors. Logged. | `TypingTest.kt` |
 | Usage log | Taps, suggestions and commits, on the phone only. Share, save or copy from Settings. A crash is recorded (types and code lines only) and shown in Settings. | `UsageLogger.kt`, `docs/USAGE_LOG.md` |
-| Builds | CI builds dictionaries, runs checks and tests (coverage and mutation score of the engine), and uploads `mirabelle-<version>.apk`. | `.github/workflows/build-apk.yml`, `scripts/check_coverage.py`, `scripts/check_mutation.py` |
+| Builds | CI builds dictionaries, runs checks and tests (coverage and mutation score of the engine), and uploads `mirabelle-<version>.apk` and `mirabelle-updater-<version>.apk`; a build on `main` releases both. | `.github/workflows/build-apk.yml`, `scripts/check_coverage.py`, `scripts/check_mutation.py` |
+
+## Updater
+
+A separate app, `Mirabelle updater` (`updater/`, `com.mirabelle.updater`). It is the only part that goes online.
+
+| Feature | Behaviour | Code |
+|---|---|---|
+| Release check | Reads this repository's latest GitHub release: `mirabelle-<version>.apk` is the keyboard, `mirabelle-updater-<version>.apk` the updater. Offers one when it is newer than the installed one, or not installed. | `Releases.kt`, `Updater.latest()` |
+| Screen | Installed and latest versions of both, Install buttons, Check now, the automatic-updates switch. | `UpdaterActivity.kt`, `activity_updater.xml` |
+| Install | Downloads the APK and hands it to Android's package installer, without a confirmation where Android allows it; otherwise Android's confirmation shows (or a notification asks for it). | `Updater.downloadAndInstall()`, `InstallReceiver.kt` |
+| Automatic updates | On by default: every 12 hours, with a network, installs a newer keyboard, then a newer updater. | `UpdateJob.kt` |
 
 ## How the engine ranks words
 

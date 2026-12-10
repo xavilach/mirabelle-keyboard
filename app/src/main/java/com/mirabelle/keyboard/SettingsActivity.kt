@@ -55,6 +55,8 @@ class SettingsActivity : AppCompatActivity() {
             findViewById(R.id.btnTestDone)
         )
 
+        addTestFields(findViewById(R.id.testFields), scroll)
+
         val prefs = getSharedPreferences(UsageLogger.PREFS, Context.MODE_PRIVATE)
         val switchLog = findViewById<SwitchCompat>(R.id.switchLog)
         switchLog.isChecked = UsageLogger.isEnabled(prefs)
@@ -187,5 +189,26 @@ class SettingsActivity : AppCompatActivity() {
     companion object {
         /** Clipboard transfers above ~1 MB fail; keep well under. */
         private const val COPY_LIMIT_CHARS = 300_000
+    }
+
+    /** The "Test fields" card (K-18): one field per kind, brought into view above the keyboard. */
+    private fun addTestFields(card: android.widget.LinearLayout, scroll: android.widget.ScrollView) {
+        val gap = (8 * resources.displayMetrics.density).toInt()
+        for (field in TestFields.ALL) {
+            val edit = android.widget.EditText(this)
+            edit.hint = field.hint
+            edit.inputType = field.inputType
+            edit.imeOptions = field.imeOptions
+            edit.setPadding(gap + gap / 2, gap, gap + gap / 2, gap)
+            edit.setOnFocusChangeListener { v, hasFocus ->
+                if (hasFocus) scroll.postDelayed({ scroll.smoothScrollTo(0, card.top + v.top - gap * 4) }, 300)
+            }
+            val params = android.widget.LinearLayout.LayoutParams(
+                android.view.ViewGroup.LayoutParams.MATCH_PARENT,
+                android.view.ViewGroup.LayoutParams.WRAP_CONTENT
+            )
+            params.topMargin = gap
+            card.addView(edit, params)
+        }
     }
 }

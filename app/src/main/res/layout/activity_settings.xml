@@ -185,6 +185,21 @@
         <TextView
             style="@style/SettingsSection"
             android:layout_marginTop="16dp"
+            android:text="Test fields" />
+
+        <!-- One field per kind of field (TestFields.ALL), added in SettingsActivity (K-18). -->
+        <LinearLayout
+            android:id="@+id/testFields"
+            style="@style/SettingsCard">
+
+            <TextView
+                style="@style/SettingsDesc"
+                android:text="Each field behaves like one in another app: try the keyboard in each." />
+        </LinearLayout>
+
+        <TextView
+            style="@style/SettingsSection"
+            android:layout_marginTop="16dp"
             android:text="Usage log" />
 
         <LinearLayout style="@style/SettingsCard">

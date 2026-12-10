@@ -104,8 +104,10 @@ class ScreenSizesTest {
     private fun save(view: View, name: String?) {
         val bitmap = Bitmap.createBitmap(view.width, view.height, Bitmap.Config.ARGB_8888)
         view.draw(Canvas(bitmap))
-        if (name == null) return
-        val dir = File("build/reports/screens").apply { mkdirs() }
-        File(dir, "$name.png").outputStream().use { bitmap.compress(Bitmap.CompressFormat.PNG, 100, it) }
+        if (name != null) {
+            val dir = File("build/reports/screens").apply { mkdirs() }
+            File(dir, "$name.png").outputStream().use { bitmap.compress(Bitmap.CompressFormat.PNG, 100, it) }
+        }
+        bitmap.recycle()
     }
 }

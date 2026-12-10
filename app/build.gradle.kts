@@ -72,8 +72,11 @@ android {
         unitTests.isIncludeAndroidResources = true
         // Show the autocorrect corpus score (and any skipped test) in the CI log.
         unitTests.all {
+            // Robolectric with native graphics draws full-size screenshots (ScreenSizesTest).
+            it.maxHeapSize = "2g"
             it.testLogging {
                 events("passed", "skipped", "failed")
+                exceptionFormat = org.gradle.api.tasks.testing.logging.TestExceptionFormat.FULL
                 showStandardStreams = true
             }
         }

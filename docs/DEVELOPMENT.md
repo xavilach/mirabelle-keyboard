@@ -28,6 +28,8 @@ Do not commit the generated `res/raw` files: the repo keeps small seed files
 ## CI
 `.github/workflows/build-apk.yml` runs all of the above on every push and pull request and uploads
 `mirabelle-<version>` (the APK, `mirabelle-<version>.apk`) and `mirabelle-reports` (tests, coverage, lint).
+A build on `main` also tags `v<version>` and publishes a GitHub release with the APK, unless
+that version is already released, so bump `versionName` for each build.
 Robolectric's Android jars are cached between runs (Maven Central rate-limits their download).
 
 ## Changing behaviour

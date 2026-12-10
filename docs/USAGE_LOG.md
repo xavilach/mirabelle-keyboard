@@ -37,6 +37,7 @@ Every line has `t` (epoch ms) and `e` (event).
 | `reopen` | `word` | The cursor landed after a word and it became active again. |
 | `selection_suggest` | `word`, `words` | Chips for a selected word. |
 | `long_press` | `key` | Held a letter for its accents. |
+| `accent` | `key` | Picked an accent on a held letter's twig. |
 | `swipe` | `points`, `words`, `composing` | A swipe and its words. |
 | `edit` | `action` | Clipboard history opened (clipboard) or a clip pasted (clip_paste). |
 | `page` | `page` | The mirabelle key or Shift moved to a page (letters, symbols_123, symbols_more, emoji). |

@@ -28,7 +28,8 @@ English/French Android keyboard with deterministic autocorrect. Target device: P
   and each is shown on the key or by the menu's bubbles. Letters have tap, swipe and hold only;
   Shift (on the letters), comma and period only type.
 - No digits on letter keys. In French, accented letters show small in the key's top-right corner
-  and long press offers them. French accents only (à â é è ê ë î ï ô œ ù û ç, `ACCENTS_FR`);
+  and long press grows a twig of accent bubbles from the key (the menu tree's look, above the key
+  or below it from the top row); slide onto one and lift. French accents only (à â é è ê ë î ï ô œ ù û ç, `ACCENTS_FR`);
   English offers none.
 - Bottom row: symbols key `,` Space `.` Enter, weights 1.5 / 1 / 5 / 1 / 1.5, just above the
   strip. ⇧ and ⌫ are 1.5 wide so key edges line up. The symbols key always shows the mirabelle

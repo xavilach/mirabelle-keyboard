@@ -54,7 +54,7 @@ import org.json.JSONObject
 class BilingualImeService : InputMethodService() {
 
     /** What the suggestion strip currently holds, which decides what a chip tap does. */
-    private enum class StripMode { NONE, WORDS, SWIPE, PUNCTUATION, ALTERNATES, SELECTION }
+    private enum class StripMode { NONE, WORDS, SWIPE, PUNCTUATION, SELECTION }
 
     /** What the strip shows instead of suggestions (the clipboard history); the keys never change. */
     private enum class ToolPage { OFF, CLIPS }
@@ -612,6 +612,25 @@ class BilingualImeService : InputMethodService() {
                         if (event.actionMasked == MotionEvent.ACTION_UP || event.actionMasked == MotionEvent.ACTION_CANCEL) {
                             cancelLongPress()
                         }
+                        // A held letter's accent twig takes the rest of the touch (K-6).
+                        accentTracker?.let { t ->
+                            when (event.actionMasked) {
+                                MotionEvent.ACTION_MOVE -> {
+                                    val (ox, oy) = overlayPoint(view, event.x, event.y)
+                                    if (t.move(ox, oy)) {
+                                        holdBubbles?.invalidate()
+                                        if (t.highlighted != null) tap(view)
+                                    }
+                                }
+                                MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> {
+                                    accentTracker = null
+                                    holdBubbles?.hideMenu()
+                                    view.isPressed = false
+                                    if (event.actionMasked == MotionEvent.ACTION_UP) t.release()?.let { replaceTypedLetter(it.label) }
+                                }
+                            }
+                            return@setOnTouchListener true
+                        }
                         if (event.action == MotionEvent.ACTION_DOWN) {
                             tap(view)
                             // Key centres are tracked in window coordinates, so convert the
@@ -631,7 +650,7 @@ class BilingualImeService : InputMethodService() {
                                 put("composing", composingWord.toString())
                             }
                             onQwertyCharTouch(ch, x, y)
-                            if (alternates.isNotEmpty()) scheduleLongPress(ch, alternates)
+                            if (alternates.isNotEmpty()) scheduleLongPress(ch, alternates, view, event.x, event.y)
                         }
                         false
                     }
@@ -973,31 +992,6 @@ class BilingualImeService : InputMethodService() {
                 ic.deleteSurroundingText(1, 0)
                 ic.commitText(word, 1)
                 clearSuggestions()
-            }
-            StripMode.ALTERNATES -> {
-                // Replace the letter just typed by the chosen accent/digit.
-                if (composingWord.isNotEmpty()) {
-                    composingWord.setLength(composingWord.length - 1)
-                    if (word[0].isLetter()) {
-                        composingWord.append(word)
-                        if (touchHistory.isNotEmpty()) {
-                            val last = touchHistory.removeAt(touchHistory.lastIndex)
-                            touchHistory.add(KeyTouch(last.x, last.y, word[0]))
-                        }
-                        ic.setComposingText(composingWord.toString(), 1)
-                        refreshWordSuggestions()
-                    } else {
-                        if (touchHistory.isNotEmpty()) touchHistory.removeAt(touchHistory.lastIndex)
-                        ic.setComposingText(composingWord.toString(), 1)
-                        commitActiveComposing("digit")
-                        ic.commitText(word, 1)
-                        clearSuggestions()
-                    }
-                } else {
-                    ic.deleteSurroundingText(1, 0)
-                    ic.commitText(word, 1)
-                    clearSuggestions()
-                }
             }
             StripMode.SELECTION -> {
                 // Inside a word: replace the whole word; a selection: replace the selection.
@@ -1521,7 +1515,7 @@ class BilingualImeService : InputMethodService() {
     private var chipsInStrip = -1
 
     private fun maxChips() = when (stripMode) {
-        StripMode.PUNCTUATION, StripMode.ALTERNATES -> 7
+        StripMode.PUNCTUATION -> 7
         else -> 4
     }
 
@@ -1570,24 +1564,70 @@ class BilingualImeService : InputMethodService() {
     private fun alternatesFor(c: Char): String =
         if (isFrench) KeyLayouts.ACCENTS_FR[c.lowercaseChar()] ?: "" else ""
 
-    private fun scheduleLongPress(typed: Char, alternates: String) {
+    private fun scheduleLongPress(typed: Char, alternates: String, key: View, x: Float, y: Float) {
         cancelLongPress()
         val r = Runnable {
             pendingLongPress = null
-            showAlternates(typed, alternates)
+            showAlternates(typed, alternates, key, x, y)
         }
         pendingLongPress = r
         longPressHandler.postDelayed(r, TuningConfig.LONG_PRESS_MS)
     }
 
-    /** Long-press result: the strip offers the key's accents to replace the letter just typed. */
-    private fun showAlternates(typed: Char, alternates: String) {
+    /** The accent twig of the letter being held, while it is open. */
+    private var accentTracker: MenuTracker? = null
+
+    /** ([x], [y]) on [view] in the bubble overlay's coordinates. */
+    private fun overlayPoint(view: View, x: Float, y: Float): Pair<Float, Float> {
+        val at = IntArray(2)
+        val overlayAt = IntArray(2)
+        view.getLocationInWindow(at)
+        holdBubbles?.getLocationInWindow(overlayAt)
+        return (at[0] - overlayAt[0] + x) to (at[1] - overlayAt[1] + y)
+    }
+
+    /**
+     * Long-press result (K-6): the keyboard greys and a twig of the key's accents grows from
+     * the finger, above the key when there is room, below it otherwise.
+     */
+    private fun showAlternates(typed: Char, alternates: String, key: View, x: Float, y: Float) {
         if (composingWord.isEmpty() || composingWord.last() != typed) return
+        val overlay = holdBubbles ?: return
         val upper = typed.isUpperCase()
-        val options = alternates.map { if (upper) it.uppercaseChar().toString() else it.toString() }
+        val items = alternates.map {
+            val s = if (upper) it.uppercaseChar().toString() else it.toString()
+            MenuItem(s, s)
+        }
+        val density = resources.displayMetrics.density
+        val (cx, cy) = overlayPoint(key, x, y)
+        val radius = ACCENT_RADIUS_DP * density
+        val hit = ACCENT_HIT_DP * density
+        val (from, to) = MenuTracker.accentArc(cy, radius, hit)
+        val t = MenuTracker(items, cx, cy, listOf(radius), overlay.width.toFloat(), overlay.height.toFloat(), hit, from, to)
+        letterArea.stopTracking()
+        accentTracker = t
+        overlay.showMenu(t)
         if (haptics) rootView.performHapticFeedback(HapticFeedbackConstants.LONG_PRESS)
         logger.log("long_press") { put("key", typed.toString()) }
-        showSuggestions(options, StripMode.ALTERNATES)
+    }
+
+    /** Replaces the letter just typed by the accent picked on its twig. */
+    private fun replaceTypedLetter(accent: String) {
+        val ic = currentInputConnection ?: return
+        if (composingWord.isNotEmpty()) {
+            composingWord.setLength(composingWord.length - 1)
+            composingWord.append(accent)
+            if (touchHistory.isNotEmpty()) {
+                val last = touchHistory.removeAt(touchHistory.lastIndex)
+                touchHistory.add(KeyTouch(last.x, last.y, accent[0]))
+            }
+            ic.setComposingText(composingWord.toString(), 1)
+            refreshWordSuggestions()
+        } else {
+            ic.deleteSurroundingText(1, 0)
+            ic.commitText(accent, 1)
+        }
+        logger.log("accent") { put("key", accent) }
     }
 
     private fun cancelLongPress() {
@@ -1983,6 +2023,10 @@ class BilingualImeService : InputMethodService() {
         private const val MENU_INNER_DP = 120f
         private const val MENU_OUTER_DP = 215f
         private const val MENU_HIT_DP = 36f
+
+        /** A held letter's accent twig: its radius and each bubble's reach. */
+        private const val ACCENT_RADIUS_DP = 80f
+        private const val ACCENT_HIT_DP = 24f
 
         /** Backspace slide: finger travel per extra word highlighted. */
         private const val BACKSPACE_SWIPE_STEP_DP = 40f

@@ -10,7 +10,7 @@ import android.view.View
 import android.view.ViewGroup
 import android.view.inputmethod.EditorInfo
 import java.io.File
-import java.time.Duration
+import java.util.concurrent.TimeUnit
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -83,10 +83,10 @@ class ScreenSizesTest {
             val x = symbols.width / 2f
             val y = symbols.height / 2f
             symbols.dispatchTouchEvent(MotionEvent.obtain(t, t, MotionEvent.ACTION_DOWN, x, y, 0))
-            ShadowLooper.idleMainLooper(Duration.ofMillis(500))
+            ShadowLooper.idleMainLooper(500, TimeUnit.MILLISECONDS)
             // The tree grows from its first frame: draw it once, let it grow, then keep it.
             save(view, null)
-            ShadowLooper.idleMainLooper(Duration.ofMillis(500))
+            ShadowLooper.idleMainLooper(500, TimeUnit.MILLISECONDS)
             save(view, "${screen.name}-tree")
             symbols.dispatchTouchEvent(MotionEvent.obtain(t, SystemClock.uptimeMillis(), MotionEvent.ACTION_UP, x, y, 0))
 
@@ -94,7 +94,7 @@ class ScreenSizesTest {
             val e = row.getChildAt(2)
             val te = SystemClock.uptimeMillis()
             e.dispatchTouchEvent(MotionEvent.obtain(te, te, MotionEvent.ACTION_DOWN, e.width / 2f, e.height / 2f, 0))
-            ShadowLooper.idleMainLooper(Duration.ofMillis(500))
+            ShadowLooper.idleMainLooper(500, TimeUnit.MILLISECONDS)
             save(view, "${screen.name}-accents")
             e.dispatchTouchEvent(MotionEvent.obtain(te, SystemClock.uptimeMillis(), MotionEvent.ACTION_UP, e.width / 2f, e.height / 2f, 0))
         }

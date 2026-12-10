@@ -6,82 +6,82 @@ English/French Android keyboard with deterministic autocorrect. Target device: P
 `docs/DEVELOPMENT.md` the commands.
 
 ## Repository
-- Write about what the code is and does, never how it got there: no changelogs, dates,
-  "used to", "now", version-by-version notes or stories from testing, in docs, comments or
-  this file.
+- Write about what the code is and does, never how it got there: no changelogs, dates, "used
+  to", "now", version-by-version notes or stories from testing, in docs, comments or this file.
 - Never commit private data: no usage logs (`*.jsonl`, `mirabelle-usage-*`), no sentences
   someone typed, no signing keys or passwords. A typo test case is a single word.
 - Signing: CI decodes `SIGNING_KEYSTORE_B64` and reads `SIGNING_KEYSTORE_PASSWORD`; the key
   alias is read from the keystore. Never put a key, password or alias in the repo.
 
 ## Keyboard
-- One keyboard: `EN` = English + QWERTY, `FR` = French + AZERTY; Space shows which; holding
-  the mirabelle key and sliding up switches both. Tap or swipe on the same keys (`SwipeFrameLayout`). No other modes, no drawn
-  pads.
+- One keyboard: `EN` = English + QWERTY, `FR` = French + AZERTY; Space shows which; holding the
+  mirabelle key and sliding up switches both. Tap or swipe on the same keys
+  (`SwipeFrameLayout`). No other modes, no drawn pads.
 - Every key does one visible thing; no hidden zones. A two-word split is a chip only.
 - The keyboard has one fixed height (`@dimen/kb_body_height` plus the strip); nothing changes
   its size. The emoji panel takes the strip's place while open.
 - The strip: one row under the keys, 12dp above the system ⌄: suggestions while typing (or
-  accents, selection chips, autofill), next words after a space, or the clipboard history
-  (`‹` closes it). No buttons of its own, no digits, and no row is ever inserted between the
-  strip and the keys.
-- Gestures live only on keys that never start a swiped word (Space, Backspace, the symbols
-  key), and each is shown on the key or by the hold bubbles. Letters have tap, swipe and hold
-  only; Shift, comma and period only type.
-- No digits on letter keys. In French, accented letters show small in the key's top-right
-  corner and long press offers them. French accents only (à â é è ê ë î ï ô œ ù û ç, `ACCENTS_FR`);
+  accents, selection chips, autofill), next words after a space, or the clipboard history (`‹`
+  closes it). No buttons of its own, no digits, and no row is ever inserted between the strip
+  and the keys.
+- Gestures live only on keys that never start a swiped word (Space, Backspace, the symbols key),
+  and each is shown on the key or by the hold bubbles. Letters have tap, swipe and hold only;
+  Shift, comma and period only type.
+- No digits on letter keys. In French, accented letters show small in the key's top-right corner
+  and long press offers them. French accents only (à â é è ê ë î ï ô œ ù û ç, `ACCENTS_FR`);
   English offers none.
 - Bottom row: symbols key (shows the mirabelle, small ☺ in its corner) `,` Space `.` Enter,
-  weights 1.5 / 1 / 5 / 1 / 1.5, just above the strip. ⇧ and ⌫ are 1.5 wide so key edges
-  line up. The symbols key held shows bubbles: ↑ the other language, ↗ emoji (also on
-  release without a slide), → clipboard history, ↓ usage log on/off. Emoji opens `EmojiPanel` over the body and the strip: the
-  mirabelle key (back to letters), ⌫ and Enter stay where they are; emoji in the middle;
-  categories fill the rest of the side columns and the strip's row.
-- Space shows `◂ EN ▸` / `◂ FR ▸` (with `•` when the field is logged), or `␣ ›word` when it
-  will correct. Space types on release; sliding left/right moves the cursor one character
-  per step and types nothing. A Space within 150 ms of a Space that typed a space is a bounce
-  and is ignored.
-- Hold, then slide: a key held still (`LONG_PRESS_MS`) shows its choices as bubbles around
-  the finger (`HoldBubbles`), the one pointed at filled gold, and a slide picks one on release.
+  weights 1.5 / 1 / 5 / 1 / 1.5, just above the strip. ⇧ and ⌫ are 1.5 wide so key edges line
+  up. The symbols key held shows bubbles: ↑ the other language, ↗ emoji (also on release without
+  a slide), → clipboard history, ↓ usage log on/off. Emoji opens `EmojiPanel` over the body and
+  the strip: the mirabelle key (back to letters), ⌫ and Enter stay where they are; emoji in the
+  middle; categories fill the rest of the side columns and the strip's row.
+- Space shows `◂ EN ▸` / `◂ FR ▸` (with `•` when the field is logged), or `␣ ›word` when it will
+  correct. Space types on release; sliding left/right moves the cursor one character per step
+  and types nothing. A Space within 150 ms of a Space that typed a space is a bounce and is
+  ignored.
+- Hold, then slide: a key held still (`LONG_PRESS_MS`) shows its choices as bubbles around the
+  finger (`HoldBubbles`), the one pointed at filled gold, and a slide picks one on release.
 - Letter and bottom-row keys have no margins (the gap is an inset background): no dead zones.
-- Letters, comma and period act on press. Backspace deletes a whole emoji; held, it repeats, then deletes whole
-  words; slid left, it highlights whole words back (one more per step, fewer when sliding
-  back) and deletes them on release.
-- Look: dark only (keyboard and app), neutral greys, one mirabelle-gold accent (`kb_accent`, #E9B730), sans-serif,
-  rounded keys without outlines, darker modifier keys, Enter filled with the accent. Likely
-  next letters tint the key background towards the gold accent. The usage log is off by default; a `•`
-  after `EN`/`FR` on Space means the field is logged. ⇧ is a drawn arrow (`ic_shift_*`).
+- Letters, comma and period act on press. Backspace deletes a whole emoji; held, it repeats,
+  then deletes whole words; slid left, it highlights whole words back (one more per step, fewer
+  when sliding back) and deletes them on release.
+- Look: dark only (keyboard and app), neutral greys, one mirabelle-gold accent (`kb_accent`,
+  #E9B730), sans-serif, rounded keys without outlines, darker modifier keys, Enter filled with
+  the accent. Likely next letters tint the key background towards the gold accent. The usage log
+  is off by default; a `•` after `EN`/`FR` on Space means the field is logged. ⇧ is a drawn
+  arrow (`ic_shift_*`).
 - Settings has a "Try it" card with the typing test (`TypingTest.kt`).
 
 ## Corrections
 - Word engine in `engine/` (pure Kotlin, no Android): one weighted edit-distance trie search,
   tap costs in key units, every constant in `TuningConfig`.
-- Space applies a correction only when the typed token is not a dictionary word, the
-  correction is within ±1 letter, beats the next one by `SPACE_MARGIN`, and is shown first
-  (`›word` in the strip and on Space). A `"typed"` chip keeps the raw typing. Backspace right
-  after a Space correction restores the typed word. A setting turns Space corrections off.
+- Space applies a correction only when the typed token is not a dictionary word, the correction
+  is within ±1 letter, beats the next one by `SPACE_MARGIN`, and is shown first (`›word` in the
+  strip and on Space). A `"typed"` chip keeps the raw typing. Backspace right after a Space
+  correction restores the typed word. A setting turns Space corrections off.
 - Space never corrects a word of the other language (adding an apostrophe or accents is
   allowed), never removes a typed apostrophe, and never picks a correction when another is
   closer to the taps by more than `SPACE_COST_SLACK`. English `i`/`i'm` get `›I`/`›I'm`.
 - The engine runs off the main thread; Space applies only a correction shown for the word as
   typed. Keep per-keystroke main-thread work small.
 - Going back into a word (Backspace, tap, cursor) makes it the composing word again via
-  `setComposingRegion`; a selected single word gets chips that replace it; with the cursor inside a word, chips
-  suggest for the whole word and replace it, and typing there types plainly. Words never change
-  without Space, a word-ending mark or a chip.
-- French context accents (`ContextAccents`): "a" + set phrase/infinitive -> "à",
-  "<avoir> du" + infinitive -> "dû", "là/par/partout/n'importe ou" and "d'ou" -> "où",
-  "bien sur" (no article after) and "<être>/pas sur que/de" -> "sûr". Offered like a Space
-  correction; it replaces the word before only if that word is still exactly as typed.
-- The space Space added is taken back before . , ) … (and ? ! : ; in English; French keeps
-  it). A word-ending mark accepts the correction shown on Space, then takes that space's place.
+  `setComposingRegion`; a selected single word gets chips that replace it; with the cursor
+  inside a word, chips suggest for the whole word and replace it, and typing there types
+  plainly. Words never change without Space, a word-ending mark or a chip.
+- French context accents (`ContextAccents`): "a" + set phrase/infinitive -> "à", "<avoir> du" +
+  infinitive -> "dû", "là/par/partout/n'importe ou" and "d'ou" -> "où", "bien sur" (no article
+  after) and "<être>/pas sur que/de" -> "sûr". Offered like a Space correction; it replaces the
+  word before only if that word is still exactly as typed.
+- The space Space added is taken back before . , ) … (and ? ! : ; in English; French keeps it).
+  A word-ending mark accepts the correction shown on Space, then takes that space's place.
 - `AutocorrectCorpusTest` must not get worse. The dictionary script removes frequent
   misspellings that wordfreq lists as words.
 
 ## Next words
-- Static second-order Markov chain per language (`engine/NextWordModel.kt`,
-  `{en,fr}_next.txt` built in CI by `scripts/generate_bigrams.py` from Tatoeba). Context is
-  the last two words of the current sentence or line (`<s>` at its start).
+- Static second-order Markov chain per language (`engine/NextWordModel.kt`, `{en,fr}_next.txt`
+  built in CI by `scripts/generate_bigrams.py` from Tatoeba). Context is the last two words of
+  the current sentence or line (`<s>` at its start).
 - A pair of words already written in the last `RECENT_WORDS` words is not offered again, so
   picking only next words never loops.
 - After a space, up to 3 next words show in the strip (Settings can turn this off); a tap types
@@ -93,17 +93,22 @@ English/French Android keyboard with deterministic autocorrect. Target device: P
 
 ## Privacy and platform
 - No `INTERNET` permission, no telemetry.
-- A crash is recorded in `crash.jsonl` on the phone even with the log off (exception types
-  and code lines only, no messages); Settings shows the newest.
-- Usage log on the phone only; never in password, email, URL, number, phone or incognito
-  fields; clipboard, emoji and autofill content never logged. Clipboard history is in memory
-  only and skips sensitive clips.
+- A crash is recorded in `crash.jsonl` on the phone even with the log off (exception types and
+  code lines only, no messages); Settings shows the newest.
+- Usage log on the phone only; never in password, email, URL, number, phone or incognito fields;
+  clipboard, emoji and autofill content never logged. Clipboard history is in memory only and
+  skips sensitive clips.
 - Password-manager inline autofill (Bitwarden) must keep working.
 - English and French dictionaries stay separate.
 - Prediction under 2 ms per keystroke.
 
 ## Engineering
-- CI fails on ruff, ktlint, unit tests, engine coverage below 90% lines / 70% branches, and
-  Android lint errors.
-- Update `docs/SPEC.md` and `docs/FEATURES.md` with each change (`docs/USAGE_LOG.md` for new
-  log events). Bump `versionCode`/`versionName` in `app/build.gradle.kts`.
+- Spec → test → code. `docs/SPEC.md` is the source of truth: a change first adds or edits a
+  requirement there, then a test that names it (`// Spec: W-3` as the first line of each
+  `@Test`), then the code. Behaviour that only the phone can check is marked P in the spec.
+- Merge to `main` often: one pull request per build or small change, merged once CI is green.
+  Work never piles up on a long-lived branch; the next change starts from `main`.
+- CI fails on ruff, the spec trace check (`scripts/check_spec_trace.py`), ktlint, unit tests,
+  engine coverage below 90% lines / 70% branches, and Android lint errors.
+- With each change also update `docs/FEATURES.md` (and `docs/USAGE_LOG.md` for new log events).
+  Bump `versionCode`/`versionName` in `app/build.gradle.kts`.

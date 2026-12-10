@@ -16,6 +16,7 @@ uv run scripts/generate_dictionaries.py            # full EN/FR dictionaries int
 uv run scripts/generate_bigrams.py --holdout build/heldout   # next-word chains (downloads Tatoeba)
 MIRABELLE_CONTEXT_SENTENCES=build/heldout gradle testDebugUnitTest createDebugUnitTestCoverageReport
 python3 scripts/check_coverage.py                  # engine coverage thresholds
+python3 scripts/check_spec_trace.py                # every test names its spec IDs; lists untested ones
 gradle ktlintCheck      # or ktlintFormat to fix
 gradle lintDebug
 uvx ruff check scripts
@@ -29,7 +30,13 @@ Do not commit the generated `res/raw` files: the repo keeps small seed files
 `mirabelle-<version>` (the APK, `mirabelle-<version>.apk`) and `mirabelle-reports` (tests, coverage, lint).
 
 ## Changing behaviour
+Spec → test → code.
 1. Check the rules in `CLAUDE.md`.
-2. Put logic in `engine/` with a test. A missed typo goes into `AutocorrectCorpusTest` as a single word.
-3. Update `docs/SPEC.md`, `docs/FEATURES.md` (and `docs/USAGE_LOG.md` for new events).
-4. Bump `versionCode`/`versionName` in `app/build.gradle.kts`.
+2. Spec: add or edit the requirement in `docs/SPEC.md`.
+3. Test: write a test whose first line is `// Spec: <ID>`. Put logic in `engine/` so it can be
+   tested on the JVM. A missed typo goes into `AutocorrectCorpusTest` as a single word.
+4. Code: make the test pass.
+5. Update `docs/FEATURES.md` (and `docs/USAGE_LOG.md` for new events).
+6. Bump `versionCode`/`versionName` in `app/build.gradle.kts`.
+7. Merge to `main` once CI is green: one pull request per build or small change, and the next
+   change starts from `main`. No long-lived branches.

@@ -13,8 +13,8 @@ What the keyboard does and where the code is. Paths are under
 | Fixed height | The body is always 236dp, the strip 44dp. Nothing in the keyboard changes its size. | `dimens.xml` (`kb_body_height`) |
 | Bottom row | Symbols (the mirabelle) `,` Space `.` Enter, lined up with the keys above, with a 12dp gap under it for the system ⌄. | `layout_qwerty_azerty.xml` |
 | No dead zones | Keys fill their cells; the gap between keys is drawn, not empty. A tap between two keys goes to one of them. | `insetKey()`, `insetBottomRow()` |
-| Emoji | Long-press the mirabelle key (it shows a small ☺ in its corner). The panel covers the keys and the strip, so the keyboard keeps its height. The mirabelle key (back to letters), ⌫ and Enter stay where they are; the emoji grid is in the middle; categories fill the rest of the side columns (3 left, 2 right) and the strip's row (3). Recents stay on the phone and aren't logged. | `EmojiPanel.kt`, `showEmojiPanel()` |
-| Symbols | `123` and `#+=` pages. | `KeyLayouts.SYMBOLS_123`, `SYMBOLS_MORE` |
+| Emoji | Hold the mirabelle key (it shows a small ☺ in its corner) and lift, or slide ↗. The panel covers the keys and the strip, so the keyboard keeps its height. The mirabelle key (back to letters), ⌫ and Enter stay where they are; the emoji grid is in the middle; categories fill the rest of the side columns (3 left, 2 right) and the strip's row (3). Recents stay on the phone and aren't logged. | `EmojiPanel.kt`, `showEmojiPanel()` |
+| Symbols | Tap the mirabelle key for the `123` page; `#+=` there for more. Tap it again for letters. | `KeyLayouts.SYMBOLS_123`, `SYMBOLS_MORE` |
 | Enter | Shows and does the field's action (Send, Search, Go, Next, Done) or a new line. | `enterLabel()`, `handleEnter()` |
 | Look | Dark greys, one mirabelle-gold accent, rounded keys. The symbols key shows the mirabelle in its colours. Dark only. | `colors.xml`, `styles.xml` |
 | Name and icon | Mirabelle (`com.mirabelle.keyboard`), with a mirabelle plum icon. | `strings.xml`, `drawable/ic_launcher_*` |
@@ -79,7 +79,7 @@ What the keyboard does and where the code is. Paths are under
 
 | Feature | Behaviour | Code |
 |---|---|---|
-| Settings | Enable/switch keyboard, Space fixes, vibration, next words, numbers, key tint, typing test, usage log. | `SettingsActivity.kt` |
+| Settings | Enable/switch keyboard, Space fixes, vibration, next words, key tint, typing test, usage log. | `SettingsActivity.kt` |
 | Typing test | On the settings screen: type the sentence, tap Done, get speed and errors. Logged. | `TypingTest.kt` |
 | Usage log | Taps, suggestions and commits, on the phone only. Share, save or copy from Settings. A crash is recorded (types and code lines only) and shown in Settings. | `UsageLogger.kt`, `docs/USAGE_LOG.md` |
 | Builds | CI builds dictionaries, runs checks and tests, and uploads `mirabelle-<version>.apk`. | `.github/workflows/build-apk.yml` |

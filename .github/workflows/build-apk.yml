@@ -37,6 +37,9 @@ jobs:
       - name: Lint Python scripts (ruff)
         run: uvx ruff@0.8.4 check scripts
 
+      - name: Every test names its spec requirement
+        run: python3 scripts/check_spec_trace.py
+
       - name: Kotlin style (ktlint)
         run: gradle ktlintCheck
 

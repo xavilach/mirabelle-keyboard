@@ -17,6 +17,7 @@ import org.robolectric.annotation.Config
 class ImeStartTest {
     @Test
     fun inputViewInflatesAndStarts() {
+        // Spec: K-1
         val service = Robolectric.buildService(BilingualImeService::class.java).create().get()
         val view = service.onCreateInputView()
         assertNotNull(view)
@@ -35,6 +36,7 @@ class ImeStartTest {
     /** Given a tall window, the keyboard takes only its own height, never the whole window. */
     @Test
     fun inputViewWrapsItsContent() {
+        // Spec: K-3
         val service = Robolectric.buildService(BilingualImeService::class.java).create().get()
         val view = service.onCreateInputView()
         val density = service.resources.displayMetrics.density

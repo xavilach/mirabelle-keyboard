@@ -51,7 +51,7 @@
         <item name="android:textAllCaps">false</item>
     </style>
 
-    <!-- Shift, backspace, 123, punctuation and arrows: darker keys, smaller labels. -->
+    <!-- Shift, backspace, 123 and punctuation: darker keys, smaller labels. -->
     <style name="QwertyModKey" parent="QwertyKey">
         <item name="android:background">@drawable/key_mod_bg</item>
         <item name="android:textColor">@color/kb_text</item>

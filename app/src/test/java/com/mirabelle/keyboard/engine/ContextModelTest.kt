@@ -118,6 +118,7 @@ class ContextModelTest {
 
     @Test
     fun heldOutSentences() {
+        // Spec: N-3, N-5
         val dir = System.getenv("MIRABELLE_CONTEXT_SENTENCES")
         assumeTrue("no held-out sentences", dir != null)
         for ((lang, centers) in listOf("en" to KeyGeometry.centers(KeyLayouts.QWERTY), "fr" to KeyGeometry.centers(KeyLayouts.AZERTY))) {
@@ -129,6 +130,7 @@ class ContextModelTest {
 
     @Test
     fun contextIsTheCurrentSentenceOrLine() {
+        // Spec: N-1
         val start = NextWordModel.START
         assertEquals(listOf(start), NextWordModel.contextOf("", complete = true))
         assertEquals(listOf(start), NextWordModel.contextOf("Bonjour. ", complete = true))
@@ -145,6 +147,7 @@ class ContextModelTest {
 
     @Test
     fun pickingOnlyNextWordsNeverLoops() {
+        // Spec: N-2
         val model = NextWordModel().apply {
             load(
                 sequenceOf(
@@ -182,6 +185,7 @@ class ContextModelTest {
 
     @Test
     fun chainPredictsAndBreaksTies() {
+        // Spec: N-2, N-3
         val model = NextWordModel().apply {
             load(
                 sequenceOf(
@@ -225,6 +229,7 @@ class ContextModelTest {
 
     @Test
     fun seriesContinue() {
+        // Spec: N-4
         val en = NextWordModel(Sequences.EN)
         assertEquals("seven", en.next(listOf("five", "six"), 3).first())
         assertEquals("seven", en.next(listOf("Five", "six"), 3).first())
@@ -255,6 +260,7 @@ class ContextModelTest {
     /** Typing with the word before stays under the latency budget. */
     @Test
     fun contextLookupIsFast() {
+        // Spec: W-8
         val p = load("fr")
         assumeTrue("no French chain", p != null)
         val centers = KeyGeometry.centers(KeyLayouts.AZERTY)

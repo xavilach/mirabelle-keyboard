@@ -54,7 +54,7 @@ class BilingualImeService : InputMethodService() {
     /** What the suggestion strip currently holds, which decides what a chip tap does. */
     private enum class StripMode { NONE, WORDS, SWIPE, PUNCTUATION, ALTERNATES, SELECTION, NEXT }
 
-    /** What ✎ shows in the strip instead of suggestions; the keys never change. */
+    /** What the strip shows instead of suggestions (the clipboard history); the keys never change. */
     private enum class ToolPage { OFF, CLIPS }
 
     private val serviceScope = CoroutineScope(SupervisorJob() + Dispatchers.Main)
@@ -345,7 +345,7 @@ class BilingualImeService : InputMethodService() {
         if (newSelStart != newSelEnd) {
             suggestForSelection()
         } else if (moved) {
-            // The cursor was moved (tap, arrows): going back to the end of a word reopens it.
+            // The cursor was moved (tap, Space slide): going back to the end of a word reopens it.
             if (stripMode == StripMode.SELECTION) clearSuggestions()
             reopenWordBeforeCursor(newSelStart)
             if (composingWord.isEmpty()) suggestForWordAroundCursor(newSelStart)

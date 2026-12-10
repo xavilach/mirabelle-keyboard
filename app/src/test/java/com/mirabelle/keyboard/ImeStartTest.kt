@@ -78,6 +78,37 @@ class ImeStartTest {
         assertEquals("1", firstKey(view))
     }
 
+    @Test
+    fun aNumberFieldOpensOnDigitsThenTheTextPageComesBack() {
+        // Spec: K-5
+        val service = Robolectric.buildService(BilingualImeService::class.java).create().get()
+        val view = service.onCreateInputView()
+        val text = EditorInfo().apply {
+            inputType = InputType.TYPE_CLASS_TEXT
+            packageName = "com.example"
+        }
+        val number = EditorInfo().apply {
+            inputType = InputType.TYPE_CLASS_NUMBER
+            packageName = "com.example"
+        }
+        fun open(info: EditorInfo) {
+            service.onFinishInputView(true)
+            service.onFinishInput()
+            service.onStartInput(info, false)
+            service.onStartInputView(info, false)
+        }
+        open(text)
+        val letter = firstKey(view)
+        open(number)
+        assertEquals("1", firstKey(view))
+        open(text)
+        assertEquals(letter, firstKey(view))
+        open(EditorInfo().apply { inputType = InputType.TYPE_CLASS_PHONE })
+        assertEquals("1", firstKey(view))
+        open(EditorInfo().apply { inputType = InputType.TYPE_CLASS_DATETIME })
+        assertEquals("1", firstKey(view))
+    }
+
     private fun firstKey(view: View): String {
         var v: View = view.findViewById<ViewGroup>(R.id.row1).getChildAt(0)
         while (v is ViewGroup) v = v.getChildAt(0)

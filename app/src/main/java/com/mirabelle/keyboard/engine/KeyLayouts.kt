@@ -36,6 +36,9 @@ object KeyLayouts {
         listOf("⇧", "😉", "🙂", "😢", "😎", "👌", "🔥", "✨", "⌫")
     )
 
+    /** The page a field opens on: `123` for a number, phone or date field, else [textPage], the page last used in a text field (K-5). */
+    fun pageForField(numeric: Boolean, textPage: KeyPage): KeyPage = if (numeric) KeyPage.SYMBOLS_123 else textPage
+
     /** The symbols key: letters ↔ the alternate pages (which open on 123). */
     fun toggleAlternate(page: KeyPage): KeyPage = if (page == KeyPage.LETTERS) KeyPage.SYMBOLS_123 else KeyPage.LETTERS
 

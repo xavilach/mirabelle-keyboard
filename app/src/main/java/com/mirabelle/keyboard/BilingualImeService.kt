@@ -31,6 +31,7 @@ import com.mirabelle.keyboard.engine.DeterministicPredictor
 import com.mirabelle.keyboard.engine.KeyGeometry
 import com.mirabelle.keyboard.engine.KeyLayouts
 import com.mirabelle.keyboard.engine.KeyPage
+import com.mirabelle.keyboard.engine.KeyTint
 import com.mirabelle.keyboard.engine.KeyTouch
 import com.mirabelle.keyboard.engine.MenuItem
 import com.mirabelle.keyboard.engine.MenuTracker
@@ -585,7 +586,8 @@ class BilingualImeService : InputMethodService() {
                 // the inset background.
                 btn.layoutParams = params
                 if (rawKey in MOD_KEYS) {
-                    btn.background = insetKey(getDrawable(R.drawable.key_mod_bg)!!)
+                    val mod = if (fullKeyPage == KeyPage.LETTERS) R.drawable.key_mod_bg else R.drawable.key_alt_mod_bg
+                    btn.background = insetKey(getDrawable(mod)!!)
                     btn.textSize = 26f
                 } else {
                     btn.background = keyBackground(0)
@@ -1452,7 +1454,7 @@ class BilingualImeService : InputMethodService() {
     private fun applyLetterTints(probs: Map<Char, Double>) {
         val levels = HashMap<Char, Int>()
         for ((c, p) in probs) {
-            val level = (p * TINT_LEVELS).toInt().coerceIn(0, TINT_LEVELS)
+            val level = (p * KeyTint.LEVELS).toInt().coerceIn(0, KeyTint.LEVELS)
             if (p >= MIN_TINT_PROBABILITY) levels[c] = maxOf(1, level)
         }
         if (levels == keyTints) return
@@ -1468,24 +1470,29 @@ class BilingualImeService : InputMethodService() {
      * A fresh key background for a tint level (0 = plain). Built per key: copies made from a
      * shared code-built drawable lost their corner radius and inset on the phone (round keys).
      */
-    private fun keyBackground(level: Int): android.graphics.drawable.Drawable =
-        insetKey(if (level == 0) getDrawable(R.drawable.key_bg)!! else tintedKeyBackground(level))
+    private fun keyBackground(level: Int): android.graphics.drawable.Drawable = insetKey(
+        when {
+            level > 0 -> tintedKeyBackground(level)
+            fullKeyPage != KeyPage.LETTERS -> getDrawable(R.drawable.key_alt_bg)!! // leaf green pages (K-5)
+            else -> getDrawable(R.drawable.key_bg)!!
+        }
+    )
 
     /** A key background drawn inside its cell, leaving the gap between keys (3 px across, 4 px down). */
     private fun insetKey(d: android.graphics.drawable.Drawable): android.graphics.drawable.Drawable =
         android.graphics.drawable.InsetDrawable(d, KEY_GAP_X, KEY_GAP_Y, KEY_GAP_X, KEY_GAP_Y)
 
-    /** A letter key background blended towards the accent: level 1..[TINT_LEVELS]. */
+    /** A letter key background in a shade of the gold accent (K-7): level 1..[KeyTint.LEVELS]. */
     private fun tintedKeyBackground(level: Int): android.graphics.drawable.Drawable {
         val radius = 6 * resources.displayMetrics.density
-        val alpha = MAX_TINT * level / TINT_LEVELS
-        fun shape(base: Int) = android.graphics.drawable.GradientDrawable().apply {
+        fun shape(color: Int) = android.graphics.drawable.GradientDrawable().apply {
             cornerRadius = radius
-            setColor(androidx.core.graphics.ColorUtils.blendARGB(base, getColor(R.color.kb_accent), alpha))
+            setColor(color)
         }
+        val accent = getColor(R.color.kb_accent)
         return android.graphics.drawable.StateListDrawable().apply {
-            addState(intArrayOf(android.R.attr.state_pressed), shape(getColor(R.color.kb_key_pressed)))
-            addState(intArrayOf(), shape(getColor(R.color.kb_key_bg)))
+            addState(intArrayOf(android.R.attr.state_pressed), shape(accent))
+            addState(intArrayOf(), shape(KeyTint.shade(accent, level)))
         }
     }
 
@@ -2039,8 +2046,6 @@ class BilingualImeService : InputMethodService() {
         /** Keys drawn darker than letters. */
         private val MOD_KEYS = setOf("⇧", "⌫")
 
-        /** Next-letter tint: how many shades, the strongest blend towards the accent, the least probability shown. */
-        private const val TINT_LEVELS = 5
         const val KEY_GAP_X = 3
         const val KEY_GAP_Y = 4
         private const val SPACE_BOUNCE_MS = 150L
@@ -2055,7 +2060,8 @@ class BilingualImeService : InputMethodService() {
         /** Backspace slide: finger travel per extra word highlighted. */
         private const val BACKSPACE_SWIPE_STEP_DP = 40f
         private const val BACKSPACE_SWIPE_CHARS = 400
-        private const val MAX_TINT = 0.7f
+
+        /** Next-letter tint: the least probability shown (the shades are in [KeyTint]). */
         private const val MIN_TINT_PROBABILITY = 0.08
     }
 

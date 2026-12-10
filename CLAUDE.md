@@ -62,7 +62,8 @@ English/French Android keyboard with deterministic autocorrect. Target device: P
   the accent. Likely next letters get a key in a shade of the gold accent (darkened towards black, never mixed with grey: `KeyTint`). On the alternate pages only the character keys change colour, to a lighter grey (`kb_alt_key_bg`); Shift, Backspace and the bottom row don't. The usage log
   is off by default; a `•` after `EN`/`FR` on Space means the field is logged. ⇧ is a drawn
   arrow (`ic_shift_*`).
-- Settings has a "Try it" card with the typing test (`TypingTest.kt`).
+- Settings has a "Try it" card with the typing test (`TypingTest.kt`) and a "Test fields" card
+  with one field per kind of field (`TestFields.kt`).
 
 ## Corrections
 - Word engine in `engine/` (pure Kotlin, no Android): one weighted edit-distance trie search,

@@ -1,0 +1,90 @@
+package com.mirabelle.keyboard.engine
+
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+class AutoLanguageTest {
+
+    private val en = DeterministicPredictor().apply {
+        loadDictionary(
+            listOf(
+                WordEntry("the", 9800),
+                WordEntry("is", 9600),
+                WordEntry("weather", 6500),
+                WordEntry("tomorrow", 6000),
+                WordEntry("nice", 6200),
+                WordEntry("message", 6000),
+                WordEntry("on", 9300),
+                WordEntry("pour", 5000)
+            )
+        )
+    }
+    private val fr = DeterministicPredictor().apply {
+        loadDictionary(
+            listOf(
+                WordEntry("le", 9800),
+                WordEntry("est", 9600),
+                WordEntry("temps", 6600),
+                WordEntry("demain", 6300),
+                WordEntry("beau", 6000),
+                WordEntry("message", 6000),
+                WordEntry("on", 9300),
+                WordEntry("pour", 9000),
+                WordEntry("aujourd'hui", 6500),
+                WordEntry("école", 6000)
+            )
+        )
+    }
+    private val auto = AutoLanguage(en, fr)
+    private val centers = KeyGeometry.centers(KeyLayouts.QWERTY)
+
+    private fun pick(typed: String, before: String, base: Boolean = false) =
+        auto.suggest(typed, emptyList(), centers, AutoLanguage.recentWords(before), previous = null, baseFrench = base)
+
+    @Test
+    fun aWordOfOneLanguageGoesToThatLanguage() {
+        // Spec: K-16
+        assertTrue(pick("demain", "").french)
+        assertFalse(pick("tomorrow", "").french)
+        assertEquals(-1, pick("demain", "the weather is ").suggestions.spaceIndex)
+    }
+
+    @Test
+    fun aTypoGoesToTheLanguageWithTheBetterMatch() {
+        // Spec: K-16
+        val p = pick("demaim", "")
+        assertTrue(p.french)
+        assertEquals("demain", p.suggestions.spaceWord)
+        val q = pick("tomorrpw", "")
+        assertFalse(q.french)
+        assertEquals("tomorrow", q.suggestions.spaceWord)
+    }
+
+    @Test
+    fun aWordOfBothLanguagesFollowsTheSentence() {
+        // Spec: K-16
+        assertTrue(pick("message", "le temps est ").french)
+        assertFalse(pick("message", "the weather is ").french)
+        // No lean: the picked language.
+        assertTrue(pick("message", "", base = true).french)
+        assertFalse(pick("message", "", base = false).french)
+    }
+
+    @Test
+    fun theLeanOnlyCountsTheCurrentSentence() {
+        // Spec: K-16
+        assertEquals(listOf("the", "weather"), AutoLanguage.recentWords("le temps. the weather "))
+        assertEquals(emptyList<String>(), AutoLanguage.recentWords("le temps est beau.\n"))
+        assertEquals(1, auto.lean(listOf("le", "temps", "the")).compareTo(0))
+    }
+
+    @Test
+    fun frenchElisionIsKept() {
+        // Spec: K-16
+        val p = pick("l'ecole", "the ")
+        assertTrue(p.french)
+        assertEquals("l'école", p.suggestions.spaceWord)
+    }
+}

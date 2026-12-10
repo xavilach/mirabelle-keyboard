@@ -2,6 +2,7 @@ package com.mirabelle.keyboard
 
 import android.content.Context
 import androidx.annotation.RawRes
+import com.mirabelle.keyboard.engine.AutoLanguage
 import com.mirabelle.keyboard.engine.DeterministicPredictor
 import com.mirabelle.keyboard.engine.NextWordModel
 import com.mirabelle.keyboard.engine.Sequences
@@ -53,4 +54,7 @@ class DictionaryManager(private val context: Context) {
         }
 
     fun predictor(french: Boolean) = if (french) frPredictor else enPredictor
+
+    /** Auto language: one dictionary per word, chosen per word (K-16). */
+    val auto by lazy { AutoLanguage(enPredictor, frPredictor) }
 }

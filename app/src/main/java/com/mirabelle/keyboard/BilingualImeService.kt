@@ -24,6 +24,7 @@ import androidx.autofill.inline.UiVersions
 import androidx.autofill.inline.v1.InlineSuggestionUi
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowInsetsCompat
+import com.mirabelle.keyboard.engine.AutoLanguage
 import com.mirabelle.keyboard.engine.ContextAccents
 import com.mirabelle.keyboard.engine.DeterministicPredictor
 import com.mirabelle.keyboard.engine.KeyGeometry
@@ -85,6 +86,9 @@ class BilingualImeService : InputMethodService() {
     private var rawIndex = -1
     private var spaceAccepts = true
     private var haptics = true
+
+    /** Auto language (K-16): each word goes to the dictionary of its own language. */
+    private var autoLanguage = false
     private var showNextLetters = true
 
     /** Letter key buttons of the current page, for the next-letter highlight. */
@@ -248,6 +252,7 @@ class BilingualImeService : InputMethodService() {
         val prefs = getSharedPreferences(UsageLogger.PREFS, MODE_PRIVATE)
         spaceAccepts = prefs.getBoolean(KEY_SPACE_ACCEPTS, true)
         haptics = prefs.getBoolean(KEY_HAPTICS, true)
+        autoLanguage = prefs.getBoolean(KEY_AUTO_LANG, false)
         lastAutoAccept = null
         revertedWord = null
 
@@ -526,7 +531,11 @@ class BilingualImeService : InputMethodService() {
             btnSpace.text = "␣ ›$correction"
             btnSpace.setTextColor(getColor(R.color.kb_accent))
         } else {
-            val lang = if (isFrench) "FR" else "EN"
+            val lang = when {
+                autoLanguage -> if (isFrench) "FR+EN" else "EN+FR"
+                isFrench -> "FR"
+                else -> "EN"
+            }
             btnSpace.text = if (logger.active) "◂   $lang •   ▸" else "◂   $lang   ▸"
             btnSpace.setTextColor(getColor(R.color.kb_subtext))
         }
@@ -780,8 +789,8 @@ class BilingualImeService : InputMethodService() {
             return
         }
         val typed = composingWord.toString()
-        val french = isFrench
-        val predictor = dictionaryManager.predictor(french)
+        val baseFrench = isFrench
+        val auto = autoLanguage
         val before = if (isSensitiveField) null else cachedTextBeforeWord(typed)
         val centers = coordinateTracker.unitCenters() ?: KeyGeometry.centers(letterLayout())
         val units = if (touchHistory.size == typed.length) touchHistory.map { coordinateTracker.toUnits(it) } else emptyList()
@@ -789,7 +798,15 @@ class BilingualImeService : InputMethodService() {
         val wantTints = showNextLetters && !isSensitiveField && fullKeyPage == KeyPage.LETTERS
         engineExecutor.execute {
             val work = runCatching {
-                val result = predictor.suggest(typed, units, centers, elision = french, previous = previous)
+                val pick = if (auto) {
+                    val recent = before?.let { AutoLanguage.recentWords(it) } ?: emptyList()
+                    dictionaryManager.auto.suggest(typed, units, centers, recent, previous, baseFrench)
+                } else {
+                    null
+                }
+                val french = pick?.french ?: baseFrench
+                val predictor = dictionaryManager.predictor(french)
+                val result = pick?.suggestions ?: predictor.suggest(typed, units, centers, elision = french, previous = previous)
                 val contextFix = if (french && before != null) {
                     ContextAccents.pairFix(before, typed) { dictionaryManager.frPredictor.isWord(it) }
                 } else {
@@ -864,7 +881,12 @@ class BilingualImeService : InputMethodService() {
     private fun suggest(typed: String, touches: List<KeyTouch>): Suggestions {
         val centers = coordinateTracker.unitCenters() ?: KeyGeometry.centers(letterLayout())
         val units = if (touches.size == typed.length) touches.map { coordinateTracker.toUnits(it) } else emptyList()
-        val previous = if (isSensitiveField) null else textBeforeWord(typed)?.let { NextWordModel.contextOf(it, complete = it.length < 60) }
+        val before = if (isSensitiveField) null else textBeforeWord(typed)
+        val previous = before?.let { NextWordModel.contextOf(it, complete = it.length < 60) }
+        if (autoLanguage) {
+            val recent = before?.let { AutoLanguage.recentWords(it) } ?: emptyList()
+            return dictionaryManager.auto.suggest(typed, units, centers, recent, previous, isFrench).suggestions
+        }
         return dictionaryManager.predictor(isFrench).suggest(typed, units, centers, elision = isFrench, previous = previous)
     }
 
@@ -1562,7 +1584,7 @@ class BilingualImeService : InputMethodService() {
 
     /** French accents for the letter; none in English. */
     private fun alternatesFor(c: Char): String =
-        if (isFrench) KeyLayouts.ACCENTS_FR[c.lowercaseChar()] ?: "" else ""
+        if (isFrench || autoLanguage) KeyLayouts.ACCENTS_FR[c.lowercaseChar()] ?: "" else ""
 
     private fun scheduleLongPress(typed: Char, alternates: String, key: View, x: Float, y: Float) {
         cancelLongPress()
@@ -1658,6 +1680,7 @@ class BilingualImeService : InputMethodService() {
         fun check(label: String, on: Boolean) = if (on) "✓ $label" else label
         return listOf(
             MenuItem("lang", if (isFrench) "EN" else "FR"),
+            MenuItem("auto", check("auto", autoLanguage)),
             MenuItem("clip", "clip"),
             MenuItem("log", check("log", logger.enabledInSettings)),
             MenuItem(
@@ -1683,6 +1706,13 @@ class BilingualImeService : InputMethodService() {
                 showClipboardHistory()
             }
             "log" -> toggleLog()
+            "auto" -> {
+                autoLanguage = !autoLanguage
+                prefs.edit().putBoolean(KEY_AUTO_LANG, autoLanguage).apply()
+                renderQwertyRows() // accent hints follow (K-16)
+                updateLangLabel()
+                if (composingWord.isNotEmpty()) refreshWordSuggestions()
+            }
             "fixes" -> {
                 spaceAccepts = !spaceAccepts
                 prefs.edit().putBoolean(KEY_SPACE_ACCEPTS, spaceAccepts).apply()
@@ -1991,6 +2021,7 @@ class BilingualImeService : InputMethodService() {
         const val KEY_SPACE_ACCEPTS = "space_accepts_correction"
         private const val CHIP_SPACE_CHARS = 40
         const val KEY_HAPTICS = "haptics"
+        const val KEY_AUTO_LANG = "auto_language"
 
         /** Length in chars of the last user-perceived character of [text] (1 for plain text). */
         fun lastGraphemeLength(text: String): Int {

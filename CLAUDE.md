@@ -15,7 +15,9 @@ English/French Android keyboard with deterministic autocorrect. Target device: P
 
 ## Keyboard
 - One keyboard: `EN` = English + QWERTY, `FR` = French + AZERTY; Space shows which; the
-  mirabelle key's menu switches both. Tap or swipe on the same keys
+  mirabelle key's menu switches both. Its `auto` switch keeps the layout and sends each word to
+  the English or French dictionary, chosen per word (`engine/AutoLanguage.kt`); Space then shows
+  `◂ FR+EN ▸`. Tap or swipe on the same keys
   (`SwipeFrameLayout`). No other modes, no drawn pads.
 - Every key does one visible thing; no hidden zones. A two-word split is a chip only.
 - The keyboard has one fixed height (`@dimen/kb_body_height` plus the strip); nothing changes
@@ -39,7 +41,7 @@ English/French Android keyboard with deterministic autocorrect. Target device: P
   faces and the most used emoji (`KeyLayouts.EMOJI`).
 - The mirabelle key held: the keyboard greys out and a mirabelle tree (`engine/MenuTree.kt`,
   drawn by `HoldBubbles`) grows from the key, up and to the right: a trunk to a fork, branches
-  (`kb_branch`, wood, not an accent) ending in bubbles on arcs: the other language, clip, log, options › (fixes,
+  (`kb_branch`, wood, not an accent) ending in bubbles on arcs: the other language, auto, clip, log, options › (fixes,
   vibrate, tint, settings). Sliding onto a bubble highlights it and opens its children;
   lifting on a leaf does it, anywhere else nothing. Switches show ✓ while on.
 - Space shows `◂ EN ▸` / `◂ FR ▸` (with `•` when the field is logged), or `␣ ›word` when it will
@@ -100,7 +102,7 @@ English/French Android keyboard with deterministic autocorrect. Target device: P
   clipboard, emoji and autofill content never logged. Clipboard history is in memory only and
   skips sensitive clips.
 - Password-manager inline autofill (Bitwarden) must keep working.
-- English and French dictionaries stay separate.
+- English and French dictionaries stay separate; auto language picks one per word, never a blend.
 - Prediction under 2 ms per keystroke.
 
 ## Engineering

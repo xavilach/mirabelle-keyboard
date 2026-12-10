@@ -113,4 +113,11 @@ object TuningConfig {
 
     /** Bonus for the next item of a series in progress ("five six" -> seven), as a completion. */
     const val SERIES_BONUS = 5.0
+
+    // --- Auto language (K-16) ---
+    /** Score bonus (Zipf units) for the language the sentence leans to, when a word is in neither. */
+    const val AUTO_LANG_LEAN = 1.0
+
+    /** How many words of the sentence before decide its lean. */
+    const val AUTO_LANG_WORDS = 6
 }

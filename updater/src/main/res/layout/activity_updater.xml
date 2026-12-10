@@ -1,0 +1,85 @@
+<?xml version="1.0" encoding="utf-8"?>
+<ScrollView xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:fitsSystemWindows="true">
+
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:orientation="vertical"
+        android:padding="20dp">
+
+        <TextView
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:text="@string/app_name"
+            android:textColor="@color/kb_text"
+            android:textSize="24sp"
+            android:fontFamily="sans-serif-medium" />
+
+        <TextView
+            style="@style/CardText"
+            android:layout_marginTop="6dp"
+            android:text="@string/intro" />
+
+        <LinearLayout style="@style/Card">
+
+            <TextView
+                style="@style/CardTitle"
+                android:text="@string/keyboard_name" />
+
+            <TextView
+                android:id="@+id/keyboardVersions"
+                style="@style/CardText" />
+
+            <Button
+                android:id="@+id/installKeyboard"
+                style="@style/ActionButton"
+                android:visibility="gone" />
+        </LinearLayout>
+
+        <LinearLayout style="@style/Card">
+
+            <TextView
+                style="@style/CardTitle"
+                android:text="@string/updater_name" />
+
+            <TextView
+                android:id="@+id/updaterVersions"
+                style="@style/CardText" />
+
+            <Button
+                android:id="@+id/installUpdater"
+                style="@style/ActionButton"
+                android:visibility="gone" />
+        </LinearLayout>
+
+        <LinearLayout style="@style/Card">
+
+            <Switch
+                android:id="@+id/autoUpdate"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:minHeight="44dp"
+                android:text="@string/auto_update"
+                android:textColor="@color/kb_text"
+                android:textSize="17sp" />
+
+            <TextView
+                style="@style/CardText"
+                android:text="@string/auto_update_hint" />
+        </LinearLayout>
+
+        <Button
+            android:id="@+id/checkNow"
+            style="@style/ActionButton"
+            android:layout_marginTop="16dp"
+            android:text="@string/check_now" />
+
+        <TextView
+            android:id="@+id/status"
+            style="@style/CardText"
+            android:layout_marginTop="12dp" />
+    </LinearLayout>
+</ScrollView>

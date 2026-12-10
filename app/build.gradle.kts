@@ -10,8 +10,8 @@ android {
         applicationId = "com.mirabelle.keyboard"
         minSdk = 26
         targetSdk = 36
-        versionCode = 26
-        versionName = "1.17.0"
+        versionCode = 27
+        versionName = "1.17.1"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
@@ -103,7 +103,7 @@ dependencies {
     }
 }
 
-val ktlintSources = listOf("src/**/*.kt", "*.kts", "../*.kts")
+val ktlintSources = listOf("src/**/*.kt", "*.kts", "../*.kts", "../updater/src/**/*.kt", "../updater/*.kts")
 
 tasks.register<JavaExec>("ktlintCheck") {
     group = "verification"

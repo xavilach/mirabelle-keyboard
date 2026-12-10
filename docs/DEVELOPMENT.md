@@ -29,7 +29,8 @@ Do not commit the generated `res/raw` files: the repo keeps small seed files
 
 ## CI
 `.github/workflows/build-apk.yml` runs all of the above on every push and pull request and uploads
-`mirabelle-<version>` (the APK, `mirabelle-<version>.apk`) and `mirabelle-reports` (tests, coverage, lint).
+`mirabelle-<version>` (the keyboard APK, `mirabelle-<version>.apk`), `mirabelle-updater-<version>`
+(the updater APK) and `mirabelle-reports` (tests, coverage, lint).
 A second job runs Pitest on the engine and uploads `mirabelle-mutation`; both write their coverage
 and mutation tables to the run's summary page.
 
@@ -40,8 +41,10 @@ and mutation tables to the run's summary page.
   make a test fail. It runs on the seed dictionaries and leaves out `AutocorrectCorpusTest`, so
   rules are pinned by small tests on dictionaries made for them (`PredictorRulesTest`, `SwipeTest`).
   Survivors are listed per line in `app/build/reports/pitest/index.html`.
-A build on `main` also tags `v<version>` and publishes a GitHub release with the APK, unless
-that version is already released, so bump `versionName` for each build.
+A build on `main` also tags `v<version>` (the keyboard's version) and publishes a GitHub release
+with both APKs, unless that version is already released, so bump `versionName` in
+`app/build.gradle.kts` for each build, and in `updater/build.gradle.kts` when the updater changes:
+the updater installs whichever of the two is newer than the phone's.
 Robolectric's Android jars are cached between runs (Maven Central rate-limits their download).
 
 ## Changing behaviour

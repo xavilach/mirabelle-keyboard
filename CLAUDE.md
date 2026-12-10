@@ -98,7 +98,9 @@ English/French Android keyboard with deterministic autocorrect. Target device: P
 - Nothing is learnt on the phone.
 
 ## Privacy and platform
-- No `INTERNET` permission, no telemetry.
+- The keyboard has no `INTERNET` permission, no telemetry. The separate updater app (`updater/`,
+  `com.mirabelle.updater`) is the only part online: it reads this repo's latest GitHub release and
+  installs `mirabelle-<version>.apk` / `mirabelle-updater-<version>.apk` when newer, nothing else.
 - A crash is recorded in `crash.jsonl` on the phone even with the log off (exception types and
   code lines only, no messages); Settings shows the newest.
 - Usage log on the phone only; never in password, email, URL, number, phone or incognito fields;
@@ -118,4 +120,5 @@ English/French Android keyboard with deterministic autocorrect. Target device: P
   engine coverage below 95% lines / 85% branches, an engine mutation score (Pitest) below 80%,
   and Android lint errors. A new engine rule gets a test that would fail if the rule broke.
 - With each change also update `docs/FEATURES.md` (and `docs/USAGE_LOG.md` for new log events).
-  Bump `versionCode`/`versionName` in `app/build.gradle.kts`.
+  Bump `versionCode`/`versionName` in `app/build.gradle.kts` (and in `updater/build.gradle.kts`
+  when the updater changes).

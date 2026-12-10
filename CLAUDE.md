@@ -40,11 +40,11 @@ English/French Android keyboard with deterministic autocorrect. Target device: P
   (`KeyLayouts.toggleAlternate`, `nextAlternate`). The emoji page is a key page of common text
   faces and the most used emoji (`KeyLayouts.EMOJI`).
 - The mirabelle key held: the keyboard greys out and a mirabelle tree (`engine/MenuTree.kt`,
-  drawn by `HoldBubbles`) grows from the key: a tapering trunk up and to the right to a fork near
-  the middle, tapering branches (`kb_branch`, wood) with green leaves (`kb_leaf`; wood and leaves
-  are drawing, not accents) ending in bubbles spread evenly on a symmetric crown; children hang
-  below it on the right, the crown continued clockwise: the other language, auto, clip, log, options › (fixes,
-  vibrate, tint, settings). Sliding onto a bubble highlights it and opens its children;
+  drawn by `HoldBubbles`) grows from the key, only upwards and sideways: a tapering trunk up and
+  to the right to a fork in the middle, tapering branches (`kb_branch`, wood) with green leaves
+  (`kb_leaf`; wood and leaves are drawing, not accents) ending in bubbles spread evenly on a
+  symmetric crown: the other language, auto, options › (in the middle), clip, log; options'
+  children (fixes, vibrate, tint, settings) grow up and out from it on an outer crown. Sliding onto a bubble highlights it and opens its children;
   lifting on a leaf does it, anywhere else nothing. Switches show ✓ while on.
 - Space shows `◂ EN ▸` / `◂ FR ▸` (with `•` when the field is logged), or `␣ ›word` when it will
   correct. Space types on release; sliding left/right moves the cursor one character per step
@@ -54,9 +54,9 @@ English/French Android keyboard with deterministic autocorrect. Target device: P
 - Letters, comma and period act on press. Backspace deletes a whole emoji; held, it repeats,
   then deletes whole words; slid left, it highlights whole words back (one more per step, fewer
   when sliding back) and deletes them on release.
-- Look: dark only (keyboard and app), neutral greys, one mirabelle-gold accent and the leaf green of the icon (`kb_accent`,
+- Look: dark only (keyboard and app), neutral greys, one mirabelle-gold accent (`kb_accent`,
   #E9B730), sans-serif, rounded keys without outlines, darker modifier keys, Enter filled with
-  the accent. Likely next letters get a key in a shade of the gold accent (darkened towards black, never mixed with grey: `KeyTint`). The alternate pages' keys are leaf green (`kb_alt_key_bg`), so the page shows at a glance. The usage log
+  the accent. Likely next letters get a key in a shade of the gold accent (darkened towards black, never mixed with grey: `KeyTint`). On the alternate pages only the character keys change colour, to a lighter grey (`kb_alt_key_bg`); Shift, Backspace and the bottom row don't. The usage log
   is off by default; a `•` after `EN`/`FR` on Space means the field is logged. ⇧ is a drawn
   arrow (`ic_shift_*`).
 - Settings has a "Try it" card with the typing test (`TypingTest.kt`).

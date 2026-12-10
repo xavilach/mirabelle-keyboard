@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Keys of the alternate pages (123, #+=, emoji): leaf green, so the page shows at a glance. -->
+<!-- Character keys of the alternate pages (123, #+=, emoji): a lighter grey, so the page shows at a glance. -->
 <selector xmlns:android="http://schemas.android.com/apk/res/android">
     <item android:state_pressed="true">
         <shape android:shape="rectangle">

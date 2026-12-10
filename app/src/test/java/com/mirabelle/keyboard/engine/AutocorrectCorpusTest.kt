@@ -121,6 +121,7 @@ class AutocorrectCorpusTest {
             Case("refactor", "refactor", Expect.KEEP),
             Case("uppercase", "uppercase", Expect.KEEP),
             Case("qwerty", "qwerty", Expect.KEEP),
+            Case("gboard", "gboard", Expect.KEEP),
             Case("J'ai", "J'ai", Expect.KEEP),
             Case("i", "I", Expect.SPACE),
             Case("i'm", "I'm", Expect.SPACE)

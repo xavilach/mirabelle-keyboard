@@ -20,8 +20,9 @@ English/French Android keyboard with deterministic autocorrect. Target device: P
   `◂ FR+EN ▸`. Tap or swipe on the same keys
   (`SwipeFrameLayout`). No other modes, no drawn pads.
 - Every key does one visible thing; no hidden zones. A two-word split is a chip only.
-- The keyboard has one fixed height (`@dimen/kb_body_height` plus the strip); nothing changes
-  its size.
+- The keyboard has one fixed height (`@dimen/kb_body_height` plus the strip; lower on
+  short screens and in landscape); nothing changes its size. It must look right on 320–480dp-wide phones, any
+  density, both orientations (`ScreenSizesTest`, screenshots in the reports' `screens/`).
 - The strip: one row under the keys, 12dp above the system ⌄: suggestions while typing (or
   accents, selection chips, autofill) or the clipboard history; empty after a space (`‹`
   closes it). No buttons of its own, no digits, and no row is ever inserted between the strip
@@ -69,7 +70,7 @@ English/French Android keyboard with deterministic autocorrect. Target device: P
   strip and on Space). A `"typed"` chip keeps the raw typing. Backspace right after a Space
   correction restores the typed word. A setting turns Space corrections off.
 - Space never corrects a word of the other language (adding an apostrophe or accents is
-  allowed), never removes a typed apostrophe, and never picks a correction when another is
+  allowed), never removes a typed apostrophe, never drops the first letter typed, and never picks a correction when another is
   closer to the taps by more than `SPACE_COST_SLACK`. English `i`/`i'm` get `›I`/`›I'm`.
 - The engine runs off the main thread; Space applies only a correction shown for the word as
   typed. Keep per-keystroke main-thread work small.

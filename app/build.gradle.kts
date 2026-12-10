@@ -10,8 +10,8 @@ android {
         applicationId = "com.mirabelle.keyboard"
         minSdk = 26
         targetSdk = 36
-        versionCode = 25
-        versionName = "1.16.0"
+        versionCode = 26
+        versionName = "1.17.0"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
@@ -72,8 +72,11 @@ android {
         unitTests.isIncludeAndroidResources = true
         // Show the autocorrect corpus score (and any skipped test) in the CI log.
         unitTests.all {
+            // Robolectric with native graphics draws full-size screenshots (ScreenSizesTest).
+            it.maxHeapSize = "2g"
             it.testLogging {
                 events("passed", "skipped", "failed")
+                exceptionFormat = org.gradle.api.tasks.testing.logging.TestExceptionFormat.FULL
                 showStandardStreams = true
             }
         }

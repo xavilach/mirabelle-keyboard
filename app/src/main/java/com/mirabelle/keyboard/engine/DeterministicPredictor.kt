@@ -233,7 +233,7 @@ class DeterministicPredictor {
             val fix = Candidate(capital, Kind.CORRECTION, 0.0, (ranked.firstOrNull()?.score ?: 0.0) - 1.0)
             return Suggestions((listOf(fix) + ranked.filter { it.word != capital }).take(limit), 0, typedIsWord)
         }
-        val space = if (typedIsWord) -1 else spaceChoice(ranked, stem, foreign)
+        val space = if (typedIsWord) -1 else spaceChoice(ranked, typed, foreign)
         return Suggestions(ranked, space, typedIsWord)
     }
 
@@ -246,6 +246,7 @@ class DeterministicPredictor {
     }
 
     /** Index of the correction Space may apply: clearly best, close in length, within budget. */
+    /** [stem] is the whole token as typed, elision included, like the ranked words. */
     private fun spaceChoice(ranked: List<Candidate>, stem: String, foreign: Boolean): Int {
         val typedKey = stem.lettersKey()
         val typedLetters = typedKey.length

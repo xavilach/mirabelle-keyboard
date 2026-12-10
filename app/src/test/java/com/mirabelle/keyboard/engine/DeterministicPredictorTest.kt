@@ -117,6 +117,7 @@ class DeterministicPredictorTest {
         // Spec: W-2
         assertEquals("école", fr("ecole").spaceWord)
         assertEquals("l'école", fr("l'ecole").spaceWord)
+        assertEquals("qu'école", fr("qu'ecole").spaceWord)
     }
 
     @Test

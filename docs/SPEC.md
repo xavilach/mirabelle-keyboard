@@ -37,7 +37,7 @@ and prints which requirements no test checks yet.
 | ID | Requirement | Check |
 |---|---|---|
 | W-1 | Suggestions: corrections and completions from one weighted edit-distance search over the language's own dictionary (with auto language, the word's language, K-16); tap position sets the cost. | U, C |
-| W-2 | Accents and apostrophes are free: `ecole` → `école`, `jai` → `j'ai`, French elisions kept (`l'ecole` → `l'école`). | U, C |
+| W-2 | Accents and apostrophes are free: `ecole` → `école`, `jai` → `j'ai`, French elisions kept, Space included (`l'ecole` → `l'école`, `qu'ecole` → `qu'école`). | U, C |
 | W-3 | Space applies a correction only if the typed word is not a word, the correction is ±1 letter, beats the next by `SPACE_MARGIN`, and is shown on Space first. A dictionary word is never changed, except English `i` → `I`. A setting turns Space corrections off. | U, C (`AutocorrectCorpusTest`, KEEP cases) |
 | W-4 | Backspace right after a Space correction restores the typed word; a `"typed"` chip keeps the raw typing. | P |
 | W-5 | Splits (`ibtried` → `I tried`) and merges are chips only. | U |

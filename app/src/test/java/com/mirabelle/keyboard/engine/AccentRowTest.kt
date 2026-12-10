@@ -57,4 +57,51 @@ class AccentRowTest {
         r.move(140f, 60f)
         assertEquals("é", r.release())
     }
+
+    @Test
+    fun theRowTurnsLeftOnlyWhenTheAccentsDoNotFitOnTheRight() {
+        // Spec: K-6
+        // 5 cells of 40 from the letter's left edge: they fit up to cx = 220 on a 400 keyboard.
+        val fits = row(cx = 220f)
+        assertEquals(200f, fits.left, 0.01f)
+        assertEquals("e", fits.labels.first())
+        val turns = row(cx = 221f)
+        assertEquals("e", turns.labels.last())
+        assertEquals(41f, turns.left, 0.01f) // the letter's cell is under the finger: 221 - 20 + 40 - 200
+        assertEquals(241f, turns.right, 0.01f)
+        assertEquals(4, turns.highlighted)
+        assertEquals(listOf("ë", "ê", "è", "é", "e"), turns.labels)
+    }
+
+    @Test
+    fun theRowStaysOnTheKeyboard() {
+        // Spec: K-6
+        assertEquals(0f, row(cx = 10f).left, 0.01f) // would start at -10
+        val r = AccentRow(listOf("e", "é", "è", "ê", "ë"), 390f, 0f, cell = 40f, height = 50f, width = 400f)
+        assertEquals(200f, r.left, 0.01f) // would start at 210
+        assertEquals(400f, r.right, 0.01f)
+        // Wider than the keyboard: from the left edge.
+        assertEquals(0f, AccentRow(listOf("e", "é", "è"), 50f, 0f, cell = 40f, height = 50f, width = 100f).left, 0.01f)
+    }
+
+    @Test
+    fun theHighlightFollowsTheFingerUpToAKeyHeightAway() {
+        // Spec: K-6
+        val r = row(keyTop = 100f) // row from 50 to 100, height 50
+        assertEquals(50f, r.height, 0f)
+        r.move(85f, 0f) // exactly one key-height above the row: still in
+        assertEquals(0, r.highlighted)
+        r.move(125f, -0.5f)
+        assertNull(r.highlighted)
+        r.move(125f, 150f) // exactly one key-height below the row: still in
+        assertEquals(1, r.highlighted)
+        r.move(125f, 150.5f)
+        assertNull(r.highlighted)
+        r.move(-100f, 75f) // far left: the first cell
+        assertEquals(0, r.highlighted)
+        r.move(159.9f, 75f)
+        assertEquals(1, r.highlighted)
+        r.move(160f, 75f)
+        assertEquals(2, r.highlighted)
+    }
 }

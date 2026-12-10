@@ -83,7 +83,7 @@ What the keyboard does and where the code is. Paths are under
 | Settings | Enable/switch keyboard, Space fixes, vibration, key tint, typing test, usage log. | `SettingsActivity.kt` |
 | Typing test | On the settings screen: type the sentence, tap Done, get speed and errors. Logged. | `TypingTest.kt` |
 | Usage log | Taps, suggestions and commits, on the phone only. Share, save or copy from Settings. A crash is recorded (types and code lines only) and shown in Settings. | `UsageLogger.kt`, `docs/USAGE_LOG.md` |
-| Builds | CI builds dictionaries, runs checks and tests, and uploads `mirabelle-<version>.apk`. | `.github/workflows/build-apk.yml` |
+| Builds | CI builds dictionaries, runs checks and tests (coverage and mutation score of the engine), and uploads `mirabelle-<version>.apk`. | `.github/workflows/build-apk.yml`, `scripts/check_coverage.py`, `scripts/check_mutation.py` |
 
 ## How the engine ranks words
 

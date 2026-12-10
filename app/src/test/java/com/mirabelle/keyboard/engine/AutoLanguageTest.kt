@@ -87,4 +87,35 @@ class AutoLanguageTest {
         assertTrue(p.french)
         assertEquals("l'école", p.suggestions.spaceWord)
     }
+
+    @Test
+    fun theLeanCountsWordsOfOneLanguageOnly() {
+        // Spec: K-16
+        assertEquals(2, auto.lean(listOf("le", "temps")))
+        assertEquals(-2, auto.lean(listOf("the", "weather")))
+        assertEquals(0, auto.lean(listOf("message", "on", "xyz")))
+        assertEquals(1, auto.lean(listOf("l'école")))
+        assertEquals(listOf("b", "c", "d", "e", "f", "g"), AutoLanguage.recentWords("a b c d e f g"))
+        assertEquals(listOf("aujourd'hui"), AutoLanguage.recentWords("Bon! aujourd'hui"))
+    }
+
+    @Test
+    fun aTypoOfBothLanguagesFollowsTheLean() {
+        // Spec: K-16
+        // "messagr" is one slip from "message", which both have equally.
+        assertTrue(pick("messagr", "le temps est ").french)
+        assertFalse(pick("messagr", "the weather is ").french)
+        assertTrue(pick("messagr", "", base = true).french)
+        assertFalse(pick("messagr", "", base = false).french)
+        assertEquals("message", pick("messagr", "", base = true).suggestions.spaceWord)
+    }
+
+    @Test
+    fun aMuchBetterMatchBeatsTheLean() {
+        // Spec: K-16
+        // "pout": English has "pour" at 5000, French at 9000: French wins even in an English sentence.
+        val p = pick("pout", "the weather is ")
+        assertTrue(p.french)
+        assertEquals("pour", p.suggestions.words.first())
+    }
 }

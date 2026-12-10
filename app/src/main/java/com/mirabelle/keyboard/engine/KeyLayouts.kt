@@ -1,5 +1,8 @@
 package com.mirabelle.keyboard.engine
 
+/** The keyboard's pages, in the order a tap on the symbols key goes through them. */
+enum class KeyPage { LETTERS, SYMBOLS_123, SYMBOLS_MORE, EMOJI }
+
 object KeyLayouts {
 
     val QWERTY = listOf(
@@ -25,6 +28,24 @@ object KeyLayouts {
         listOf("€", "£", "¥", "^", "°", "=", "{", "}", "\\", "%"),
         listOf("123", "©", "®", "✓", "[", "]", "<", ">", "⌫")
     )
+
+    /** Common text faces, then the most used emoji. */
+    val EMOJI = listOf(
+        listOf(":)", ";)", ":D", ":(", ":P", ":/", ":O", "<3", "xD", "^^"),
+        listOf("😂", "❤️", "😊", "👍", "🙏", "😭", "😍", "🤔", "😅", "🎉"),
+        listOf("123", "😉", "🙂", "😢", "😎", "👌", "🔥", "✨", "⌫")
+    )
+
+    /** The page after [page]: letters → 123 → #+= → emoji → letters. */
+    fun nextPage(page: KeyPage): KeyPage = KeyPage.values()[(page.ordinal + 1) % KeyPage.values().size]
+
+    /** The rows of a symbol page; empty for letters, whose rows depend on the language. */
+    fun symbolRows(page: KeyPage): List<List<String>> = when (page) {
+        KeyPage.LETTERS -> emptyList()
+        KeyPage.SYMBOLS_123 -> SYMBOLS_123
+        KeyPage.SYMBOLS_MORE -> SYMBOLS_MORE
+        KeyPage.EMOJI -> EMOJI
+    }
 
     val NUMBER_ROW = listOf("1", "2", "3", "4", "5", "6", "7", "8", "9", "0")
 

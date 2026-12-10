@@ -14,34 +14,35 @@ English/French Android keyboard with deterministic autocorrect. Target device: P
   alias is read from the keystore. Never put a key, password or alias in the repo.
 
 ## Keyboard
-- One keyboard: `EN` = English + QWERTY, `FR` = French + AZERTY; Space shows which; holding the
-  mirabelle key and sliding up switches both. Tap or swipe on the same keys
+- One keyboard: `EN` = English + QWERTY, `FR` = French + AZERTY; Space shows which; the
+  mirabelle key's menu switches both. Tap or swipe on the same keys
   (`SwipeFrameLayout`). No other modes, no drawn pads.
 - Every key does one visible thing; no hidden zones. A two-word split is a chip only.
 - The keyboard has one fixed height (`@dimen/kb_body_height` plus the strip); nothing changes
-  its size. The emoji panel takes the strip's place while open.
+  its size.
 - The strip: one row under the keys, 12dp above the system ⌄: suggestions while typing (or
   accents, selection chips, autofill), next words after a space, or the clipboard history (`‹`
   closes it). No buttons of its own, no digits, and no row is ever inserted between the strip
   and the keys.
 - Gestures live only on keys that never start a swiped word (Space, Backspace, the symbols key),
-  and each is shown on the key or by the hold bubbles. Letters have tap, swipe and hold only;
+  and each is shown on the key or by the menu's bubbles. Letters have tap, swipe and hold only;
   Shift, comma and period only type.
 - No digits on letter keys. In French, accented letters show small in the key's top-right corner
   and long press offers them. French accents only (à â é è ê ë î ï ô œ ù û ç, `ACCENTS_FR`);
   English offers none.
-- Bottom row: symbols key (shows the mirabelle, small ☺ in its corner) `,` Space `.` Enter,
-  weights 1.5 / 1 / 5 / 1 / 1.5, just above the strip. ⇧ and ⌫ are 1.5 wide so key edges line
-  up. The symbols key held shows bubbles: ↑ the other language, ↗ emoji (also on release without
-  a slide), → clipboard history, ↓ usage log on/off. Emoji opens `EmojiPanel` over the body and
-  the strip: the mirabelle key (back to letters), ⌫ and Enter stay where they are; emoji in the
-  middle; categories fill the rest of the side columns and the strip's row.
+- Bottom row: symbols key `,` Space `.` Enter, weights 1.5 / 1 / 5 / 1 / 1.5, just above the
+  strip. ⇧ and ⌫ are 1.5 wide so key edges line up. The symbols key always shows the mirabelle
+  (small ⚙ in its corner), never a page name. A tap cycles the pages letters → `123` → `#+=` →
+  emoji → letters (`KeyLayouts.nextPage`); the emoji page is a key page of common text faces
+  and the most used emoji (`KeyLayouts.EMOJI`).
+- The mirabelle key held: the keyboard greys out and a menu tree (`engine/MenuTree.kt`, drawn by
+  `HoldBubbles`) opens on arcs round the key: the other language, clip, log, options › (fixes,
+  next, vibrate, tint, settings). Sliding onto a bubble highlights it and opens its children;
+  lifting on a leaf does it, anywhere else nothing. Switches show ✓ while on.
 - Space shows `◂ EN ▸` / `◂ FR ▸` (with `•` when the field is logged), or `␣ ›word` when it will
   correct. Space types on release; sliding left/right moves the cursor one character per step
   and types nothing. A Space within 150 ms of a Space that typed a space is a bounce and is
   ignored.
-- Hold, then slide: a key held still (`LONG_PRESS_MS`) shows its choices as bubbles around the
-  finger (`HoldBubbles`), the one pointed at filled gold, and a slide picks one on release.
 - Letter and bottom-row keys have no margins (the gap is an inset background): no dead zones.
 - Letters, comma and period act on press. Backspace deletes a whole emoji; held, it repeats,
   then deletes whole words; slid left, it highlights whole words back (one more per step, fewer

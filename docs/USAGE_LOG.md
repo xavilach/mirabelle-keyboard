@@ -9,7 +9,7 @@ Share (a `.txt` file, one JSON object per line), Save (file picker) or Copy (the
 - No internet permission. The log leaves the phone only when you export it.
 - Not recorded in password, email, URL, number or phone fields, or in incognito fields
   (`IME_FLAG_NO_PERSONALIZED_LEARNING`). Autofill chips, clipboard contents and emoji are not logged.
-- Off by default. Holding the mirabelle key and sliding down, or the Settings switch, turns it on or off; `log_on` and `log_off` mark the change. A `•` after `EN`/`FR` on Space means the field is logged.
+- Off by default. The mirabelle key's menu (log), or the Settings switch, turns it on or off; `log_on` and `log_off` mark the change. A `•` after `EN`/`FR` on Space means the field is logged.
 
 ## Events
 
@@ -39,7 +39,8 @@ Every line has `t` (epoch ms) and `e` (event).
 | `long_press` | `key` | Held a letter for its accents. |
 | `swipe` | `points`, `words`, `composing` | A swipe and its words. |
 | `edit` | `action` | Clipboard history opened (clipboard) or a clip pasted (clip_paste). |
-| `emoji_panel` | `open` | Emoji panel opened or closed. |
+| `page` | `page` | The mirabelle key moved to a page (letters, symbols_123, symbols_more, emoji). |
+| `menu` | `item` | A mirabelle menu item was picked (lang, clip, log, fixes, next, haptics, tint, app). |
 | `emoji` | | An emoji was typed (not which one). |
 | `space_after_chip` | | Space right after a chip; no second space typed. |
 | `sel` | `old`, `new`, `cand` | Cursor or selection moved. |

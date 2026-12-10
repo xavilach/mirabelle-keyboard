@@ -8,13 +8,13 @@ What the keyboard does and where the code is. Paths are under
 | Feature | Behaviour | Code |
 |---|---|---|
 | QWERTY / AZERTY | English uses QWERTY, French uses AZERTY. Rows are built in code. | `KeyLayouts.kt`, `renderQwertyRows()` |
-| `EN`/`FR` | Shown on Space (`◂ EN ▸`); hold the mirabelle key and slide up to switch language, dictionary and layout. A `•` after it means the field is logged (the log is off by default). | `setFrench()`, `refreshSpaceLabel()` |
+| `EN`/`FR` | Shown on Space (`◂ EN ▸`); the mirabelle key's menu switches language, dictionary and layout. A `•` after it means the field is logged (the log is off by default). | `setFrench()`, `refreshSpaceLabel()` |
 | Strip | Under the keys, the full width: suggestions while typing, next words after a space, or the clipboard history. | `keyboard_root.xml`, `renderChips()` |
 | Fixed height | The body is always 236dp, the strip 44dp. Nothing in the keyboard changes its size. | `dimens.xml` (`kb_body_height`) |
 | Bottom row | Symbols (the mirabelle) `,` Space `.` Enter, lined up with the keys above, with a 12dp gap under it for the system ⌄. | `layout_qwerty_azerty.xml` |
 | No dead zones | Keys fill their cells; the gap between keys is drawn, not empty. A tap between two keys goes to one of them. | `insetKey()`, `insetBottomRow()` |
-| Emoji | Hold the mirabelle key (it shows a small ☺ in its corner) and lift, or slide ↗. The panel covers the keys and the strip, so the keyboard keeps its height. The mirabelle key (back to letters), ⌫ and Enter stay where they are; the emoji grid is in the middle; categories fill the rest of the side columns (3 left, 2 right) and the strip's row (3). Recents stay on the phone and aren't logged. | `EmojiPanel.kt`, `showEmojiPanel()` |
-| Symbols | Tap the mirabelle key for the `123` page; `#+=` there for more. Tap it again for letters. | `KeyLayouts.SYMBOLS_123`, `SYMBOLS_MORE` |
+| Emoji | The fourth page of the mirabelle key's cycle: common text faces (`:) ;) :D …`) and the most used emoji, as keys. Never logged by name. | `KeyLayouts.EMOJI`, `commitEmoji()` |
+| Symbols | Tap the mirabelle key to cycle letters → `123` → `#+=` → emoji → letters. The key always shows the mirabelle. | `KeyLayouts.nextPage()`, `toggleSymbols()` |
 | Enter | Shows and does the field's action (Send, Search, Go, Next, Done) or a new line. | `enterLabel()`, `handleEnter()` |
 | Look | Dark greys, one mirabelle-gold accent, rounded keys. The symbols key shows the mirabelle in its colours. Dark only. | `colors.xml`, `styles.xml` |
 | Name and icon | Mirabelle (`com.mirabelle.keyboard`), with a mirabelle plum icon. | `strings.xml`, `drawable/ic_launcher_*` |
@@ -26,7 +26,7 @@ What the keyboard does and where the code is. Paths are under
 | Taps | Letters, comma and period type on press. Each tap's position goes to the engine in key units. | `onQwertyCharTouch()`, `KeyCoordinateTracker.kt` |
 | Space | Types on release. Slide left or right to move the cursor (one character per ~9dp); it shows `◂ EN ▸` or `◂ FR ▸`. A second press within 150 ms is ignored. | `attachSpace()` |
 | Swipe | Slide from a letter to swipe a word. The first match is typed, the rest are chips. | `SwipeFrameLayout.kt`, `predictSwipe()` |
-| Hold, then slide | A held key shows its choices as bubbles around the finger; the one the slide points at fills gold. Mirabelle key: ↑ other language, ↗ emoji (also on release without a slide), → clipboard history, ↓ usage log on/off. | `HoldBubbles.kt`, `attachHoldMenu()`, `attachSymbolsKey()` |
+| Mirabelle menu | Hold the mirabelle key: the keyboard greys out and bubbles open on an arc round it: other language, clip, log, options ›. Sliding onto options opens fixes, next, vibrate, tint, settings on an outer arc. Lift on a bubble to do it; elsewhere does nothing. Switches show ✓ while on. | `engine/MenuTree.kt`, `HoldBubbles.kt`, `attachSymbolsKey()`, `runMenu()` |
 | Shift | A drawn arrow: outline when off, filled gold for one capital, filled gold with a bar for caps lock. Tap for one capital, again for caps lock, again for off. Capital at sentence start when the field asks for it. No gestures. | `shiftState`, `updateAutoCaps()` |
 | Inside a word | With the cursor inside a word, the strip suggests for the whole word and a tap replaces it. Typing there types plainly (no Space correction on part of a word). | `suggestForWordAroundCursor()`, `letterAfterCursor()` |
 | Long press | Hints sit small in the key's top-right corner; the letter stays centred (`KeyButton`). In French, holding a letter offers its accents (à â é è ê ë î ï ô œ ù û ç). English has none. No flicks on letters: a slide from a letter is always a swipe. | `alternatesFor()`, `ACCENTS_FR` |
@@ -64,7 +64,7 @@ What the keyboard does and where the code is. Paths are under
 
 | Feature | Behaviour | Code |
 |---|---|---|
-| Clipboard strip | Hold the mirabelle key, slide right: up to 4 recent clips in the strip; a tap pastes one, `‹` closes it. Typing brings suggestions back. | `renderTools()`, `setToolPage()` |
+| Clipboard strip | Mirabelle menu → clip: up to 4 recent clips in the strip; a tap pastes one, `‹` closes it. Typing brings suggestions back. | `renderTools()`, `setToolPage()` |
 | Clipboard | Last 10 clips for an hour, in memory only. Skips sensitive clips; never logged. | `ClipboardHistory.kt` |
 
 ## Privacy

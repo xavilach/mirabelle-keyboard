@@ -14,20 +14,21 @@ and prints which requirements no test checks yet.
 
 | ID | Requirement | Check |
 |---|---|---|
-| K-1 | One keyboard: `EN` = English + QWERTY, `FR` = French + AZERTY; one action switches both. | U (`ImeStartTest`), P |
+| K-1 | One keyboard: `EN` = English + QWERTY, `FR` = French + AZERTY; one action switches both (the mirabelle key's menu, K-15). | U (`ImeStartTest`), P |
 | K-2 | Tap or swipe on the same keys; a slide that starts on a letter is always a swipe. The first swiped word is typed, the others are chips. Gestures only on keys that never start a swipe, each shown on the key or by bubbles. | U (`swipeFindsWordFromGesturePath`), P |
 | K-3 | Fixed body height (`kb_body_height`) plus the strip; nothing in the keyboard changes its size. | U (`inputViewWrapsItsContent`), P |
 | K-4 | One strip under the keys: suggestions / next words / clips, no buttons of its own, no digits; 12dp above the system ⌄. Space shows `EN`/`FR` and the log `•`. | P |
-| K-5 | Bottom row: symbols key (shows the mirabelle) `,` Space `.` Enter, just above the strip, key edges lined up with the row above. Hold the symbols key: ↑ other language, ↗ emoji (also on release without a slide), → clipboard, ↓ log on/off. Tap it for the `123` page (`#+=` from there). | P |
+| K-5 | Bottom row: symbols key `,` Space `.` Enter, just above the strip, key edges lined up with the row above. The symbols key always shows the mirabelle, never a page name; a tap cycles the pages letters → `123` → `#+=` → emoji → letters. | U (`KeyPagesTest`), P |
 | K-6 | Letters centred; hints in the top-right corner; long press offers them. Hints are French accents only (à â é è ê ë î ï ô œ ù û ç); EN has none. | P |
 | K-7 | Next-letter hint: key background tinted towards the accent by probability; visual only. | U |
-| K-8 | Emoji panel over the body and the strip (same total height; mirabelle key, ⌫ and Enter in their keyboard places; categories in the side columns and the strip's row), recents on the phone, never logged. Backspace deletes a whole emoji. | P |
+| K-8 | Emoji page: a key page like the symbol pages, at the same size, with the common text faces (`:) ;) :D :( :P :/ :O <3 xD ^^`) and the most used emoji. Backspace deletes a whole emoji. Which emoji is typed is never logged. | U (`KeyPagesTest`), P |
 | K-9 | Every key does one visible thing; a held key shows its slide choices as bubbles around the finger before any is picked. | R |
 | K-10 | No dead zones: a tap between keys goes to a key. | P |
 | K-11 | Space types on release; a slide sideways moves the cursor and types nothing; a second Space within 150 ms of one that typed a space is ignored. Shift, comma and period have no gestures. Slide left on Backspace: highlight words back (one per 40dp, fewer sliding back), delete on release; held, Backspace repeats, then deletes whole words. | P |
 | K-12 | Shift: tap for one capital, again for caps lock, again for off; a capital at sentence start when the field asks for it. | P |
 | K-13 | Enter shows and does the field's action (Send, Search, Go, Next, Done) or a new line. | P |
 | K-14 | Letters, comma and period act on press; a light vibration per key, which Settings can turn off. | P |
+| K-15 | Hold the mirabelle key: the keyboard greys out and a menu tree fills it, bubbles on an arc round the key. Sliding onto a bubble with children opens them on an outer arc; releasing on a leaf does it, anywhere else does nothing. Root: other language, clipboard, usage log, options. Options: Space fixes, next words, vibration, key tint, app settings. A switch shows ✓ while on; picking it turns it the other way. | U (`MenuTreeTest`), P |
 
 ## Words and corrections
 
@@ -61,7 +62,7 @@ and prints which requirements no test checks yet.
 | ID | Requirement | Check |
 |---|---|---|
 | P-1 | No `INTERNET` permission, no telemetry, nothing learnt on the phone. | L (manifest review) |
-| P-2 | Usage log off by default (hold the mirabelle key and slide down, or Settings, turns it on); on the phone only; clipboard, emoji and autofill content never logged. | P |
+| P-2 | Usage log off by default (the mirabelle key's menu, or Settings, turns it on); on the phone only; clipboard, emoji and autofill content never logged. | P |
 | P-3 | Password-manager inline autofill (Bitwarden) keeps working. | P |
 | P-4 | Dark theme only, one accent colour. | R |
 | P-5 | Password, email, URL, number and phone fields: no suggestions, no swipe, no log. Incognito fields: no log. | P |

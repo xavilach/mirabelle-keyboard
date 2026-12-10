@@ -1,8 +1,13 @@
 package com.mirabelle.keyboard
 
+import android.os.SystemClock
 import android.text.InputType
+import android.view.MotionEvent
 import android.view.View
+import android.view.ViewGroup
 import android.view.inputmethod.EditorInfo
+import android.widget.TextView
+import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -47,5 +52,35 @@ class ImeStartTest {
         )
         val heightDp = view.measuredHeight / density
         assertTrue("keyboard is $heightDp dp tall", heightDp in 250f..400f)
+    }
+
+    /** Given the 123 page, selecting another field keeps the 123 page. */
+    @Test
+    fun pageStaysInNextField() {
+        // Spec: K-5
+        val service = Robolectric.buildService(BilingualImeService::class.java).create().get()
+        val view = service.onCreateInputView()
+        val info = EditorInfo().apply {
+            inputType = InputType.TYPE_CLASS_TEXT
+            packageName = "com.example"
+        }
+        service.onStartInput(info, false)
+        service.onStartInputView(info, false)
+        val symbols = view.findViewById<View>(R.id.btnSymbols)
+        val t = SystemClock.uptimeMillis()
+        symbols.dispatchTouchEvent(MotionEvent.obtain(t, t, MotionEvent.ACTION_DOWN, 1f, 1f, 0))
+        symbols.dispatchTouchEvent(MotionEvent.obtain(t, t + 50, MotionEvent.ACTION_UP, 1f, 1f, 0))
+        assertEquals("1", firstKey(view))
+        service.onFinishInputView(true)
+        service.onFinishInput()
+        service.onStartInput(info, false)
+        service.onStartInputView(info, false)
+        assertEquals("1", firstKey(view))
+    }
+
+    private fun firstKey(view: View): String {
+        var v: View = view.findViewById<ViewGroup>(R.id.row1).getChildAt(0)
+        while (v is ViewGroup) v = v.getChildAt(0)
+        return (v as TextView).text.toString()
     }
 }

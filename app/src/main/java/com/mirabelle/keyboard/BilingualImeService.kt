@@ -255,7 +255,6 @@ class BilingualImeService : InputMethodService() {
         shiftState = 0
         setToolPage(ToolPage.OFF)
         updateAutoCaps(render = false)
-        fullKeyPage = KeyPage.LETTERS
         if (::btnSymbols.isInitialized) {
             updateSymbolsKey()
             btnEnter.text = enterLabel(info)

@@ -106,6 +106,8 @@ English/French Android keyboard with deterministic autocorrect. Target device: P
 - Spec → test → code. `docs/SPEC.md` is the source of truth: a change first adds or edits a
   requirement there, then a test that names it (`// Spec: W-3` as the first line of each
   `@Test`), then the code. Behaviour that only the phone can check is marked P in the spec.
+- Merge to `main` often: one pull request per build or small change, merged once CI is green.
+  Work never piles up on a long-lived branch; the next change starts from `main`.
 - CI fails on ruff, the spec trace check (`scripts/check_spec_trace.py`), ktlint, unit tests,
   engine coverage below 90% lines / 70% branches, and Android lint errors.
 - With each change also update `docs/FEATURES.md` (and `docs/USAGE_LOG.md` for new log events).

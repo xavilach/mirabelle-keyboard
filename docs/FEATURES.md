@@ -9,6 +9,7 @@ What the keyboard does and where the code is. Paths are under
 |---|---|---|
 | QWERTY / AZERTY | English uses QWERTY, French uses AZERTY. Rows are built in code. | `KeyLayouts.kt`, `renderQwertyRows()` |
 | `EN`/`FR` | Shown on Space (`◂ EN ▸`); the mirabelle key's menu switches language, dictionary and layout. A `•` after it means the field is logged (the log is off by default). | `setFrench()`, `refreshSpaceLabel()` |
+| Auto language | `auto` in the mirabelle menu: the layout stays, and each word goes to the English or the French dictionary, whichever has it, else whichever suggests better, leaning to the language of the sentence's last words. Space shows `◂ FR+EN ▸` (picked language first). French accents on held letters in both layouts. | `engine/AutoLanguage.kt`, `AUTO_LANG_LEAN`, `AUTO_LANG_WORDS` |
 | Strip | Under the keys, the full width: suggestions while typing, or the clipboard history. Empty after a space. | `keyboard_root.xml`, `renderChips()` |
 | Fixed height | The body is always 236dp, the strip 44dp. Nothing in the keyboard changes its size. | `dimens.xml` (`kb_body_height`) |
 | Bottom row | Symbols (the mirabelle) `,` Space `.` Enter, lined up with the keys above, with a 12dp gap under it for the system ⌄. | `layout_qwerty_azerty.xml` |
@@ -26,7 +27,7 @@ What the keyboard does and where the code is. Paths are under
 | Taps | Letters, comma and period type on press. Each tap's position goes to the engine in key units. | `onQwertyCharTouch()`, `KeyCoordinateTracker.kt` |
 | Space | Types on release. Slide left or right to move the cursor (one character per ~9dp); it shows `◂ EN ▸` or `◂ FR ▸`. A second press within 150 ms is ignored. | `attachSpace()` |
 | Swipe | Slide from a letter to swipe a word. The first match is typed, the rest are chips. | `SwipeFrameLayout.kt`, `predictSwipe()` |
-| Mirabelle menu | Hold the mirabelle key: the keyboard greys out and a mirabelle tree grows from the key, up and to the right: a trunk, a fork, and branches ending in bubbles on an arc (80° to 10°): other language, clip, log, options ›. Sliding onto options grows branches to fixes, vibrate, tint, settings further out. Lift on a bubble to do it; elsewhere does nothing. The bubble under the finger is gold like the fruit; switches show ✓ while on. Branches grow in over `MENU_GROW_MS` (220 ms). | `engine/MenuTree.kt`, `HoldBubbles.kt`, `attachSymbolsKey()`, `runMenu()` |
+| Mirabelle menu | Hold the mirabelle key: the keyboard greys out and a mirabelle tree grows from the key, up and to the right: a trunk, a fork, and branches ending in bubbles on an arc (80° to 10°): other language, auto, clip, log, options ›. Sliding onto options grows branches to fixes, vibrate, tint, settings further out. Lift on a bubble to do it; elsewhere does nothing. The bubble under the finger is gold like the fruit; switches show ✓ while on. Branches grow in over `MENU_GROW_MS` (220 ms). | `engine/MenuTree.kt`, `HoldBubbles.kt`, `attachSymbolsKey()`, `runMenu()` |
 | Shift | A drawn arrow: outline when off, filled gold for one capital, filled gold with a bar for caps lock. Tap for one capital, again for caps lock, again for off. Capital at sentence start when the field asks for it. No gestures. | `shiftState`, `updateAutoCaps()` |
 | Inside a word | With the cursor inside a word, the strip suggests for the whole word and a tap replaces it. Typing there types plainly (no Space correction on part of a word). | `suggestForWordAroundCursor()`, `letterAfterCursor()` |
 | Long press | Hints sit small in the key's top-right corner; the letter stays centred (`KeyButton`). In French, holding a letter greys the keyboard and grows a twig of accent bubbles from it (à â é è ê ë î ï ô œ ù û ç), above the key or, from the top row, below it; slide onto one and lift to replace the letter. English has none. No flicks on letters: a slide from a letter is always a swipe. | `alternatesFor()`, `showAlternates()`, `MenuTracker.accentArc()`, `ACCENTS_FR` |
@@ -58,7 +59,7 @@ What the keyboard does and where the code is. Paths are under
 | Context model | A second-order chain from Tatoeba (the last two words of the sentence or line) that only ranks corrections and completions while a word is typed. Nothing is offered after a space. | `engine/NextWordModel.kt`, `scripts/generate_bigrams.py` |
 | Context while typing | A word that often follows the previous one gets a small, capped boost. | `contextBonus()` |
 | No double space | Space right after a picked chip adds nothing; the chip already typed one. | `chipSpaceText` |
-| Dictionaries | ~40k English and ~60k French words from wordfreq, built in CI, with common misspellings removed. The two languages are never mixed. | `scripts/generate_dictionaries.py`, `DictionaryManager.kt` |
+| Dictionaries | ~40k English and ~60k French words from wordfreq, built in CI, with common misspellings removed. The two languages are never mixed: with auto language each word still uses one of them. | `scripts/generate_dictionaries.py`, `DictionaryManager.kt` |
 
 ## Clipboard
 

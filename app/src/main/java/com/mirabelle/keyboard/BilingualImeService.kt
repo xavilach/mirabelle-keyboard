@@ -2,6 +2,7 @@ package com.mirabelle.keyboard
 
 import android.annotation.SuppressLint
 import android.annotation.TargetApi
+import android.content.Intent
 import android.graphics.Typeface
 import android.inputmethodservice.InputMethodService
 import android.os.Build
@@ -27,7 +28,10 @@ import com.mirabelle.keyboard.engine.ContextAccents
 import com.mirabelle.keyboard.engine.DeterministicPredictor
 import com.mirabelle.keyboard.engine.KeyGeometry
 import com.mirabelle.keyboard.engine.KeyLayouts
+import com.mirabelle.keyboard.engine.KeyPage
 import com.mirabelle.keyboard.engine.KeyTouch
+import com.mirabelle.keyboard.engine.MenuItem
+import com.mirabelle.keyboard.engine.MenuTracker
 import com.mirabelle.keyboard.engine.NextWordModel
 import com.mirabelle.keyboard.engine.Suggestions
 import com.mirabelle.keyboard.engine.TuningConfig
@@ -49,8 +53,6 @@ import org.json.JSONObject
  */
 class BilingualImeService : InputMethodService() {
 
-    private enum class FullKeyPage { LETTERS, SYMBOLS_123, SYMBOLS_MORE }
-
     /** What the suggestion strip currently holds, which decides what a chip tap does. */
     private enum class StripMode { NONE, WORDS, SWIPE, PUNCTUATION, ALTERNATES, SELECTION, NEXT }
 
@@ -65,7 +67,7 @@ class BilingualImeService : InputMethodService() {
     private var toolPage = ToolPage.OFF
 
     private lateinit var letterArea: SwipeFrameLayout
-    private var fullKeyPage = FullKeyPage.LETTERS
+    private var fullKeyPage = KeyPage.LETTERS
     private var shiftState = 1 // 0 = lower, 1 = shift once, 2 = caps lock
     private var isSensitiveField = false
 
@@ -130,7 +132,6 @@ class BilingualImeService : InputMethodService() {
 
     private lateinit var rootView: View
     private lateinit var btnSymbols: KeyButton
-    private var emojiPanel: EmojiPanel? = null
     private lateinit var btnSpace: Button
     private lateinit var btnEnter: Button
     private lateinit var suggestionContainer: LinearLayout
@@ -193,23 +194,6 @@ class BilingualImeService : InputMethodService() {
         onPress(rootView.findViewById(R.id.btnComma)) { v -> tap(v); commitPunctuation(",") }
         onPress(rootView.findViewById(R.id.btnPeriod)) { v -> tap(v); commitPunctuation(".") }
 
-        // Emoji: the panel takes the place of the keys and the strip, at the same height.
-        val panel = EmojiPanel(
-            this,
-            recents = { emojiRecents() },
-            onEmoji = { commitEmoji(it) },
-            onBackspace = { deleteBeforeCursor() },
-            onEnter = { handleEnter() },
-            enterLabel = { enterLabel(currentInputEditorInfo) },
-            onClose = { showEmojiPanel(false) },
-            haptic = { tap(it) }
-        ).apply { visibility = View.GONE }
-        rootView.findViewById<ViewGroup>(R.id.keyboardBody).addView(
-            panel,
-            ViewGroup.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT)
-        )
-        emojiPanel = panel
-        // Emoji: hold the symbols key (its ☺ hint says so).
         updateSymbolsKey()
 
         updateLetterArea()
@@ -273,9 +257,8 @@ class BilingualImeService : InputMethodService() {
         shiftState = 0
         setToolPage(ToolPage.OFF)
         updateAutoCaps(render = false)
-        fullKeyPage = FullKeyPage.LETTERS
+        fullKeyPage = KeyPage.LETTERS
         if (::btnSymbols.isInitialized) {
-            showEmojiPanel(false)
             updateSymbolsKey()
             btnEnter.text = enterLabel(info)
             updateLangLabel()
@@ -436,7 +419,7 @@ class BilingualImeService : InputMethodService() {
         if (!::btnSpace.isInitialized) return
         updateLangLabel()
         btnEnter.text = enterLabel(currentInputEditorInfo)
-        fullKeyPage = FullKeyPage.LETTERS
+        fullKeyPage = KeyPage.LETTERS
         updateSymbolsKey()
         clearSuggestions()
         renderQwertyRows()
@@ -461,7 +444,7 @@ class BilingualImeService : InputMethodService() {
     private var shiftBeforeTap = 0
 
     private fun canStartSwipe(x: Float, y: Float): Boolean {
-        if (isSensitiveField || fullKeyPage != FullKeyPage.LETTERS) return false
+        if (isSensitiveField || fullKeyPage != KeyPage.LETTERS) return false
         return coordinateTracker.rects.values.any { r -> x >= r.left && x < r.left + r.width && y >= r.top && y < r.top + r.height }
     }
 
@@ -566,11 +549,7 @@ class BilingualImeService : InputMethodService() {
 
     @SuppressLint("ClickableViewAccessibility")
     private fun renderQwertyRows() {
-        val layoutRows = when (fullKeyPage) {
-            FullKeyPage.LETTERS -> letterLayout()
-            FullKeyPage.SYMBOLS_123 -> KeyLayouts.SYMBOLS_123
-            FullKeyPage.SYMBOLS_MORE -> KeyLayouts.SYMBOLS_MORE
-        }
+        val layoutRows = if (fullKeyPage == KeyPage.LETTERS) letterLayout() else KeyLayouts.symbolRows(fullKeyPage)
         val rowViews = listOf(row1, row2, row3)
         coordinateTracker.clear()
         letterButtons.clear()
@@ -608,10 +587,10 @@ class BilingualImeService : InputMethodService() {
                 val displayLabel = when (rawKey) {
                     "⇧" -> if (shiftState == 2) "⇪" else "⇧"
                     "⌫", "#+=", "123" -> rawKey
-                    else -> if (fullKeyPage == FullKeyPage.LETTERS && shiftState > 0) rawKey.uppercase() else rawKey
+                    else -> if (fullKeyPage == KeyPage.LETTERS && shiftState > 0) rawKey.uppercase() else rawKey
                 }
                 btn.text = displayLabel
-                if (fullKeyPage == FullKeyPage.LETTERS && rawKey.length == 1 && rawKey[0].isLetter()) {
+                if (fullKeyPage == KeyPage.LETTERS && rawKey.length == 1 && rawKey[0].isLetter()) {
                     // The letter stays centred; its long-press hint goes in the corner.
                     btn.cornerHint = alternatesFor(rawKey[0]).take(3)
                 }
@@ -622,7 +601,7 @@ class BilingualImeService : InputMethodService() {
                     btn.centerIcon = shiftIcon()
                 }
 
-                if (fullKeyPage == FullKeyPage.LETTERS && rawKey.length == 1 && rawKey[0].isLetter()) {
+                if (fullKeyPage == KeyPage.LETTERS && rawKey.length == 1 && rawKey[0].isLetter()) {
                     val lowerChar = rawKey[0].lowercaseChar()
                     coordinateTracker.registerKey(btn, lowerChar)
                     letterButtons[lowerChar] = btn
@@ -660,7 +639,10 @@ class BilingualImeService : InputMethodService() {
                 } else {
                     btn.setOnClickListener {
                         tap(it)
-                        logger.log("key") { put("key", rawKey); put("composing", composingWord.toString()) }
+                        // Emoji are never logged by name (P-2).
+                        if (fullKeyPage != KeyPage.EMOJI) {
+                            logger.log("key") { put("key", rawKey); put("composing", composingWord.toString()) }
+                        }
                         when (rawKey) {
                             "⇧" -> {
                                 shiftState = (shiftState + 1) % 3
@@ -668,21 +650,21 @@ class BilingualImeService : InputMethodService() {
                             }
                             "⌫" -> handleBackspace()
                             "#+=" -> {
-                                fullKeyPage = FullKeyPage.SYMBOLS_MORE
+                                fullKeyPage = KeyPage.SYMBOLS_MORE
                                 renderQwertyRows()
                             }
                             "123" -> {
-                                fullKeyPage = FullKeyPage.SYMBOLS_123
+                                fullKeyPage = KeyPage.SYMBOLS_123
                                 renderQwertyRows()
                             }
                             "'" -> {
-                                if (fullKeyPage == FullKeyPage.LETTERS) {
+                                if (fullKeyPage == KeyPage.LETTERS) {
                                     onQwertyCharTouch('\'', Float.NaN, Float.NaN)
                                 } else {
                                     commitPunctuation("'")
                                 }
                             }
-                            else -> commitPunctuation(rawKey)
+                            else -> if (fullKeyPage == KeyPage.EMOJI) commitEmoji(rawKey) else commitPunctuation(rawKey)
                         }
                     }
                 }
@@ -692,7 +674,7 @@ class BilingualImeService : InputMethodService() {
         }
         updateNextLetterHints()
         updateLetterArea()
-        if (fullKeyPage == FullKeyPage.LETTERS) {
+        if (fullKeyPage == KeyPage.LETTERS) {
             // Runs after every key's own post(), so all rectangles are known.
             row1.post { logLayout() }
         }
@@ -717,7 +699,7 @@ class BilingualImeService : InputMethodService() {
     private fun refreshShiftViews() {
         if (!::row1.isInitialized) return
         val shift = shiftButton
-        if (fullKeyPage != FullKeyPage.LETTERS || shift == null || letterButtons.isEmpty()) {
+        if (fullKeyPage != KeyPage.LETTERS || shift == null || letterButtons.isEmpty()) {
             renderQwertyRows()
             return
         }
@@ -788,7 +770,7 @@ class BilingualImeService : InputMethodService() {
         val centers = coordinateTracker.unitCenters() ?: KeyGeometry.centers(letterLayout())
         val units = if (touchHistory.size == typed.length) touchHistory.map { coordinateTracker.toUnits(it) } else emptyList()
         val previous = before?.let { NextWordModel.contextOf(it, complete = it.length < 60) }
-        val wantTints = showNextLetters && !isSensitiveField && fullKeyPage == FullKeyPage.LETTERS
+        val wantTints = showNextLetters && !isSensitiveField && fullKeyPage == KeyPage.LETTERS
         engineExecutor.execute {
             val work = runCatching {
                 val result = predictor.suggest(typed, units, centers, elision = french, previous = previous)
@@ -1351,28 +1333,22 @@ class BilingualImeService : InputMethodService() {
     }
 
     /**
-     * On the letters the symbols key shows the mirabelle (tap: symbols) with a small ☺ in its
-     * corner (long press: emoji); on a symbol page it shows "ABC".
+     * The symbols key always shows the mirabelle, never a page name; the small ⚙ in its corner
+     * says a hold opens the menu (K-5, K-15).
      */
     private fun updateSymbolsKey() {
-        if (fullKeyPage == FullKeyPage.LETTERS) {
-            btnSymbols.text = ""
-            btnSymbols.centerIcon = plumIcon
-            btnSymbols.cornerHint = "☺\uFE0E"
-        } else {
-            btnSymbols.text = "ABC"
-            btnSymbols.centerIcon = null
-            btnSymbols.cornerHint = ""
-        }
+        btnSymbols.text = ""
+        btnSymbols.centerIcon = plumIcon
+        btnSymbols.cornerHint = "⚙\uFE0E"
     }
 
-    /** The mirabelle key: symbols page, or back to letters. */
+    /** The mirabelle key: the next page, letters → 123 → #+= → emoji → letters. */
     private fun toggleSymbols() {
         commitActiveComposing("symbols")
-        fullKeyPage = if (fullKeyPage == FullKeyPage.LETTERS) FullKeyPage.SYMBOLS_123 else FullKeyPage.LETTERS
-        updateSymbolsKey()
+        fullKeyPage = KeyLayouts.nextPage(fullKeyPage)
         clearSuggestions()
         renderQwertyRows()
+        logger.log("page") { put("page", fullKeyPage.name.lowercase()) }
     }
 
     private val plumIcon by lazy {
@@ -1413,44 +1389,15 @@ class BilingualImeService : InputMethodService() {
         activeChipIndex = 0
     }
 
-    /** Shows the emoji panel in place of the keys and the strip (same height), or brings them back. */
-    private fun showEmojiPanel(show: Boolean) {
-        val panel = emojiPanel ?: return
-        if (show == (panel.visibility == View.VISIBLE)) return
-        rootView.findViewById<View>(R.id.qwertyContainer).visibility = if (show) View.INVISIBLE else View.VISIBLE
-        panel.visibility = if (show) View.VISIBLE else View.GONE
-        // The strip hides and the panel grows into its place: the keyboard keeps its height.
-        val strip = rootView.findViewById<View>(R.id.strip)
-        val divider = rootView.findViewById<View>(R.id.stripDivider)
-        strip.visibility = if (show) View.GONE else View.VISIBLE
-        divider.visibility = strip.visibility
-        val body = rootView.findViewById<View>(R.id.keyboardBody)
-        val bodyParams = body.layoutParams as ViewGroup.MarginLayoutParams
-        val stripParams = strip.layoutParams as ViewGroup.MarginLayoutParams
-        val baseHeight = resources.getDimensionPixelSize(R.dimen.kb_body_height)
-        bodyParams.height = if (show) baseHeight + stripParams.height + divider.layoutParams.height else baseHeight
-        bodyParams.bottomMargin = if (show) stripParams.bottomMargin else 0
-        body.layoutParams = bodyParams
-        clearSuggestions()
-        if (show) panel.open()
-        logger.log("emoji_panel") { put("open", show) }
-    }
-
     private fun commitEmoji(emoji: String) {
+        commitActiveComposing("emoji")
         spaceJustTyped = false
         chipSpaceText = null
         lastAutoAccept = null
         currentInputConnection?.commitText(emoji, 1)
-        // Recents stay on the phone; the log only notes that an emoji was typed, never which.
-        val prefs = getSharedPreferences(UsageLogger.PREFS, MODE_PRIVATE)
-        val list = (listOf(emoji) + emojiRecents().filter { it != emoji }).take(EMOJI_RECENTS)
-        prefs.edit().putString(KEY_EMOJI_RECENTS, list.joinToString(" ")).apply()
+        // The log only notes that an emoji was typed, never which.
         logger.log("emoji")
     }
-
-    private fun emojiRecents(): List<String> =
-        getSharedPreferences(UsageLogger.PREFS, MODE_PRIVATE).getString(KEY_EMOJI_RECENTS, "")
-            .orEmpty().split(' ').filter { it.isNotEmpty() }
 
     /**
      * Deletes the last character before the cursor, whole: an emoji made of several code points
@@ -1482,8 +1429,7 @@ class BilingualImeService : InputMethodService() {
             isSensitiveField ||
             composingWord.isNotEmpty() ||
             toolPage != ToolPage.OFF ||
-            fullKeyPage != FullKeyPage.LETTERS ||
-            emojiPanel?.visibility == View.VISIBLE
+            fullKeyPage != KeyPage.LETTERS
         ) {
             return emptyList()
         }
@@ -1510,7 +1456,7 @@ class BilingualImeService : InputMethodService() {
     private fun updateNextLetterHints() {
         val probs = if (!showNextLetters ||
             isSensitiveField ||
-            fullKeyPage != FullKeyPage.LETTERS ||
+            fullKeyPage != KeyPage.LETTERS ||
             composingWord.isEmpty()
         ) {
             emptyMap()
@@ -1708,56 +1654,97 @@ class BilingualImeService : InputMethodService() {
         android.widget.Toast.makeText(this, if (on) "Usage log on" else "Usage log off", android.widget.Toast.LENGTH_SHORT).show()
     }
 
-    // --- Hold, then swipe: a key held still shows its menu in the strip; the swipe picks ---
+    // --- The mirabelle key's menu: a tree of bubbles over the greyed keyboard (K-15) ---
 
-    /** Shows [choices] as bubbles around the finger at ([x], [y]) in [key]'s coordinates. */
-    private fun showHoldBubbles(key: View, x: Float, y: Float, choices: Map<Char, String>) {
-        if (haptics) rootView.performHapticFeedback(HapticFeedbackConstants.LONG_PRESS)
-        val bubbles = holdBubbles ?: return
-        val keyAt = IntArray(2)
-        val overlayAt = IntArray(2)
-        key.getLocationInWindow(keyAt)
-        bubbles.getLocationInWindow(overlayAt)
-        bubbles.show(keyAt[0] - overlayAt[0] + x, keyAt[1] - overlayAt[1] + y, choices)
+    /** The menu: the other language, clipboard, and switches marked ✓ when on. */
+    private fun menuTree(): List<MenuItem> {
+        fun check(label: String, on: Boolean) = if (on) "✓ $label" else label
+        return listOf(
+            MenuItem("lang", if (isFrench) "EN" else "FR"),
+            MenuItem("clip", "clip"),
+            MenuItem("log", check("log", logger.enabledInSettings)),
+            MenuItem(
+                "options",
+                "options ›",
+                listOf(
+                    MenuItem("fixes", check("fixes", spaceAccepts)),
+                    MenuItem("next", check("next", showNextWords)),
+                    MenuItem("haptics", check("vibrate", haptics)),
+                    MenuItem("tint", check("tint", showNextLetters)),
+                    MenuItem("app", "settings")
+                )
+            )
+        )
     }
 
-    /**
-     * Direction of a slide longer than [min] from a key at the bottom-left: 'u' up (or up-left),
-     * 'e' up-right, 'r' right, 'd' down (or down-right); null otherwise.
-     */
-    private fun directionFromCorner(dx: Float, dy: Float, min: Float): Char? {
-        if (kotlin.math.hypot(dx, dy) < min) return null
-        val angle = Math.toDegrees(kotlin.math.atan2(-dy.toDouble(), dx.toDouble()))
-        return when {
-            angle >= 67.5 -> 'u'
-            angle >= 22.5 -> 'e'
-            angle >= -22.5 -> 'r'
-            angle >= -112.5 -> 'd'
-            else -> null
+    private fun runMenu(item: MenuItem) {
+        logger.log("menu") { put("item", item.id) }
+        val prefs = getSharedPreferences(UsageLogger.PREFS, MODE_PRIVATE)
+        when (item.id) {
+            "lang" -> switchLanguage()
+            "clip" -> {
+                commitActiveComposing("clipboard")
+                showClipboardHistory()
+            }
+            "log" -> toggleLog()
+            "fixes" -> {
+                spaceAccepts = !spaceAccepts
+                prefs.edit().putBoolean(KEY_SPACE_ACCEPTS, spaceAccepts).apply()
+                if (composingWord.isNotEmpty()) refreshWordSuggestions()
+            }
+            "next" -> {
+                showNextWords = !showNextWords
+                prefs.edit().putBoolean(KEY_NEXT_WORDS, showNextWords).apply()
+                clearSuggestions()
+            }
+            "haptics" -> {
+                haptics = !haptics
+                prefs.edit().putBoolean(KEY_HAPTICS, haptics).apply()
+            }
+            "tint" -> {
+                showNextLetters = !showNextLetters
+                prefs.edit().putBoolean(KEY_NEXT_LETTERS, showNextLetters).apply()
+                updateNextLetterHints()
+            }
+            "app" -> startActivity(
+                Intent(this, SettingsActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+            )
         }
     }
 
     /**
-     * A key with a menu: a tap calls [onTap]; held still ([TuningConfig.LONG_PRESS_MS]), bubbles
-     * show [choices] round the finger and the slide's direction ([direction]) is picked on
-     * release ([onPick], null when released without a slide). A slide without holding does
-     * nothing.
+     * The mirabelle key: a tap goes to the next page (K-5); held still, the keyboard greys out
+     * and the menu tree opens round the finger. Sliding onto a bubble highlights it and opens
+     * its children; lifting on a leaf does it, anywhere else does nothing.
      */
     @SuppressLint("ClickableViewAccessibility")
-    private fun attachHoldMenu(
-        btn: View,
-        choices: () -> Map<Char, String>,
-        direction: (Float, Float, Float) -> Char?,
-        onTap: (View) -> Unit,
-        onPick: (View, Char?) -> Unit
-    ) {
-        val min = SPACE_SLIDE_SLOP_DP * resources.displayMetrics.density
+    private fun attachSymbolsKey(btn: View) {
+        val density = resources.displayMetrics.density
+        val slop = SPACE_SLIDE_SLOP_DP * density
         var downX = 0f
         var downY = 0f
-        var held = false
+        var tracker: MenuTracker? = null
+        val keyAt = IntArray(2)
+        val overlayAt = IntArray(2)
+        fun overlayPoint(x: Float, y: Float): Pair<Float, Float> =
+            (keyAt[0] - overlayAt[0] + x) to (keyAt[1] - overlayAt[1] + y)
         val hold = Runnable {
-            held = true
-            showHoldBubbles(btn, downX, downY, choices())
+            val overlay = holdBubbles ?: return@Runnable
+            btn.getLocationInWindow(keyAt)
+            overlay.getLocationInWindow(overlayAt)
+            val (cx, cy) = overlayPoint(downX, downY)
+            val t = MenuTracker(
+                menuTree(),
+                cx = cx,
+                cy = cy,
+                radii = listOf(MENU_INNER_DP * density, MENU_OUTER_DP * density),
+                width = overlay.width.toFloat(),
+                height = overlay.height.toFloat(),
+                hitRadius = MENU_HIT_DP * density
+            )
+            tracker = t
+            overlay.showMenu(t)
+            if (haptics) rootView.performHapticFeedback(HapticFeedbackConstants.LONG_PRESS)
         }
         btn.setOnTouchListener { view, event ->
             when (event.actionMasked) {
@@ -1765,70 +1752,38 @@ class BilingualImeService : InputMethodService() {
                     view.isPressed = true
                     downX = event.x
                     downY = event.y
-                    held = false
+                    tracker = null
                     tap(view)
                     longPressHandler.postDelayed(hold, TuningConfig.LONG_PRESS_MS)
                 }
                 MotionEvent.ACTION_MOVE -> {
-                    val dir = direction(event.x - downX, event.y - downY, min)
-                    if (held) {
-                        holdBubbles?.point(dir?.takeIf { it in choices() })
-                    } else if (dir != null) {
+                    val t = tracker
+                    if (t != null) {
+                        val (x, y) = overlayPoint(event.x, event.y)
+                        if (t.move(x, y)) {
+                            holdBubbles?.invalidate()
+                            if (t.highlighted != null) tap(view)
+                        }
+                    } else if (kotlin.math.hypot(event.x - downX, event.y - downY) > slop) {
                         longPressHandler.removeCallbacks(hold)
                     }
                 }
                 MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> {
                     view.isPressed = false
                     longPressHandler.removeCallbacks(hold)
+                    val t = tracker
+                    tracker = null
                     val up = event.actionMasked == MotionEvent.ACTION_UP
-                    val dir = direction(event.x - downX, event.y - downY, min)
-                    if (held) {
-                        held = false
-                        holdBubbles?.hide()
-                        if (up) onPick(view, dir)
-                    } else if (up && dir == null) {
-                        onTap(view)
+                    if (t != null) {
+                        holdBubbles?.hideMenu()
+                        if (up) t.release()?.let { runMenu(it) }
+                    } else if (up && kotlin.math.hypot(event.x - downX, event.y - downY) <= slop) {
+                        toggleSymbols()
                     }
                 }
             }
             true
         }
-    }
-
-    /**
-     * The mirabelle key: a tap opens the symbols (or goes back to letters); held, bubbles offer
-     * ↑ the other language, ↗ emoji, → clipboard history and ↓ usage log on/off. Released
-     * without a slide, it opens the emoji.
-     */
-    private fun attachSymbolsKey(btn: KeyButton) {
-        attachHoldMenu(
-            btn,
-            choices = {
-                mapOf(
-                    'u' to (if (isFrench) "EN" else "FR"),
-                    'e' to "☺",
-                    'r' to "clip",
-                    'd' to (if (logger.enabledInSettings) "log off" else "log on")
-                )
-            },
-            direction = ::directionFromCorner,
-            onTap = { toggleSymbols() },
-            onPick = { _, dir ->
-                when (dir) {
-                    null, 'e' -> {
-                        commitActiveComposing("emoji")
-                        showEmojiPanel(true)
-                    }
-                    'u' -> switchLanguage()
-                    'r' -> {
-                        commitActiveComposing("clipboard")
-                        logger.log("edit") { put("action", "clipboard") }
-                        showClipboardHistory()
-                    }
-                    'd' -> toggleLog()
-                }
-            }
-        )
     }
 
     // --- Cursor keys ---
@@ -2047,8 +2002,6 @@ class BilingualImeService : InputMethodService() {
         private const val CONTEXT_CHARS = 160
         private const val CHIP_SPACE_CHARS = 40
         const val KEY_HAPTICS = "haptics"
-        const val KEY_EMOJI_RECENTS = "emoji_recents"
-        const val EMOJI_RECENTS = 32
 
         /** Length in chars of the last user-perceived character of [text] (1 for plain text). */
         fun lastGraphemeLength(text: String): Int {
@@ -2076,6 +2029,11 @@ class BilingualImeService : InputMethodService() {
         private const val SPACE_BOUNCE_MS = 150L
         private const val SPACE_SLIDE_SLOP_DP = 14f
         private const val SPACE_SLIDE_STEP_DP = 9f
+
+        /** The mirabelle menu: radius of the root arc and of the children's arc, and a bubble's reach. */
+        private const val MENU_INNER_DP = 120f
+        private const val MENU_OUTER_DP = 215f
+        private const val MENU_HIT_DP = 36f
 
         /** Backspace slide: finger travel per extra word highlighted. */
         private const val BACKSPACE_SWIPE_STEP_DP = 40f

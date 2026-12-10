@@ -46,7 +46,7 @@
         </LinearLayout>
     </com.mirabelle.keyboard.SwipeFrameLayout>
 
-    <!-- Bottom row: symbols key (hold: language, emoji, clipboard, log; ABC on a symbol page), comma, Space (slide: move the cursor), period, Enter. -->
+    <!-- Bottom row: symbols key (tap: next page; hold: menu), comma, Space (slide: move the cursor), period, Enter. -->
     <LinearLayout
         android:id="@+id/row4"
         android:layout_width="match_parent"
@@ -60,7 +60,7 @@
             style="@style/QwertyModKey"
             android:layout_weight="1.5"
             android:layout_height="match_parent"
-            android:contentDescription="Symbols; long press for emoji" />
+            android:contentDescription="Next page; hold for the menu" />
 
         <Button
             android:id="@+id/btnComma"

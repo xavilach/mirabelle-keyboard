@@ -35,8 +35,9 @@ English/French Android keyboard with deterministic autocorrect. Target device: P
   (small ⚙ in its corner), never a page name. A tap cycles the pages letters → `123` → `#+=` →
   emoji → letters (`KeyLayouts.nextPage`); the emoji page is a key page of common text faces
   and the most used emoji (`KeyLayouts.EMOJI`).
-- The mirabelle key held: the keyboard greys out and a menu tree (`engine/MenuTree.kt`, drawn by
-  `HoldBubbles`) opens on arcs round the key: the other language, clip, log, options › (fixes,
+- The mirabelle key held: the keyboard greys out and a mirabelle tree (`engine/MenuTree.kt`,
+  drawn by `HoldBubbles`) grows from the key, up and to the right: a trunk to a fork, branches
+  (`kb_branch`, wood, not an accent) ending in bubbles on arcs: the other language, clip, log, options › (fixes,
   next, vibrate, tint, settings). Sliding onto a bubble highlights it and opens its children;
   lifting on a leaf does it, anywhere else nothing. Switches show ✓ while on.
 - Space shows `◂ EN ▸` / `◂ FR ▸` (with `•` when the field is logged), or `␣ ›word` when it will

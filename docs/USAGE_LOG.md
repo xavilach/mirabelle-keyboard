@@ -39,7 +39,7 @@ Every line has `t` (epoch ms) and `e` (event).
 | `long_press` | `key` | Held a letter for its accents. |
 | `swipe` | `points`, `words`, `composing` | A swipe and its words. |
 | `edit` | `action` | Clipboard history opened (clipboard) or a clip pasted (clip_paste). |
-| `page` | `page` | The mirabelle key moved to a page (letters, symbols_123, symbols_more, emoji). |
+| `page` | `page` | The mirabelle key or Shift moved to a page (letters, symbols_123, symbols_more, emoji). |
 | `menu` | `item` | A mirabelle menu item was picked (lang, clip, log, fixes, next, haptics, tint, app). |
 | `emoji` | | An emoji was typed (not which one). |
 | `space_after_chip` | | Space right after a chip; no second space typed. |

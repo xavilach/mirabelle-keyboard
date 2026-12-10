@@ -26,15 +26,16 @@ English/French Android keyboard with deterministic autocorrect. Target device: P
   and the keys.
 - Gestures live only on keys that never start a swiped word (Space, Backspace, the symbols key),
   and each is shown on the key or by the menu's bubbles. Letters have tap, swipe and hold only;
-  Shift, comma and period only type.
+  Shift (on the letters), comma and period only type.
 - No digits on letter keys. In French, accented letters show small in the key's top-right corner
   and long press offers them. French accents only (à â é è ê ë î ï ô œ ù û ç, `ACCENTS_FR`);
   English offers none.
 - Bottom row: symbols key `,` Space `.` Enter, weights 1.5 / 1 / 5 / 1 / 1.5, just above the
   strip. ⇧ and ⌫ are 1.5 wide so key edges line up. The symbols key always shows the mirabelle
-  (small ⚙ in its corner), never a page name. A tap cycles the pages letters → `123` → `#+=` →
-  emoji → letters (`KeyLayouts.nextPage`); the emoji page is a key page of common text faces
-  and the most used emoji (`KeyLayouts.EMOJI`).
+  (small ⚙ in its corner), never a page name. A tap switches letters ↔ the alternate pages
+  (opening on `123`); there Shift cycles `123` → `#+=` → emoji and shows the next page's name
+  (`KeyLayouts.toggleAlternate`, `nextAlternate`). The emoji page is a key page of common text
+  faces and the most used emoji (`KeyLayouts.EMOJI`).
 - The mirabelle key held: the keyboard greys out and a mirabelle tree (`engine/MenuTree.kt`,
   drawn by `HoldBubbles`) grows from the key, up and to the right: a trunk to a fork, branches
   (`kb_branch`, wood, not an accent) ending in bubbles on arcs: the other language, clip, log, options › (fixes,

@@ -7,15 +7,36 @@ import org.junit.Test
 class KeyPagesTest {
 
     @Test
-    fun symbolsKeyCyclesLettersNumbersSymbolsEmoji() {
+    fun symbolsKeySwitchesBetweenLettersAndTheAlternatePages() {
         // Spec: K-5
-        var page = KeyPage.LETTERS
+        assertEquals(KeyPage.SYMBOLS_123, KeyLayouts.toggleAlternate(KeyPage.LETTERS))
+        for (page in listOf(KeyPage.SYMBOLS_123, KeyPage.SYMBOLS_MORE, KeyPage.EMOJI)) {
+            assertEquals(KeyPage.LETTERS, KeyLayouts.toggleAlternate(page))
+        }
+    }
+
+    @Test
+    fun shiftCyclesTheAlternatePages() {
+        // Spec: K-5
+        var page = KeyPage.SYMBOLS_123
         val seen = ArrayList<KeyPage>()
-        repeat(4) {
-            page = KeyLayouts.nextPage(page)
+        repeat(3) {
+            page = KeyLayouts.nextAlternate(page)
             seen += page
         }
-        assertEquals(listOf(KeyPage.SYMBOLS_123, KeyPage.SYMBOLS_MORE, KeyPage.EMOJI, KeyPage.LETTERS), seen)
+        assertEquals(listOf(KeyPage.SYMBOLS_MORE, KeyPage.EMOJI, KeyPage.SYMBOLS_123), seen)
+        assertEquals(KeyPage.LETTERS, KeyLayouts.nextAlternate(KeyPage.LETTERS))
+    }
+
+    @Test
+    fun alternatePagesHaveShiftWhereTheLettersHaveIt() {
+        // Spec: K-5
+        for (page in listOf(KeyPage.SYMBOLS_123, KeyPage.SYMBOLS_MORE, KeyPage.EMOJI)) {
+            assertEquals("⇧", KeyLayouts.symbolRows(page).last().first())
+        }
+        assertEquals("#+=", KeyLayouts.pageName(KeyLayouts.nextAlternate(KeyPage.SYMBOLS_123)))
+        assertEquals("☺", KeyLayouts.pageName(KeyPage.EMOJI))
+        assertEquals("123", KeyLayouts.pageName(KeyPage.SYMBOLS_123))
     }
 
     @Test

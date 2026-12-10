@@ -571,7 +571,7 @@ class BilingualImeService : InputMethodService() {
                 val params = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.MATCH_PARENT).apply {
                     // 1.5 + 7 + 1.5 = 10 keys wide, so the edges line up with the row above and
                     // with the bottom row (123 1.5, comma 1, Space 5, period 1, Enter 1.5).
-                    weight = if (rawKey in setOf("⇧", "⌫", "#+=", "123")) 1.5f else 1.0f
+                    weight = if (rawKey in setOf("⇧", "⌫")) 1.5f else 1.0f
                 }
                 // No margins: each key's touch area fills its cell, so a tap in the visible gap
                 // between keys goes to the nearest key instead of nowhere. The gap is drawn by
@@ -579,14 +579,14 @@ class BilingualImeService : InputMethodService() {
                 btn.layoutParams = params
                 if (rawKey in MOD_KEYS) {
                     btn.background = insetKey(getDrawable(R.drawable.key_mod_bg)!!)
-                    btn.textSize = if (rawKey == "⇧" || rawKey == "⌫") 26f else 16f
+                    btn.textSize = 26f
                 } else {
                     btn.background = keyBackground(0)
                 }
 
                 val displayLabel = when (rawKey) {
                     "⇧" -> if (shiftState == 2) "⇪" else "⇧"
-                    "⌫", "#+=", "123" -> rawKey
+                    "⌫" -> rawKey
                     else -> if (fullKeyPage == KeyPage.LETTERS && shiftState > 0) rawKey.uppercase() else rawKey
                 }
                 btn.text = displayLabel
@@ -594,7 +594,11 @@ class BilingualImeService : InputMethodService() {
                     // The letter stays centred; its long-press hint goes in the corner.
                     btn.cornerHint = alternatesFor(rawKey[0]).take(3)
                 }
-                if (rawKey == "⇧") {
+                if (rawKey == "⇧" && fullKeyPage != KeyPage.LETTERS) {
+                    // On an alternate page Shift names the page it leads to (K-5).
+                    btn.text = KeyLayouts.pageName(KeyLayouts.nextAlternate(fullKeyPage))
+                    btn.textSize = 16f
+                } else if (rawKey == "⇧") {
                     shiftButton = btn
                     btn.text = ""
                     btn.iconScale = 0.55f
@@ -644,19 +648,15 @@ class BilingualImeService : InputMethodService() {
                             logger.log("key") { put("key", rawKey); put("composing", composingWord.toString()) }
                         }
                         when (rawKey) {
-                            "⇧" -> {
+                            "⇧" -> if (fullKeyPage == KeyPage.LETTERS) {
                                 shiftState = (shiftState + 1) % 3
                                 refreshShiftViews()
+                            } else {
+                                fullKeyPage = KeyLayouts.nextAlternate(fullKeyPage)
+                                renderQwertyRows()
+                                logger.log("page") { put("page", fullKeyPage.name.lowercase()) }
                             }
                             "⌫" -> handleBackspace()
-                            "#+=" -> {
-                                fullKeyPage = KeyPage.SYMBOLS_MORE
-                                renderQwertyRows()
-                            }
-                            "123" -> {
-                                fullKeyPage = KeyPage.SYMBOLS_123
-                                renderQwertyRows()
-                            }
                             "'" -> {
                                 if (fullKeyPage == KeyPage.LETTERS) {
                                     onQwertyCharTouch('\'', Float.NaN, Float.NaN)
@@ -1342,10 +1342,10 @@ class BilingualImeService : InputMethodService() {
         btnSymbols.cornerHint = "⚙\uFE0E"
     }
 
-    /** The mirabelle key: the next page, letters → 123 → #+= → emoji → letters. */
+    /** The mirabelle key: letters ↔ the alternate pages (Shift cycles those, K-5). */
     private fun toggleSymbols() {
         commitActiveComposing("symbols")
-        fullKeyPage = KeyLayouts.nextPage(fullKeyPage)
+        fullKeyPage = KeyLayouts.toggleAlternate(fullKeyPage)
         clearSuggestions()
         renderQwertyRows()
         logger.log("page") { put("page", fullKeyPage.name.lowercase()) }
@@ -2020,7 +2020,7 @@ class BilingualImeService : InputMethodService() {
         private val NO_SPACE_BEFORE_EN = setOf("?", "!", ":", ";")
 
         /** Keys drawn darker than letters. */
-        private val MOD_KEYS = setOf("⇧", "⌫", "#+=", "123", "ABC")
+        private val MOD_KEYS = setOf("⇧", "⌫")
 
         /** Next-letter tint: how many shades, the strongest blend towards the accent, the least probability shown. */
         private const val TINT_LEVELS = 5

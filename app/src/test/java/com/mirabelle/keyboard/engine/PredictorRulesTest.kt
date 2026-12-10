@@ -288,4 +288,31 @@ class PredictorRulesTest {
         assertEquals(listOf("I", "am"), p.predictNext(listOf("<s>"), 2))
         assertEquals(listOf("I", "am"), p.predictNext(listOf("<s>"), 3)) // "ecole" is not how the dictionary spells it
     }
+
+    @Test
+    fun theSplitWithTheCommonerRarerWordWins() {
+        // Spec: W-5
+        // "nowhere": "no where" (rarer word 8000) or "now here" (8500).
+        val s = dict("no" to 9000, "where" to 8000, "now" to 9000, "here" to 8500).en("nowhere")
+        val splits = s.candidates.filter { it.kind == Kind.SPLIT }
+        assertEquals(listOf("now here"), splits.map { it.word })
+        assertEquals(TuningConfig.COST_WEIGHT * TuningConfig.SPLIT_COST - 8.5, splits.single().score, 1e-9)
+    }
+
+    @Test
+    fun scoresAddCostAndFrequency() {
+        // Spec: W-1
+        val p = dict("tomorrow" to 9000)
+        // A completion: its penalty plus one per letter still to type.
+        val completion = p.en("tom").candidates.single()
+        assertEquals(Kind.COMPLETION, completion.kind)
+        val weighted = TuningConfig.COMPLETION_PENALTY + 5 * TuningConfig.COMPLETION_LETTER_PENALTY
+        assertEquals(TuningConfig.COST_WEIGHT * weighted - 9.0, completion.score, 1e-9)
+        // A correction: its cost alone.
+        val correction = p.en("tomorroe").candidates.single()
+        assertEquals(TuningConfig.COST_WEIGHT * correction.cost - 9.0, correction.score, 1e-9)
+        // A typed accent the word lacks costs ACCENT_MISMATCH per letter.
+        val accents = dict("cote" to 6000).fr("côtè").candidates.single()
+        assertEquals(2 * TuningConfig.ACCENT_MISMATCH, accents.cost, 1e-9)
+    }
 }

@@ -77,4 +77,20 @@ class SwipeTest {
         val bigPath = path("heap").map { (it.first * 100f) to (it.second * 100f) }
         assertEquals("heap", p.predictSwipe(bigPath, big, 100f).first())
     }
+
+    @Test
+    fun onlyWordsStartingAndEndingNearTheFingerAreTried() {
+        // Spec: K-2
+        // Same last letter, other first letters: never offered for a swipe from h.
+        val q = DeterministicPredictor().apply {
+            loadDictionary(listOf("help", "map", "zap", "lap", "pop", "atop").map { WordEntry(it, 9000) } + WordEntry("hip", 1000))
+        }
+        val found = q.predictSwipe(path("hip"), centers, 1f)
+        assertEquals(listOf("hip"), found.filter { it != "help" })
+        // Same first letter, other last letters: not tried either.
+        val r = DeterministicPredictor().apply {
+            loadDictionary(listOf("hiz", "hiq", "hia").map { WordEntry(it, 9000) } + WordEntry("hip", 1000))
+        }
+        assertEquals(listOf("hip"), r.predictSwipe(path("hip"), centers, 1f))
+    }
 }

@@ -10,6 +10,10 @@ class KeyPagesTest {
     fun symbolsKeySwitchesBetweenLettersAndTheAlternatePages() {
         // Spec: K-5
         assertEquals(KeyPage.SYMBOLS_123, KeyLayouts.toggleAlternate(KeyPage.LETTERS))
+        for (page in KeyPage.entries) {
+            assertEquals(KeyPage.SYMBOLS_123, KeyLayouts.pageForField(numeric = true, textPage = page))
+            assertEquals(page, KeyLayouts.pageForField(numeric = false, textPage = page))
+        }
         for (page in listOf(KeyPage.SYMBOLS_123, KeyPage.SYMBOLS_MORE, KeyPage.EMOJI)) {
             assertEquals(KeyPage.LETTERS, KeyLayouts.toggleAlternate(page))
         }

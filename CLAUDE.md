@@ -40,6 +40,8 @@ English/French Android keyboard with deterministic autocorrect. Target device: P
   (opening on `123`); there Shift cycles `123` → `#+=` → emoji and shows the next page's name
   (`KeyLayouts.toggleAlternate`, `nextAlternate`). The emoji page is a key page of common text
   faces and the most used emoji (`KeyLayouts.EMOJI`).
+  Number, phone and date fields open on `123`; other fields on the page last used in a text
+  field (`KeyLayouts.pageForField`).
 - The mirabelle key held: the keyboard greys out and a mirabelle tree (`engine/MenuTree.kt`,
   drawn by `HoldBubbles`) grows from the key, only upwards and sideways: a tapering trunk up and
   to the right to a fork in the middle, tapering branches (`kb_branch`, wood) with green leaves

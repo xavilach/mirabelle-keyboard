@@ -71,6 +71,12 @@ class BilingualImeService : InputMethodService() {
 
     private lateinit var letterArea: SwipeFrameLayout
     private var fullKeyPage = KeyPage.LETTERS
+
+    /** The field is a number, phone or date field: it opens on `123` (K-5). */
+    private var numericField = false
+
+    /** The page last used in a text field, where the next text field opens (K-5). */
+    private var textPage = KeyPage.LETTERS
     private var shiftState = 1 // 0 = lower, 1 = shift once, 2 = caps lock
     private var isSensitiveField = false
 
@@ -227,6 +233,15 @@ class BilingualImeService : InputMethodService() {
 
         val inputClass = (info?.inputType ?: 0) and InputType.TYPE_MASK_CLASS
         val variation = (info?.inputType ?: 0) and InputType.TYPE_MASK_VARIATION
+        // A new field opens on 123 if it takes numbers, else on the last text page (K-5);
+        // a restart of the same field keeps the page shown.
+        if (!restarting) {
+            if (!numericField) textPage = fullKeyPage
+            numericField = inputClass == InputType.TYPE_CLASS_NUMBER ||
+                inputClass == InputType.TYPE_CLASS_PHONE ||
+                inputClass == InputType.TYPE_CLASS_DATETIME
+            fullKeyPage = KeyLayouts.pageForField(numericField, textPage)
+        }
         isSensitiveField = inputClass == InputType.TYPE_CLASS_NUMBER ||
             inputClass == InputType.TYPE_CLASS_PHONE ||
             (

@@ -64,5 +64,7 @@ class ReleasesTest {
         assertEquals("1.2.0", Releases.versionOf("mirabelle-updater-1.2.0.apk", Releases.UPDATER_PREFIX))
         assertNull(Releases.versionOf("mirabelle-1.18.0.apk", Releases.UPDATER_PREFIX))
         assertNull(Releases.versionOf("mirabelle-1.18.0.zip", Releases.KEYBOARD_PREFIX))
+        // The debug build is released too, but never installed by the updater.
+        assertNull(Releases.versionOf("mirabelle-1.18.0-debug.apk", Releases.KEYBOARD_PREFIX))
     }
 }

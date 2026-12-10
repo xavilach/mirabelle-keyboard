@@ -28,7 +28,7 @@ and prints which requirements no test checks yet.
 | K-12 | Shift on the letters: tap for one capital, again for caps lock, again for off; a capital at sentence start when the field asks for it. | P |
 | K-13 | Enter shows and does the field's action (Send, Search, Go, Next, Done) or a new line. | P |
 | K-14 | Letters, comma and period act on press; a light vibration per key, which Settings can turn off. | P |
-| K-15 | Hold the mirabelle key: the keyboard greys out and a mirabelle tree grows from the key, up and to the right: a trunk to a fork, then branches that end in bubbles on an arc (80° to 10° from the key). Sliding onto a bubble with children grows branches from it to its children on an outer arc; releasing on a leaf does it, anywhere else does nothing. Branches grow in over `MENU_GROW_MS`. Root: other language, clipboard, usage log, options. Options: Space fixes, next words, vibration, key tint, app settings. A switch shows ✓ while on; picking it turns it the other way. | U (`MenuTreeTest`), P |
+| K-15 | Hold the mirabelle key: the keyboard greys out and a mirabelle tree grows from the key, up and to the right: a trunk to a fork, then branches that end in bubbles on an arc (80° to 10° from the key). Sliding onto a bubble with children grows branches from it to its children on an outer arc; releasing on a leaf does it, anywhere else does nothing. Branches grow in over `MENU_GROW_MS`; once grown, every bubble shows its label. Root: other language, clipboard, usage log, options. Options: Space fixes, next words, vibration, key tint, app settings. A switch shows ✓ while on; picking it turns it the other way. | U (`MenuTreeTest`), P |
 
 ## Words and corrections
 

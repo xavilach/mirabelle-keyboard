@@ -97,5 +97,22 @@ class MenuTracker(
 
         /** How far out the trunk forks, as a share of the root's radius. */
         const val FORK_SHARE = 0.4
+
+        /** Share of the root's growing time spent on the trunk. */
+        const val TRUNK_SHARE = 0.35f
+
+        /** How far a level's branches have grown when the level as a whole is at [p] (0..1). */
+        fun branchProgress(p: Float, root: Boolean): Float =
+            if (root) ((p - TRUNK_SHARE) / (1f - TRUNK_SHARE)).coerceIn(0f, 1f) else p.coerceIn(0f, 1f)
+
+        /**
+         * A bubble's size (0..1) at level progress [p]: it grows over the last 40% of its branch.
+         * Exactly 1 once grown, so the label, drawn at full size only, always shows.
+         */
+        fun bubbleScale(p: Float, root: Boolean): Float {
+            val shown = branchProgress(p, root)
+            val s = ((shown - 0.6f) / 0.4f).coerceIn(0f, 1f)
+            return if (s > 0.98f) 1f else s
+        }
     }
 }

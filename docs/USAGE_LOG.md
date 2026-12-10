@@ -27,7 +27,7 @@ Every line has `t` (epoch ms) and `e` (event).
 | `space_key` | `x` (0–1 across Space), `y` (0 = top), `bounce` | A Space tap. `bounce` = ignored second press. |
 | `space_slide` | `chars` | Cursor moved by sliding on Space (negative = left). |
 | `engine` | `typed`, `space`, `cands` (`word:kind:cost`) | What the engine returned for a keystroke. |
-| `shown` | `mode`, `typed`, `words` | Chips shown. `mode` = words, swipe, alternates, selection or next. |
+| `shown` | `mode`, `typed`, `words` | Chips shown. `mode` = words, swipe, alternates or selection. |
 | `pick` | `via` (chip / keep_typed), `chosen`, `typed`, `shown` | A chip was tapped. |
 | `commit` | `via`, `text`, `typed`, `shown` | A word was committed. `space_accept` / `punct_accept`: the fix shown on Space was applied. |
 | `undo_accept` | `corrected`, `typed` | Backspace undid a Space fix. |
@@ -40,7 +40,7 @@ Every line has `t` (epoch ms) and `e` (event).
 | `swipe` | `points`, `words`, `composing` | A swipe and its words. |
 | `edit` | `action` | Clipboard history opened (clipboard) or a clip pasted (clip_paste). |
 | `page` | `page` | The mirabelle key or Shift moved to a page (letters, symbols_123, symbols_more, emoji). |
-| `menu` | `item` | A mirabelle menu item was picked (lang, clip, log, fixes, next, haptics, tint, app). |
+| `menu` | `item` | A mirabelle menu item was picked (lang, clip, log, fixes, haptics, tint, app). |
 | `emoji` | | An emoji was typed (not which one). |
 | `space_after_chip` | | Space right after a chip; no second space typed. |
 | `sel` | `old`, `new`, `cand` | Cursor or selection moved. |

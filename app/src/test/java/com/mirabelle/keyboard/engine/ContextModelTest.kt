@@ -146,46 +146,8 @@ class ContextModelTest {
     }
 
     @Test
-    fun pickingOnlyNextWordsNeverLoops() {
-        // Spec: N-2
-        val model = NextWordModel().apply {
-            load(
-                sequenceOf(
-                    "de\t10\tla 5 temps 3",
-                    "la\t10\tvie 5 ville 3",
-                    "vie\t10\tet 5 est 2",
-                    "et\t10\tde 5 la 2",
-                    "est\t10\tun 5",
-                    "un\t10\tpeu 5",
-                    "peu\t10\tde 5"
-                )
-            )
-        }
-        val p = DeterministicPredictor().apply {
-            loadDictionary(
-                listOf("de", "la", "vie", "et", "temps", "ville", "est", "un", "peu").mapIndexed { i, w -> WordEntry(w, 7000 - i) }
-            )
-            nextWords = model
-        }
-        val text = StringBuilder("de ")
-        repeat(40) {
-            val before = text.toString()
-            val context = NextWordModel.contextOf(before, complete = true) ?: return@repeat
-            val pick = p.predictNext(context, 3, NextWordModel.recentWords(before)).firstOrNull() ?: return@repeat
-            text.append(pick).append(' ')
-        }
-        val words = text.trim().split(' ')
-        val pairs = words.zipWithNext()
-        assertEquals("a pair came back: $words", pairs.size, pairs.toSet().size)
-        // Without the recent text, the chain goes round "de la vie et de la vie ...".
-        assertEquals(listOf("la"), p.predictNext(listOf("de"), 1))
-        assertEquals(listOf("temps"), p.predictNext(listOf("de"), 1, listOf("de", "la", "vie", "et", "de")))
-        assertEquals(listOf("de", "la", "vie"), NextWordModel.recentWords("Et de la vie", 3))
-    }
-
-    @Test
     fun chainPredictsAndBreaksTies() {
-        // Spec: N-2, N-3
+        // Spec: N-3
         val model = NextWordModel().apply {
             load(
                 sequenceOf(

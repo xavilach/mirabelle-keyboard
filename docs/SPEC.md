@@ -17,7 +17,7 @@ and prints which requirements no test checks yet.
 | K-1 | One keyboard: `EN` = English + QWERTY, `FR` = French + AZERTY; one action switches both (the mirabelle key's menu, K-15). | U (`ImeStartTest`), P |
 | K-2 | Tap or swipe on the same keys; a slide that starts on a letter is always a swipe. The first swiped word is typed, the others are chips. Gestures only on keys that never start a swipe, each shown on the key or by bubbles. | U (`swipeFindsWordFromGesturePath`), P |
 | K-3 | Fixed body height (`kb_body_height`) plus the strip; nothing in the keyboard changes its size. | U (`inputViewWrapsItsContent`), P |
-| K-4 | One strip under the keys: suggestions / next words / clips, no buttons of its own, no digits; 12dp above the system ⌄. Space shows `EN`/`FR` and the log `•`. | P |
+| K-4 | One strip under the keys: suggestions / clips, no buttons of its own, no digits; 12dp above the system ⌄. Space shows `EN`/`FR` and the log `•`. | P |
 | K-5 | Bottom row: symbols key `,` Space `.` Enter, just above the strip, key edges lined up with the row above. The symbols key always shows the mirabelle, never a page name; a tap switches between the letters and the alternate pages (it opens on `123`). On the alternate pages the Shift key cycles them, `123` → `#+=` → emoji → `123`, and shows the name of the next one. | U (`KeyPagesTest`), P |
 | K-6 | Letters centred; hints in the top-right corner; long press offers them. Hints are French accents only (à â é è ê ë î ï ô œ ù û ç); EN has none. | P |
 | K-7 | Next-letter hint: key background tinted towards the accent by probability; visual only. | U |
@@ -28,7 +28,7 @@ and prints which requirements no test checks yet.
 | K-12 | Shift on the letters: tap for one capital, again for caps lock, again for off; a capital at sentence start when the field asks for it. | P |
 | K-13 | Enter shows and does the field's action (Send, Search, Go, Next, Done) or a new line. | P |
 | K-14 | Letters, comma and period act on press; a light vibration per key, which Settings can turn off. | P |
-| K-15 | Hold the mirabelle key: the keyboard greys out and a mirabelle tree grows from the key, up and to the right: a trunk to a fork, then branches that end in bubbles on an arc (80° to 10° from the key). Sliding onto a bubble with children grows branches from it to its children on an outer arc; releasing on a leaf does it, anywhere else does nothing. Branches grow in over `MENU_GROW_MS`; once grown, every bubble shows its label. Root: other language, clipboard, usage log, options. Options: Space fixes, next words, vibration, key tint, app settings. A switch shows ✓ while on; picking it turns it the other way. | U (`MenuTreeTest`), P |
+| K-15 | Hold the mirabelle key: the keyboard greys out and a mirabelle tree grows from the key, up and to the right: a trunk to a fork, then branches that end in bubbles on an arc (80° to 10° from the key). Sliding onto a bubble with children grows branches from it to its children on an outer arc; releasing on a leaf does it, anywhere else does nothing. Branches grow in over `MENU_GROW_MS`; once grown, every bubble shows its label. Root: other language, clipboard, usage log, options. Options: Space fixes, vibration, key tint, app settings. A switch shows ✓ while on; picking it turns it the other way. | U (`MenuTreeTest`), P |
 
 ## Words and corrections
 
@@ -47,12 +47,12 @@ and prints which requirements no test checks yet.
 | W-11 | Case is kept: `Teh` → `The`, `TEH` → `THE`. | U |
 | W-12 | A word-ending mark (`. , ? ! : ; ) …`) accepts the fix shown on Space. The space Space added is taken back before `. , ) …` (and `? ! : ;` in English; French keeps it). | P |
 
-## Context and next words
+## Context
 
 | ID | Requirement | Check |
 |---|---|---|
 | N-1 | Context = the last two words of the current sentence or line; `<s>` at its start; resets at . ! ? … and newline. | U |
-| N-2 | After a space, up to 3 next words show in the strip (switch in Settings); a tap types word + space, and a Space right after adds no second space. A pair written in the last `RECENT_WORDS` words is not offered again. | U, C |
+| N-2 | No next-word chips: after a space the strip stays empty (clips and autofill still show there). The chain only ranks corrections and completions while a word is typed (N-3, N-5). | P |
 | N-3 | While typing, likely followers get a capped bonus and are offered as completions. | U, C |
 | N-4 | Series continue: counting, ordinals, days, months, seasons (EN, FR). | U |
 | N-5 | With context, one-key slips are never fixed less often than without. | C |

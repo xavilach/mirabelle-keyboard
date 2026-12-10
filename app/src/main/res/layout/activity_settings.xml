@@ -110,11 +110,6 @@
         <LinearLayout style="@style/SettingsCard">
 
             <androidx.appcompat.widget.SwitchCompat
-                android:id="@+id/switchNextWords"
-                style="@style/SettingsSwitch"
-                android:text="Next-word suggestions" />
-
-            <androidx.appcompat.widget.SwitchCompat
                 android:id="@+id/switchNextLetters"
                 style="@style/SettingsSwitch"
                 android:text="Highlight likely next letters" />

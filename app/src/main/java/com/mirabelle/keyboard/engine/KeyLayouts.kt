@@ -1,6 +1,6 @@
 package com.mirabelle.keyboard.engine
 
-/** The keyboard's pages, in the order a tap on the symbols key goes through them. */
+/** The keyboard's pages: the letters, then the alternate pages in the order Shift cycles them. */
 enum class KeyPage { LETTERS, SYMBOLS_123, SYMBOLS_MORE, EMOJI }
 
 object KeyLayouts {
@@ -20,24 +20,40 @@ object KeyLayouts {
     val SYMBOLS_123 = listOf(
         listOf("1", "2", "3", "4", "5", "6", "7", "8", "9", "0"),
         listOf("@", "#", "$", "_", "&", "-", "+", "(", ")", "/"),
-        listOf("#+=", "*", "\"", "'", ":", ";", "!", "?", "⌫")
+        listOf("⇧", "*", "\"", "'", ":", ";", "!", "?", "⌫")
     )
 
     val SYMBOLS_MORE = listOf(
         listOf("~", "`", "|", "•", "√", "π", "÷", "×", "¶", "∆"),
         listOf("€", "£", "¥", "^", "°", "=", "{", "}", "\\", "%"),
-        listOf("123", "©", "®", "✓", "[", "]", "<", ">", "⌫")
+        listOf("⇧", "©", "®", "✓", "[", "]", "<", ">", "⌫")
     )
 
     /** Common text faces, then the most used emoji. */
     val EMOJI = listOf(
         listOf(":)", ";)", ":D", ":(", ":P", ":/", ":O", "<3", "xD", "^^"),
         listOf("😂", "❤️", "😊", "👍", "🙏", "😭", "😍", "🤔", "😅", "🎉"),
-        listOf("123", "😉", "🙂", "😢", "😎", "👌", "🔥", "✨", "⌫")
+        listOf("⇧", "😉", "🙂", "😢", "😎", "👌", "🔥", "✨", "⌫")
     )
 
-    /** The page after [page]: letters → 123 → #+= → emoji → letters. */
-    fun nextPage(page: KeyPage): KeyPage = KeyPage.values()[(page.ordinal + 1) % KeyPage.values().size]
+    /** The symbols key: letters ↔ the alternate pages (which open on 123). */
+    fun toggleAlternate(page: KeyPage): KeyPage = if (page == KeyPage.LETTERS) KeyPage.SYMBOLS_123 else KeyPage.LETTERS
+
+    /** Shift on an alternate page: 123 → #+= → emoji → 123. On the letters it changes nothing. */
+    fun nextAlternate(page: KeyPage): KeyPage = when (page) {
+        KeyPage.LETTERS -> KeyPage.LETTERS
+        KeyPage.SYMBOLS_123 -> KeyPage.SYMBOLS_MORE
+        KeyPage.SYMBOLS_MORE -> KeyPage.EMOJI
+        KeyPage.EMOJI -> KeyPage.SYMBOLS_123
+    }
+
+    /** The short name an alternate page's Shift key shows for the page it leads to. */
+    fun pageName(page: KeyPage): String = when (page) {
+        KeyPage.LETTERS -> "abc"
+        KeyPage.SYMBOLS_123 -> "123"
+        KeyPage.SYMBOLS_MORE -> "#+="
+        KeyPage.EMOJI -> "☺"
+    }
 
     /** The rows of a symbol page; empty for letters, whose rows depend on the language. */
     fun symbolRows(page: KeyPage): List<List<String>> = when (page) {

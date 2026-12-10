@@ -1,0 +1,44 @@
+package com.mirabelle.keyboard.engine
+
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+class LayoutPagesTest {
+
+    @Test
+    fun frenchAccentsAreTheFrenchLettersOnly() {
+        // Spec: K-6
+        val all = KeyLayouts.ACCENTS_FR.values.joinToString("").toSet()
+        assertEquals("àâéèêëîïôœùûç".toSet(), all)
+        assertEquals(setOf('a', 'e', 'i', 'o', 'u', 'c'), KeyLayouts.ACCENTS_FR.keys)
+        assertEquals("éèêë", KeyLayouts.ACCENTS_FR['e'])
+    }
+
+    @Test
+    fun alternatePagesAreDistinctAndFullSize() {
+        // Spec: K-5, K-8
+        val pages = listOf(KeyLayouts.SYMBOLS_123, KeyLayouts.SYMBOLS_MORE, KeyLayouts.EMOJI)
+        for (p in pages) {
+            assertEquals(listOf(10, 10, 9), p.map { it.size })
+            assertEquals("⌫", p.last().last())
+        }
+        assertEquals("0123456789".toSet(), KeyLayouts.SYMBOLS_123.first().map { it.single() }.toSet())
+        assertEquals(KeyLayouts.NUMBER_ROW, KeyLayouts.SYMBOLS_123.first())
+        assertTrue("€" in KeyLayouts.SYMBOLS_MORE.flatten())
+        assertEquals(KeyLayouts.SYMBOLS_MORE, KeyLayouts.symbolRows(KeyPage.SYMBOLS_MORE))
+        assertEquals(KeyLayouts.EMOJI, KeyLayouts.symbolRows(KeyPage.EMOJI))
+        assertEquals(KeyLayouts.SYMBOLS_123, KeyLayouts.symbolRows(KeyPage.SYMBOLS_123))
+    }
+
+    @Test
+    fun letterLayoutsHaveNoDigits() {
+        // Spec: K-5
+        for (layout in listOf(KeyLayouts.QWERTY, KeyLayouts.AZERTY)) {
+            assertTrue(layout.flatten().none { it.any(Char::isDigit) })
+            assertEquals("⇧", layout.last().first())
+            assertEquals("⌫", layout.last().last())
+        }
+        assertEquals("abc", KeyLayouts.pageName(KeyPage.LETTERS))
+    }
+}

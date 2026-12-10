@@ -9,15 +9,18 @@ The engine is pure Kotlin and fully unit-tested; the Android service is checked 
 
     gradle createDebugUnitTestCoverageReport
     python3 scripts/check_coverage.py [path/to/report.xml]
+
+With GITHUB_STEP_SUMMARY set (CI), the figures are also written to the job summary.
 """
+import os
 import sys
 import xml.etree.ElementTree as ET
 from pathlib import Path
 
 REPORT = Path("app/build/reports/coverage/test/debug/report.xml")
 ENGINE = "com/mirabelle/keyboard/engine"
-MIN_LINE = 90.0    # percent
-MIN_BRANCH = 70.0  # percent
+MIN_LINE = 95.0    # percent
+MIN_BRANCH = 85.0  # percent
 
 
 def pct(node, kind: str) -> tuple[float, int, int]:
@@ -35,20 +38,27 @@ def main() -> int:
     line, _, _ = pct(root, "LINE")
     branch, _, _ = pct(root, "BRANCH")
     print(f"whole app: {line:.1f}% lines, {branch:.1f}% branches")
+    table = ["| Package | Lines | Branches |", "|---|---:|---:|", f"| whole app | {line:.1f}% | {branch:.1f}% |"]
     engine = None
     for package in root.findall("package"):
         name = package.get("name")
         pl, cov, tot = pct(package, "LINE")
         pb, _, _ = pct(package, "BRANCH")
         print(f"  {name}: {pl:.1f}% lines ({cov}/{tot}), {pb:.1f}% branches")
+        table.append(f"| {name} | {pl:.1f}% ({cov}/{tot}) | {pb:.1f}% |")
         if name == ENGINE:
             engine = (pl, pb)
     if engine is None:
         print(f"no coverage for {ENGINE}")
         return 1
     ok = engine[0] >= MIN_LINE and engine[1] >= MIN_BRANCH
-    print(f"engine: {engine[0]:.1f}% lines (min {MIN_LINE}), {engine[1]:.1f}% branches (min {MIN_BRANCH}): "
-          + ("ok" if ok else "TOO LOW"))
+    verdict = (f"engine: {engine[0]:.1f}% lines (min {MIN_LINE}), {engine[1]:.1f}% branches (min {MIN_BRANCH}): "
+               + ("ok" if ok else "TOO LOW"))
+    print(verdict)
+    summary = os.environ.get("GITHUB_STEP_SUMMARY")
+    if summary:
+        with open(summary, "a", encoding="utf-8") as f:
+            f.write("## Coverage (JaCoCo)\n\n" + "\n".join(table) + f"\n\n{verdict}\n")
     return 0 if ok else 1
 
 

@@ -1,0 +1,289 @@
+package com.mirabelle.keyboard.engine
+
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+/** The word engine's rules one at a time, each on a dictionary made for it. */
+class PredictorRulesTest {
+
+    private val qwerty = KeyGeometry.centers(KeyLayouts.QWERTY)
+    private val azerty = KeyGeometry.centers(KeyLayouts.AZERTY)
+
+    private fun dict(vararg words: Pair<String, Int>) =
+        DeterministicPredictor().apply { loadDictionary(words.map { WordEntry(it.first, it.second) }) }
+
+    private fun taps(typed: String, centers: KeyCenters = qwerty) =
+        typed.map { c -> centers[c.lowercaseChar()].let { KeyTouch(it?.first ?: Float.NaN, it?.second ?: Float.NaN, c) } }
+
+    private fun DeterministicPredictor.en(typed: String) = suggest(typed, taps(typed), qwerty, elision = false)
+    private fun DeterministicPredictor.fr(typed: String) = suggest(typed, taps(typed, azerty), azerty, elision = true)
+
+    @Test
+    fun loadingADictionaryReplacesTheOldOne() {
+        // Spec: W-1
+        val p = dict("hello" to 5000)
+        p.loadDictionary(listOf(WordEntry("world", 5000), WordEntry("'", 9000)))
+        assertFalse(p.isWord("hello"))
+        assertTrue(p.isWord("world"))
+        assertTrue(p.en("hell").words.isEmpty())
+        val centers = qwerty
+        val swipe = listOf(centers.getValue('h'), centers.getValue('e'), centers.getValue('o'))
+        assertFalse("hello" in p.predictSwipe(swipe, centers, 1f))
+    }
+
+    @Test
+    fun theTrieKeepsTheFiveMostFrequentCompletions() {
+        // Spec: W-1
+        val p = dict(
+            "cab" to 1000,
+            "cad" to 2000,
+            "caf" to 3000,
+            "cag" to 4000,
+            "cah" to 5000,
+            "cak" to 6000,
+            "cam" to 2000
+        )
+        val words = p.en("ca").words
+        assertEquals(listOf("cak", "cah", "cag", "caf", "cad"), words)
+        assertEquals(listOf('k', 'h'), p.nextLetters("ca", 2))
+        assertEquals(listOf('k', 'h', 'g'), p.nextLetters("CA"))
+    }
+
+    @Test
+    fun nextLetterProbabilitiesShareTheMassOfTheWordsBelow() {
+        // Spec: K-7
+        val p = dict("a" to 1000, "ab" to 1000, "ac" to 1000)
+        val probs = p.nextLetterProbabilities("a")
+        assertEquals(1.0 / 3, probs.getValue('b'), 1e-9)
+        assertEquals(1.0 / 3, probs.getValue('c'), 1e-9)
+        assertEquals(setOf('b', 'c'), probs.keys)
+        // A letter that leads to ten times the usage gets ten times the share.
+        val q = dict("ab" to 2000, "ac" to 1000).nextLetterProbabilities("a")
+        assertEquals(10.0 / 11, q.getValue('b'), 1e-9)
+    }
+
+    @Test
+    fun spaceNeedsAClearWinner() {
+        // Spec: W-3
+        // g and d are both one key from f: the same cost, so frequency decides, by SPACE_MARGIN.
+        assertEquals(-1, dict("gat" to 5000, "dat" to 5000).en("fat").spaceIndex)
+        assertEquals(-1, dict("gat" to 5000, "dat" to 4500).en("fat").spaceIndex)
+        assertEquals("gat", dict("gat" to 5000, "dat" to 4300).en("fat").spaceWord)
+        assertEquals("gat", dict("gat" to 5000).en("fat").spaceWord)
+    }
+
+    @Test
+    fun spaceKeepsTheWordWhenTheTapsPointElsewhere() {
+        // Spec: W-9
+        // "stalll": "stall" is one doubled letter away (0.45); "dtslll" two slips (1.2) but far more common.
+        val both = dict("stall" to 3000, "dtslll" to 9000).en("stalll")
+        assertEquals("dtslll", both.words.first())
+        assertEquals(-1, both.spaceIndex)
+        assertEquals("dtslll", dict("dtslll" to 9000).en("stalll").spaceWord)
+    }
+
+    @Test
+    fun spaceOnlyChangesTheLengthByOneLetter() {
+        // Spec: W-3
+        assertEquals("tomorrow", dict("tomorrow" to 9000).en("tomorow").spaceWord)
+        val far = dict("tomorrow" to 9000).en("tmorow")
+        assertTrue("tomorrow" in far.words)
+        assertEquals(-1, far.spaceIndex)
+    }
+
+    @Test
+    fun spaceDoesNotCorrectAnUnfinishedWord() {
+        // Spec: W-3
+        // "beay" is likelier on its way to "beautiful" (y is next to u) than a slip for "beat".
+        val s = dict("beautiful" to 9000, "beat" to 2000).en("beay")
+        assertEquals("beautiful", s.words.first())
+        assertEquals(Kind.COMPLETION, s.candidates.first().kind)
+        assertEquals(-1, s.spaceIndex)
+        assertEquals("beat", dict("beat" to 2000).en("beay").spaceWord)
+    }
+
+    @Test
+    fun aForeignWordOnlyGainsAccentsOrAnApostrophe() {
+        // Spec: W-9
+        val p = dict("don't" to 8000, "gat" to 9000, "ge" to 9000)
+        p.isForeignWord = { it in setOf("dont", "fat", "fe") }
+        assertEquals("don't", p.en("dont").spaceWord)
+        assertEquals(-1, p.en("fat").spaceIndex)
+        // Two letters are too few to tell the languages apart.
+        assertEquals("ge", p.en("fe").spaceWord)
+    }
+
+    @Test
+    fun aCapitalisedOnlyWordIsRecased() {
+        // Spec: W-3
+        val p = dict("I" to 9900, "I'm" to 9000, "in" to 9500)
+        assertEquals("I'm", p.en("i'm").spaceWord)
+        assertEquals(Kind.CORRECTION, p.en("i'm").candidates.first().kind)
+        assertNull(p.en("in").spaceWord)
+        assertNull(p.en("I'm").spaceWord)
+    }
+
+    @Test
+    fun oneCapitalIsNotAllCaps() {
+        // Spec: W-11
+        val p = dict("tomorrow" to 9000, "tried" to 7000)
+        assertTrue("Tomorrow" in p.en("T").words)
+        assertTrue("TOMORROW" in p.en("TO").words)
+        assertTrue("Tomorrow" in p.en("To").words)
+    }
+
+    @Test
+    fun aTypedAccentTheWordDoesNotHaveCosts() {
+        // Spec: W-2
+        val p = dict("cote" to 6000, "côté" to 6000)
+        assertEquals("côté", p.fr("côte").words.first())
+        assertEquals("cote", p.fr("cotè").words.first())
+    }
+
+    @Test
+    fun frenchElisionsAreShortPrefixes() {
+        // Spec: W-2
+        val p = dict("école" to 8000, "est" to 9000)
+        assertEquals("l'école", p.fr("l'ecole").spaceWord)
+        assertEquals("qu'école", p.fr("qu'ecole").words.first())
+        assertEquals("ell'école", p.fr("ell'ecole").words.first())
+        assertFalse(p.fr("abcd'ecole").words.any { it.endsWith("'école") })
+        val bare = p.fr("l'")
+        assertTrue(bare.candidates.isEmpty())
+        assertEquals(-1, bare.spaceIndex)
+        assertTrue(p.isWordWithElision("l'est", elision = true))
+        assertFalse(p.isWordWithElision("l'est", elision = false))
+        assertFalse(p.isWordWithElision("'est", elision = true))
+        assertTrue(p.fr("qu'est").typedIsWord)
+    }
+
+    @Test
+    fun splitsNeedTwoLettersEachSide() {
+        // Spec: W-5
+        val p = dict("to" to 9000, "be" to 9000, "a" to 9500, "tree" to 7000)
+        assertTrue("to be" in p.en("tobe").words)
+        assertFalse("a tree" in p.en("atree").words)
+        assertFalse(p.en("tob").words.any { ' ' in it })
+        assertTrue("TO BE" in p.en("TOBE").words)
+        assertTrue("To be" in p.en("Tobe").words)
+        assertEquals(Kind.SPLIT, p.en("tobe").candidates.first { it.word == "to be" }.kind)
+    }
+
+    @Test
+    fun aRareWordOfTwoCommonOnesAlsoGetsTheSplit() {
+        // Spec: W-5
+        fun splitOf(ofthe: Int, of: Int) = "of the" in dict("of" to of, "the" to 9000, "ofthe" to ofthe).en("ofthe").words
+        assertTrue(splitOf(ofthe = 3000, of = 6000))
+        assertFalse(splitOf(ofthe = 3500, of = 6000))
+        assertFalse(splitOf(ofthe = 3000, of = 5999))
+    }
+
+    @Test
+    fun aBottomRowLetterCanStandForTheSpace() {
+        // Spec: W-5
+        val p = dict("I" to 9900, "tried" to 7000)
+        val noKeys = p.suggest("ibtried", emptyList(), emptyMap(), elision = false)
+        assertTrue("I tried" in noKeys.words)
+        assertTrue("I tried" in p.en("intried").words)
+        assertFalse("I tried" in p.en("iktried").words)
+        // The space key letter must have a word after it.
+        assertFalse(dict("in" to 9000).en("inb").words.any { ' ' in it })
+    }
+
+    @Test
+    fun mergeNeedsOneHalfThatIsNotAWord() {
+        // Spec: W-5
+        val p = dict("good" to 8000, "goodness" to 3000, "aujourd'hui" to 9000)
+        assertEquals("goodness", p.mergeWith("good", "ness"))
+        assertEquals("Aujourd'hui", p.mergeWith("Aujourd", "hui"))
+        assertNull(p.mergeWith("", "ness"))
+        assertNull(p.mergeWith("good", ""))
+        assertNull(p.mergeWith("foo", "bar"))
+    }
+
+    @Test
+    fun costsFollowTheTaps() {
+        // Spec: W-1
+        val p = dict("hello" to 5000)
+        fun cost(typed: String) = p.en(typed).candidates.first { it.word == "hello" }.cost
+        assertEquals(0.45, cost("helllo"), 1e-9) // doubled
+        assertEquals(0.4, cost("helo"), 1e-9) // doubled letter typed once
+        assertEquals(0.7, cost("hlelo"), 1e-9) // swapped
+        assertEquals(TuningConfig.SUB_NEAR, cost("hrllo"), 1e-6) // r is one key from e
+        assertEquals(0.75, cost("hellko"), 1e-9) // k slipped in next to l
+        assertEquals(1.0, cost("hellvo"), 1e-9) // v is far from l and o
+        assertEquals(1.0, cost("ello"), 1e-9)
+        // Unknown tap positions fall back to the key centres; a key without a centre is far.
+        val nan = p.suggest("hrllo", "hrllo".map { KeyTouch(Float.NaN, Float.NaN, it) }, qwerty, false)
+        assertEquals(TuningConfig.SUB_NEAR, nan.candidates.first().cost, 1e-6)
+        val far = p.suggest("hrllo", emptyList(), qwerty - 'r', false)
+        assertEquals(TuningConfig.SUB_FAR, far.candidates.first().cost, 1e-6)
+    }
+
+    @Test
+    fun aTapBetweenKeysCostsLessThanAFullKey() {
+        // Spec: W-1
+        val p = dict("hello" to 5000)
+        val touches = taps("hrllo").toMutableList()
+        val e = qwerty.getValue('e')
+        touches[1] = KeyTouch(e.first + 0.5f, e.second, 'r')
+        assertEquals(TuningConfig.SUB_NEAR * 0.5, p.suggest("hrllo", touches, qwerty, false).candidates.first().cost, 1e-6)
+        touches[1] = KeyTouch(e.first + 2f, e.second, 'r')
+        assertEquals(
+            TuningConfig.SUB_NEAR + TuningConfig.SUB_SLOPE,
+            p.suggest("hrllo", touches, qwerty, false).candidates.first().cost,
+            1e-6
+        )
+    }
+
+    @Test
+    fun aCorrectionReachedAsACompletionKeepsItsCorrectionCost() {
+        // Spec: W-1, W-3
+        val p = dict("tomorrow" to 9000)
+        val s = p.en("tomorro")
+        val c = s.candidates.single()
+        assertEquals(Kind.CORRECTION, c.kind)
+        assertEquals(1.0, c.cost, 1e-9)
+        assertEquals(0, s.spaceIndex)
+    }
+
+    @Test
+    fun suggestionsAreCappedAndSorted() {
+        // Spec: W-1
+        val p = dict("cab" to 1000, "cad" to 2000, "caf" to 3000, "cag" to 4000, "cah" to 5000)
+        assertEquals(2, p.suggest("ca", taps("ca"), qwerty, false, limit = 2).candidates.size)
+        val scores = p.en("ca").candidates.map { it.score }
+        assertEquals(scores.sorted(), scores)
+        assertEquals(Suggestions.EMPTY, p.en(""))
+        assertTrue(p.en("ca").words.isNotEmpty())
+        assertFalse(p.en("ca").typedIsWord)
+    }
+
+    @Test
+    fun swipeNeedsAPathAndKeys() {
+        // Spec: K-2
+        val p = dict("hello" to 5000, "help" to 5200, "hell" to 4000)
+        val path = listOf(qwerty.getValue('h'), qwerty.getValue('e'), qwerty.getValue('l'), qwerty.getValue('o'))
+        assertEquals(listOf("hello"), p.predictSwipe(path, qwerty, 1f, limit = 1))
+        assertTrue(p.predictSwipe(path.take(1), qwerty, 1f).isEmpty())
+        assertTrue(p.predictSwipe(path, emptyMap(), 1f).isEmpty())
+        assertTrue(p.predictSwipe(path, qwerty, 0f).isEmpty())
+        assertTrue("hello" in p.predictSwipe(path, qwerty, 1f))
+        // A swipe far longer than the word's path does not match it.
+        val zigzag = path + List(10) { i -> if (i % 2 == 0) qwerty.getValue('q') else qwerty.getValue('o') }
+        assertFalse("hello" in p.predictSwipe(zigzag, qwerty, 1f))
+    }
+
+    @Test
+    fun predictNextUsesTheDictionarySpelling() {
+        // Spec: N-3
+        val p = dict("I" to 9900, "am" to 8000, "école" to 8000)
+        assertTrue(p.predictNext(listOf("<s>"), 3).isEmpty())
+        p.nextWords = NextWordModel().apply { load(sequenceOf("<s>\t10\ti 6 am 2 ecole 1 zzz 1")) }
+        assertEquals(listOf("I", "am"), p.predictNext(listOf("<s>"), 2))
+        assertEquals(listOf("I", "am"), p.predictNext(listOf("<s>"), 3)) // "ecole" is not how the dictionary spells it
+    }
+}

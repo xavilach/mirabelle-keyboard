@@ -16,6 +16,8 @@ uv run scripts/generate_dictionaries.py            # full EN/FR dictionaries int
 uv run scripts/generate_bigrams.py --holdout build/heldout   # next-word chains (downloads Tatoeba)
 MIRABELLE_CONTEXT_SENTENCES=build/heldout gradle testDebugUnitTest createDebugUnitTestCoverageReport
 python3 scripts/check_coverage.py                  # engine coverage thresholds
+gradle mutationTest                                # Pitest on the engine (seed dictionaries)
+python3 scripts/check_mutation.py                  # engine mutation score threshold
 python3 scripts/check_spec_trace.py                # every test names its spec IDs; lists untested ones
 gradle ktlintCheck      # or ktlintFormat to fix
 gradle lintDebug
@@ -28,6 +30,16 @@ Do not commit the generated `res/raw` files: the repo keeps small seed files
 ## CI
 `.github/workflows/build-apk.yml` runs all of the above on every push and pull request and uploads
 `mirabelle-<version>` (the APK, `mirabelle-<version>.apk`) and `mirabelle-reports` (tests, coverage, lint).
+A second job runs Pitest on the engine and uploads `mirabelle-mutation`; both write their coverage
+and mutation tables to the run's summary page.
+
+## Tests
+- Coverage (JaCoCo, `enableUnitTestCoverage`): engine ≥ 95% lines, ≥ 85% branches.
+- Mutation testing (Pitest, `gradle mutationTest`): flips comparisons, swaps arithmetic, drops
+  calls in the compiled engine and runs the engine tests against each change; at least 80% must
+  make a test fail. It runs on the seed dictionaries and leaves out `AutocorrectCorpusTest`, so
+  rules are pinned by small tests on dictionaries made for them (`PredictorRulesTest`, `SwipeTest`).
+  Survivors are listed per line in `app/build/reports/pitest/index.html`.
 A build on `main` also tags `v<version>` and publishes a GitHub release with the APK, unless
 that version is already released, so bump `versionName` for each build.
 Robolectric's Android jars are cached between runs (Maven Central rate-limits their download).

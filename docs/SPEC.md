@@ -76,4 +76,5 @@ and prints which requirements no test checks yet.
 |---|---|---|
 | Q-1 | ruff, ktlint, Android lint (errors) and the spec trace check pass. | L |
 | Q-2 | All JVM tests pass; the typo corpus misses at most 1 per language. | C |
-| Q-3 | Engine coverage ≥ 90% lines, ≥ 70% branches. | L |
+| Q-3 | Engine coverage ≥ 95% lines, ≥ 85% branches (JaCoCo). | L |
+| Q-4 | Engine mutation score ≥ 80% (Pitest on the seed dictionaries, `scripts/check_mutation.py`). | L |

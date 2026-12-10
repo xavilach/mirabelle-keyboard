@@ -117,3 +117,42 @@ tasks.register<JavaExec>("ktlintFormat") {
     mainClass.set("com.pinterest.ktlint.Main")
     args(listOf("-F") + ktlintSources)
 }
+
+// --- Mutation testing: Pitest on the word engine (scripts/check_mutation.py checks the score) ---
+// It mutates the compiled engine classes and runs the engine's JVM tests against each mutant.
+// Run it on the seed dictionaries in res/raw: the typo corpus needs the full ones and is left out.
+val pitest by configurations.creating
+
+dependencies {
+    pitest("org.pitest:pitest-command-line:1.20.4")
+}
+
+tasks.register<JavaExec>("mutationTest") {
+    group = "verification"
+    description = "Mutation testing of the word engine with Pitest (report in build/reports/pitest)."
+    val unitTests = tasks.named<Test>("testDebugUnitTest")
+    dependsOn(unitTests.map { it.classpath })
+    classpath = pitest
+    mainClass.set("org.pitest.mutationtest.commandline.MutationCoverageReport")
+    val reportDir = layout.buildDirectory.dir("reports/pitest")
+    outputs.dir(reportDir)
+    doFirst {
+        val testClasspath = unitTests.get().classpath.files.filter { it.exists() }
+        // Only the app's own compiled classes are mutated, never the tests'.
+        val mutable = testClasspath.filter { it.isDirectory && !it.path.contains("UnitTest") }
+        args(
+            "--classPath", testClasspath.joinToString(","),
+            "--mutableCodePaths", mutable.joinToString(","),
+            "--targetClasses", "com.mirabelle.keyboard.engine.*",
+            "--targetTests", "com.mirabelle.keyboard.engine.*",
+            "--excludedTestClasses", "com.mirabelle.keyboard.engine.AutocorrectCorpusTest",
+            // Kotlin's generated null checks: removing them changes nothing a test can see.
+            "--avoidCallsTo", "kotlin.jvm.internal",
+            "--sourceDirs", file("src/main/java").path,
+            "--reportDir", reportDir.get().asFile.path,
+            "--outputFormats", "HTML,XML",
+            "--timestampedReports", "false",
+            "--threads", Runtime.getRuntime().availableProcessors().toString()
+        )
+    }
+}

@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Landscape: a lower body, so the keyboard leaves room for the app above (K-17). -->
+    <dimen name="kb_body_height">136dp</dimen>
+</resources>

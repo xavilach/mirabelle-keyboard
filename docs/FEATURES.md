@@ -17,7 +17,7 @@ What the keyboard does and where the code is. Paths are under
 | Emoji | The third alternate page (Shift from `#+=`): common text faces (`:) ;) :D …`) and the most used emoji, as keys. Never logged by name. | `KeyLayouts.EMOJI`, `commitEmoji()` |
 | Symbols | Tap the mirabelle key to switch between the letters and the alternate pages (opening on `123`). On those, Shift cycles `123` → `#+=` → emoji and shows the next page's name. The mirabelle key always shows the mirabelle. The page stays when another field is selected. On the alternate pages the character keys are a lighter grey, so the page shows at a glance; Shift, Backspace and the bottom row keep their colours. | `KeyLayouts.toggleAlternate()`, `nextAlternate()`, `toggleSymbols()` |
 | Enter | Shows and does the field's action (Send, Search, Go, Next, Done) or a new line. | `enterLabel()`, `handleEnter()` |
-| Look | Dark greys, one mirabelle-gold accent, rounded keys. The symbols key shows the mirabelle in its colours. Dark only. | `colors.xml`, `styles.xml` |
+| Look | Dark greys, one mirabelle-gold accent, rounded keys. Sized for 320–480dp-wide phones at any density; a lower body in landscape (`values-land/dimens.xml`); the menu tree scales to the keyboard (`MenuTracker.fit`). `ScreenSizesTest` saves a screenshot of each size in the test reports (`screens/`). The symbols key shows the mirabelle in its colours. Dark only. | `colors.xml`, `styles.xml` |
 | Name and icon | Mirabelle (`com.mirabelle.keyboard`), with a mirabelle plum icon. | `strings.xml`, `drawable/ic_launcher_*` |
 
 ## Typing

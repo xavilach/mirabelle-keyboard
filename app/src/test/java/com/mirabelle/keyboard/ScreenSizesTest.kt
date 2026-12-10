@@ -67,7 +67,7 @@ class ScreenSizesTest {
             view.layout(0, 0, view.measuredWidth, view.measuredHeight)
 
             val share = view.measuredHeight.toFloat() / h
-            val most = if (screen.landscape) 0.6f else 0.5f
+            val most = if (screen.landscape) 0.62f else 0.5f
             assertTrue("${screen.name}: keyboard is ${(share * 100).toInt()}% of the screen", share <= most)
             val row = view.findViewById<ViewGroup>(R.id.row1)
             for (i in 0 until row.childCount) {

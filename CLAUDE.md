@@ -20,8 +20,8 @@ English/French Android keyboard with deterministic autocorrect. Target device: P
   `◂ FR+EN ▸`. Tap or swipe on the same keys
   (`SwipeFrameLayout`). No other modes, no drawn pads.
 - Every key does one visible thing; no hidden zones. A two-word split is a chip only.
-- The keyboard has one fixed height (`@dimen/kb_body_height` plus the strip; lower in
-  landscape); nothing changes its size. It must look right on 320–480dp-wide phones, any
+- The keyboard has one fixed height (`@dimen/kb_body_height` plus the strip; lower on
+  short screens and in landscape); nothing changes its size. It must look right on 320–480dp-wide phones, any
   density, both orientations (`ScreenSizesTest`, screenshots in the reports' `screens/`).
 - The strip: one row under the keys, 12dp above the system ⌄: suggestions while typing (or
   accents, selection chips, autofill) or the clipboard history; empty after a space (`‹`

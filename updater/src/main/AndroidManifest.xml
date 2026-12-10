@@ -7,6 +7,8 @@
     <!-- Android 14+: updates an app this updater installed without asking each time (D-4). -->
     <uses-permission android:name="android.permission.UPDATE_PACKAGES_WITHOUT_USER_ACTION" />
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+    <!-- A job that waits for a network needs it (Android 14+ refuses to schedule it otherwise). -->
+    <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
     <!-- Keeps the twice-daily check scheduled after a restart (D-5). -->
     <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
 

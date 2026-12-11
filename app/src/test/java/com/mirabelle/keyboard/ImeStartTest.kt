@@ -7,14 +7,19 @@ import android.view.View
 import android.view.ViewGroup
 import android.view.inputmethod.EditorInfo
 import android.widget.TextView
+import java.util.concurrent.TimeUnit
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.Robolectric
 import org.robolectric.RobolectricTestRunner
+import org.robolectric.RuntimeEnvironment
+import org.robolectric.Shadows
 import org.robolectric.annotation.Config
+import org.robolectric.shadows.ShadowLooper
 
 /** The keyboard starts and shows its keys in a plain text field, in English and in French. */
 @RunWith(RobolectricTestRunner::class)
@@ -159,11 +164,86 @@ class ImeStartTest {
     }
 
     @Test
-    fun bepoIsPickedWhateverTheLanguage() {
+    fun eachLanguageUsesItsOwnLayout() {
         // Spec: K-19
-        val (_, view) = started { it.putString(BilingualImeService.KEY_LAYOUT, "BEPO") }
-        assertEquals("b", firstKey(view))
+        val (_, french) = started {
+            it.putBoolean(BilingualImeService.KEY_FRENCH, true)
+            it.putString(BilingualImeService.KEY_LAYOUT_FR, "BEPO")
+        }
+        assertEquals("b", firstKey(french))
+        val (_, english) = started { it.putBoolean(BilingualImeService.KEY_FRENCH, false) }
+        assertEquals("q", firstKey(english))
+        val (_, azertyEnglish) = started { it.putString(BilingualImeService.KEY_LAYOUT_EN, "AZERTY") }
+        assertEquals("a", firstKey(azertyEnglish))
     }
+
+    @Test
+    fun theLanguageLastPickedIsUsed() {
+        // Spec: K-1
+        val (_, english) = started { it.putBoolean(BilingualImeService.KEY_FRENCH, false) }
+        val (_, french) = started { it.putBoolean(BilingualImeService.KEY_FRENCH, true) }
+        assertEquals("q", firstKey(english))
+        assertEquals("a", firstKey(french))
+        assertEquals("◂   FR   ▸", spaceText(french))
+    }
+
+    @Test
+    fun holdingEnterPicksTheLanguage() {
+        // Spec: K-1, K-13
+        val (service, view) = started { }
+        // In a window, so the row is placed where Enter really is (at the right edge).
+        Robolectric.buildActivity(android.app.Activity::class.java).setup().get().setContentView(view)
+        ShadowLooper.idleMainLooper()
+        val enter = view.findViewById<View>(R.id.btnEnter)
+        val cell = enter.width / 1.5f
+        val x = enter.width / 2f
+        val y = enter.height / 2f
+        val t = SystemClock.uptimeMillis()
+        enter.dispatchTouchEvent(MotionEvent.obtain(t, t, MotionEvent.ACTION_DOWN, x, y, 0))
+        ShadowLooper.idleMainLooper(1, TimeUnit.SECONDS)
+        // Enter is at the right edge: the row runs leftwards, EN under the finger, then FR.
+        enter.dispatchTouchEvent(MotionEvent.obtain(t, SystemClock.uptimeMillis(), MotionEvent.ACTION_MOVE, x - cell, y, 0))
+        enter.dispatchTouchEvent(MotionEvent.obtain(t, SystemClock.uptimeMillis(), MotionEvent.ACTION_UP, x - cell, y, 0))
+        assertEquals("a", firstKey(view))
+        assertEquals("◂   FR   ▸", spaceText(view))
+        val prefs = service.getSharedPreferences(UsageLogger.PREFS, android.content.Context.MODE_PRIVATE)
+        assertTrue(prefs.getBoolean(BilingualImeService.KEY_FRENCH, false))
+    }
+
+    @Test
+    fun aLoggedFieldTintsTheMirabelleKeyAndNothingElse() {
+        // Spec: K-4
+        val (_, plain) = started { it.putBoolean(UsageLogger.KEY_LOG_ENABLED, false) }
+        val (_, logged) = started { it.putBoolean(UsageLogger.KEY_LOG_ENABLED, true) }
+        assertFalse(plain.findViewById<View>(R.id.btnSymbols).isActivated)
+        assertTrue(logged.findViewById<View>(R.id.btnSymbols).isActivated)
+        assertEquals(spaceText(plain), spaceText(logged))
+        assertEquals("◂   EN   ▸", spaceText(logged))
+    }
+
+    @Test
+    fun autoLanguageLeavesSpaceBlank() {
+        // Spec: K-4, K-16
+        val (_, view) = started { it.putBoolean(BilingualImeService.KEY_AUTO_LANG, true) }
+        assertEquals("", spaceText(view))
+    }
+
+    @Test
+    fun holdingTheMirabelleKeyOpensSettings() {
+        // Spec: K-15
+        val (_, view) = started { }
+        val symbols = view.findViewById<View>(R.id.btnSymbols)
+        val t = SystemClock.uptimeMillis()
+        symbols.dispatchTouchEvent(MotionEvent.obtain(t, t, MotionEvent.ACTION_DOWN, 1f, 1f, 0))
+        ShadowLooper.idleMainLooper(1, TimeUnit.SECONDS)
+        symbols.dispatchTouchEvent(MotionEvent.obtain(t, SystemClock.uptimeMillis(), MotionEvent.ACTION_UP, 1f, 1f, 0))
+        val started = Shadows.shadowOf(RuntimeEnvironment.getApplication()).nextStartedActivity
+        assertEquals(SettingsActivity::class.java.name, started?.component?.className)
+        // The hold did not also switch the page.
+        assertEquals("q", firstKey(view))
+    }
+
+    private fun spaceText(view: View): String = view.findViewById<TextView>(R.id.btnSpace).text.toString()
 
     private fun firstKey(view: View): String {
         var v: View = view.findViewById<ViewGroup>(R.id.row1).getChildAt(0)

@@ -3,8 +3,8 @@ package com.mirabelle.keyboard.engine
 /** The keyboard's pages: the letters, then the alternate pages in the order Shift cycles them. */
 enum class KeyPage { LETTERS, SYMBOLS_123, SYMBOLS_MORE, EMOJI }
 
-/** The letter layout picked in Settings (K-19); [MATCH_LANGUAGE] is AZERTY in French, else QWERTY. */
-enum class LetterLayout { MATCH_LANGUAGE, QWERTY, AZERTY, BEPO }
+/** A letter layout; Settings picks one per language (K-19). */
+enum class LetterLayout { QWERTY, AZERTY, BEPO }
 
 object KeyLayouts {
 
@@ -27,16 +27,19 @@ object KeyLayouts {
         listOf("⇧", "y", "x", "k", "'", "q", "g", "h", "f", "⌫")
     )
 
-    /** The letter rows for [layout] when the language is French or not (K-1, K-19). */
-    fun letters(layout: LetterLayout, french: Boolean): List<List<String>> = when (layout) {
-        LetterLayout.MATCH_LANGUAGE -> if (french) AZERTY else QWERTY
+    /** The letter rows of [layout] (K-19). */
+    fun letters(layout: LetterLayout): List<List<String>> = when (layout) {
         LetterLayout.QWERTY -> QWERTY
         LetterLayout.AZERTY -> AZERTY
         LetterLayout.BEPO -> BEPO
     }
 
-    /** The layout stored under [name] in the preferences; anything unknown matches the language. */
-    fun layoutNamed(name: String?): LetterLayout = LetterLayout.entries.firstOrNull { it.name == name } ?: LetterLayout.MATCH_LANGUAGE
+    /** Each language's layout until Settings picks another: QWERTY for English, AZERTY for French. */
+    fun defaultLayout(french: Boolean): LetterLayout = if (french) LetterLayout.AZERTY else LetterLayout.QWERTY
+
+    /** The layout stored under [name] in the preferences; anything unknown is the language's default. */
+    fun layoutNamed(name: String?, french: Boolean): LetterLayout =
+        LetterLayout.entries.firstOrNull { it.name == name } ?: defaultLayout(french)
 
     /**
      * Key widths of a row, in keys: ⇧ and ⌫ share what the other keys leave of [width], so the

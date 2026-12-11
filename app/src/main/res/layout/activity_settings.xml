@@ -95,35 +95,74 @@
             <TextView
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:text="Letter layout"
+                android:layout_marginTop="0dp"
+                android:text="English layout"
                 android:textColor="@color/kb_text"
                 android:textSize="15sp" />
 
             <RadioGroup
-                android:id="@+id/groupLayout"
+                android:id="@+id/groupLayoutEn"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:layout_marginTop="4dp"
-                android:orientation="vertical">
+                android:orientation="horizontal">
 
                 <RadioButton
-                    android:id="@+id/radioMatch"
+                    android:id="@+id/radioEnQwerty"
                     style="@style/SettingsRadio"
-                    android:text="Match language (QWERTY · AZERTY)" />
-
-                <RadioButton
-                    android:id="@+id/radioQwerty"
-                    style="@style/SettingsRadio"
+                    android:layout_width="0dp"
+                    android:layout_weight="1"
                     android:text="QWERTY" />
 
                 <RadioButton
-                    android:id="@+id/radioAzerty"
+                    android:id="@+id/radioEnAzerty"
                     style="@style/SettingsRadio"
+                    android:layout_width="0dp"
+                    android:layout_weight="1"
                     android:text="AZERTY" />
 
                 <RadioButton
-                    android:id="@+id/radioBepo"
+                    android:id="@+id/radioEnBepo"
                     style="@style/SettingsRadio"
+                    android:layout_width="0dp"
+                    android:layout_weight="1"
+                    android:text="BÉPO" />
+            </RadioGroup>
+
+            <TextView
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="12dp"
+                android:text="French layout"
+                android:textColor="@color/kb_text"
+                android:textSize="15sp" />
+
+            <RadioGroup
+                android:id="@+id/groupLayoutFr"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="4dp"
+                android:orientation="horizontal">
+
+                <RadioButton
+                    android:id="@+id/radioFrQwerty"
+                    style="@style/SettingsRadio"
+                    android:layout_width="0dp"
+                    android:layout_weight="1"
+                    android:text="QWERTY" />
+
+                <RadioButton
+                    android:id="@+id/radioFrAzerty"
+                    style="@style/SettingsRadio"
+                    android:layout_width="0dp"
+                    android:layout_weight="1"
+                    android:text="AZERTY" />
+
+                <RadioButton
+                    android:id="@+id/radioFrBepo"
+                    style="@style/SettingsRadio"
+                    android:layout_width="0dp"
+                    android:layout_weight="1"
                     android:text="BÉPO" />
             </RadioGroup>
 

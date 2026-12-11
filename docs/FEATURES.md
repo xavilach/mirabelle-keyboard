@@ -7,18 +7,18 @@ What the keyboard does and where the code is. Paths are under
 
 | Feature | Behaviour | Code |
 |---|---|---|
-| Layouts | Settings → Layout: Match language (QWERTY for English, AZERTY for French), QWERTY, AZERTY or BÉPO, whatever the dictionary. BÉPO's `é` key counts as `e` for corrections. Rows are built in code; ⇧ and ⌫ fill what the letters leave of ten keys. | `KeyLayouts.letters()`, `keyWeights()`, `renderQwertyRows()` |
+| Layouts | Settings → Layout: one per language, QWERTY, AZERTY or BÉPO (QWERTY for English and AZERTY for French until changed); both languages use the layout of the language used before. BÉPO's `é` key counts as `e` for corrections. Rows are built in code; ⇧ and ⌫ fill what the letters leave of ten keys. | `KeyLayouts.letters()`, `currentLayout()`, `KEY_LAYOUT_EN`/`KEY_LAYOUT_FR`, `keyWeights()`, `renderQwertyRows()` |
 | Number row | Settings → Number row (off by default): digits above the letters, on the letter page; the keyboard is one row taller. | `renderNumberRow()`, `row0` |
-| `EN`/`FR` | Shown on Space (`◂ EN ▸`); the mirabelle key's menu switches language, dictionary and layout. A `•` after it means the field is logged (the log is off by default). | `setFrench()`, `refreshSpaceLabel()` |
-| Auto language | `auto` in the mirabelle menu: the layout stays, and each word goes to the English or the French dictionary, whichever has it, else whichever suggests better, leaning to the language of the sentence's last words. Space shows `◂ FR+EN ▸` (picked language first). French accents on held letters in both layouts. | `engine/AutoLanguage.kt`, `AUTO_LANG_LEAN`, `AUTO_LANG_WORDS` |
-| Strip | Under the keys, the full width: suggestions while typing, or the clipboard history. Empty after a space. | `keyboard_root.xml`, `renderChips()` |
+| `EN`/`FR` | Shown on Space (`◂ EN ▸`). Hold Enter: a row `EN` `FR` `EN+FR` opens over the keys, the one in use under the finger; slide and lift to switch dictionary and layout. Kept for the next fields. | `attachEnter()`, `setLanguage()`, `engine/LanguageRow.kt`, `KEY_FRENCH` |
+| Both languages | `EN+FR` on Enter's row: the layout stays, and each word goes to the English or the French dictionary, whichever has it, else whichever suggests better, leaning to the language of the sentence's last words. Space shows no language. French accents on held letters in both layouts. | `engine/AutoLanguage.kt`, `AUTO_LANG_LEAN`, `AUTO_LANG_WORDS` |
+| Strip | Under the keys, the full width: suggestions while typing. Empty after a space. | `keyboard_root.xml`, `renderChips()` |
 | Fixed height | The body is 236dp on screens at least 600dp tall and 210dp on shorter ones; in landscape 140dp; times Settings → Keyboard height (80–130%), plus a row with the number row. The strip is 44dp. Nothing while typing changes its size. | `dimens.xml` (`kb_body_height`), `KeyboardSize`, `applyBodyHeight()` |
 | Bottom row | Symbols (the mirabelle) `,` Space `.` Enter, lined up with the keys above, with a 12dp gap under it for the system ⌄. | `layout_qwerty_azerty.xml` |
 | No dead zones | Keys fill their cells; the gap between keys is drawn, not empty. A tap between two keys goes to one of them. | `insetKey()`, `insetBottomRow()` |
 | Emoji | The third alternate page (Shift from `#+=`): common text faces (`:) ;) :D …`) and the most used emoji, as keys. Never logged by name. | `KeyLayouts.EMOJI`, `commitEmoji()` |
 | Symbols | Tap the mirabelle key to switch between the letters and the alternate pages (opening on `123`). On those, Shift cycles `123` → `#+=` → emoji and shows the next page's name. The mirabelle key always shows the mirabelle. A number, phone or date field opens on `123`; other fields open on the page last used in a text field, so the page stays from one text field to the next. On the alternate pages the character keys are a lighter grey, so the page shows at a glance; Shift, Backspace and the bottom row keep their colours. | `KeyLayouts.toggleAlternate()`, `nextAlternate()`, `pageForField()`, `toggleSymbols()` |
-| Enter | Shows and does the field's action (Send, Search, Go, Next, Done) or a new line. | `enterLabel()`, `handleEnter()` |
-| Look | Dark greys, one mirabelle-gold accent, rounded keys. Sized for 320–480dp-wide phones at any density; a lower body in landscape (`values-land/dimens.xml`); the menu tree scales to the keyboard (`MenuTracker.fit`). `ScreenSizesTest` saves a screenshot of each size in the test reports (`screens/`). The symbols key shows the mirabelle in its colours. Dark only. | `colors.xml`, `styles.xml` |
+| Enter | Shows and does the field's action (Send, Search, Go, Next, Done) or a new line, on release. Held: the language row. | `enterLabel()`, `handleEnter()`, `attachEnter()` |
+| Look | Dark greys, one mirabelle-gold accent, rounded keys. Sized for 320–480dp-wide phones at any density; a lower body in landscape (`values-land/dimens.xml`); `ScreenSizesTest` saves a screenshot of each size in the test reports (`screens/`). The symbols key shows the mirabelle in its colours. Dark only. | `colors.xml`, `styles.xml` |
 | Name and icon | Mirabelle (`com.mirabelle.keyboard`), with a mirabelle plum icon. | `strings.xml`, `drawable/ic_launcher_*` |
 
 ## Typing
@@ -26,9 +26,9 @@ What the keyboard does and where the code is. Paths are under
 | Feature | Behaviour | Code |
 |---|---|---|
 | Taps | Letters, comma and period type on press. Each tap's position goes to the engine in key units. | `onQwertyCharTouch()`, `KeyCoordinateTracker.kt` |
-| Space | Types on release. Slide left or right to move the cursor (one character per ~9dp); it shows `◂ EN ▸` or `◂ FR ▸`. A second press within 150 ms is ignored. | `attachSpace()` |
+| Space | Types on release. Slide left or right to move the cursor (one character per 9dp after 14dp; a press that moved no character types its space); it shows `◂ EN ▸` or `◂ FR ▸`, nothing with auto language. A second press within 150 ms is ignored. | `attachSpace()`, `engine/SpaceSlide.kt` |
 | Swipe | Slide from a letter to swipe a word. The first match is typed, the rest are chips. | `SwipeFrameLayout.kt`, `predictSwipe()` |
-| Mirabelle menu | Hold the mirabelle key: the keyboard greys out and a mirabelle tree grows from the key, only upwards and sideways: a tapering trunk up and to the right to a fork in the middle, then tapering branches with green leaves to bubbles spread evenly on a symmetric crown (165° to 15° around the fork, wider than tall): other language, auto, options › (in the middle), clip, log. Sliding onto options grows branches up and out to fixes, vibrate, tint, settings on an outer crown, symmetric about options. Lift on a bubble to do it; elsewhere does nothing. The bubble under the finger is gold like the fruit; switches show ✓ while on. Branches grow in over `MENU_GROW_MS` (220 ms). | `engine/MenuTree.kt`, `HoldBubbles.kt`, `attachSymbolsKey()`, `runMenu()` |
+| Mirabelle key | Tap: letters ↔ the alternate pages. Hold: opens Settings. While the field is logged it is gold-tinted (`kb_log_key`, activated state of `key_symbols_bg`). | `attachSymbolsKey()`, `openSettings()`, `updateSymbolsKey()` |
 | Shift | A drawn arrow: outline when off, filled gold for one capital, filled gold with a bar for caps lock. Tap for one capital, again for caps lock, again for off. Capital at sentence start when the field asks for it. No gestures. | `shiftState`, `updateAutoCaps()` |
 | Inside a word | With the cursor inside a word, the strip suggests for the whole word and a tap replaces it. Typing there types plainly (no Space correction on part of a word). | `suggestForWordAroundCursor()`, `letterAfterCursor()` |
 | Long press | Hints sit small in the key's top-right corner; the letter stays centred (`KeyButton`). In French, holding a letter opens a row over the keys, one key-height up: the letter under the finger, then its accents (à â é è ê ë î ï ô œ ù û ç). Slide sideways and lift to type the highlighted one; lifting on the letter, or far above or below, keeps it. English has none. No flicks on letters: a slide from a letter is always a swipe. | `alternatesFor()`, `showAlternates()`, `engine/AccentRow.kt`, `HoldBubbles.drawRow()`, `ACCENTS_FR` |
@@ -61,13 +61,6 @@ What the keyboard does and where the code is. Paths are under
 | Context while typing | A word that often follows the previous one gets a small, capped boost. | `contextBonus()` |
 | No double space | Space right after a picked chip adds nothing; the chip already typed one. | `chipSpaceText` |
 | Dictionaries | ~40k English and ~60k French words from wordfreq, built in CI, with common misspellings removed. The two languages are never mixed: with auto language each word still uses one of them. | `scripts/generate_dictionaries.py`, `DictionaryManager.kt` |
-
-## Clipboard
-
-| Feature | Behaviour | Code |
-|---|---|---|
-| Clipboard strip | Mirabelle menu → clip: up to 4 recent clips in the strip; a tap pastes one, `‹` closes it. Typing brings suggestions back. | `renderTools()`, `setToolPage()` |
-| Clipboard | Last 10 clips for an hour, in memory only. Skips sensitive clips; never logged. | `ClipboardHistory.kt` |
 
 ## Privacy
 

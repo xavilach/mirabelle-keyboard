@@ -23,8 +23,8 @@ import org.robolectric.shadows.ShadowLooper
 
 /**
  * The keyboard on phones of several sizes and densities, upright and sideways: keys big enough
- * to hit, the keyboard leaving room for the app, and screenshots of each (plain, with the
- * mirabelle tree open, and with the accent row of "e") in `build/reports/screens/` for a look.
+ * to hit, the keyboard leaving room for the app, and screenshots of each (plain, and with the
+ * accent row of "e") in `build/reports/screens/` for a look.
  */
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [34])
@@ -78,18 +78,6 @@ class ScreenSizesTest {
             }
 
             save(view, screen.name)
-            // Hold the mirabelle key until the tree has grown, then look again.
-            val symbols = view.findViewById<View>(R.id.btnSymbols)
-            val t = SystemClock.uptimeMillis()
-            val x = symbols.width / 2f
-            val y = symbols.height / 2f
-            symbols.dispatchTouchEvent(MotionEvent.obtain(t, t, MotionEvent.ACTION_DOWN, x, y, 0))
-            ShadowLooper.idleMainLooper(500, TimeUnit.MILLISECONDS)
-            // The tree grows from its first frame: draw it once, let it grow, then keep it.
-            save(view, null)
-            ShadowLooper.idleMainLooper(500, TimeUnit.MILLISECONDS)
-            save(view, "${screen.name}-tree")
-            symbols.dispatchTouchEvent(MotionEvent.obtain(t, SystemClock.uptimeMillis(), MotionEvent.ACTION_UP, x, y, 0))
 
             // Hold "e" (auto language offers French accents on QWERTY too): the accent row.
             val e = row.getChildAt(2)

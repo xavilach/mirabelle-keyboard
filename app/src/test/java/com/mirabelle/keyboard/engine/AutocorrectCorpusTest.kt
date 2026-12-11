@@ -101,6 +101,8 @@ class AutocorrectCorpusTest {
             Case("its", "its", Expect.KEEP),
             Case("well", "well", Expect.KEEP),
             Case("lose", "lose", Expect.KEEP),
+            Case("updater", "updater", Expect.KEEP),
+            Case("bepo", "bepo", Expect.KEEP),
             // Caps
             Case("TEH", "THE", Expect.SPACE),
             Case("Teh", "The", Expect.SPACE),

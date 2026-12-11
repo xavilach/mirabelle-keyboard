@@ -8,8 +8,8 @@ Share (a `.txt` file, one JSON object per line), Save (file picker) or Copy (the
 - Stored in the app's private storage (`files/usage_log/`), up to 50 MB; oldest days go first.
 - No internet permission. The log leaves the phone only when you export it.
 - Not recorded in password, email, URL, number or phone fields, or in incognito fields
-  (`IME_FLAG_NO_PERSONALIZED_LEARNING`). Autofill chips, clipboard contents and emoji are not logged.
-- Off by default. The mirabelle key's menu (log), or the Settings switch, turns it on or off; `log_on` and `log_off` mark the change. A `•` after `EN`/`FR` on Space means the field is logged.
+  (`IME_FLAG_NO_PERSONALIZED_LEARNING`). Autofill chips and emoji are not logged.
+- Off by default. The Settings switch turns it on or off. A gold-tinted mirabelle key means the field is logged.
 
 ## Events
 
@@ -39,14 +39,14 @@ Every line has `t` (epoch ms) and `e` (event).
 | `long_press` | `key` | Held a letter for its accents. |
 | `accent` | `key` | Picked an accent on a held letter's twig. |
 | `swipe` | `points`, `words`, `composing` | A swipe and its words. |
-| `edit` | `action` | Clipboard history opened (clipboard) or a clip pasted (clip_paste). |
 | `page` | `page` | The mirabelle key or Shift moved to a page (letters, symbols_123, symbols_more, emoji). |
-| `menu` | `item` | A mirabelle menu item was picked (lang, auto, clip, log, fixes, haptics, tint, app). |
+| `settings_open` | | The mirabelle key was held: Settings opened. |
 | `emoji` | | An emoji was typed (not which one). |
 | `space_after_chip` | | Space right after a chip; no second space typed. |
 | `sel` | `old`, `new`, `cand` | Cursor or selection moved. |
 | `test_start` / `test_end` | `id`, `lang`, `target`, `typed`, `ms`, `charErrors`, `wpm` | Typing test. Taps in between belong to it. |
-| `enter`, `lang`, `space_before_punct_removed` | | Enter pressed, language switched, a space taken back before punctuation. |
+| `lang` | `lang` | Language picked on Enter's row (en, fr, both). |
+| `enter`, `space_before_punct_removed` | | Enter pressed, a space taken back before punctuation. |
 
 ## Using it
 

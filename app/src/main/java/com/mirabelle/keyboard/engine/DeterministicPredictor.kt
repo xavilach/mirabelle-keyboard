@@ -97,7 +97,8 @@ class DeterministicPredictor {
     private var root = Node()
 
     /** Every dictionary word, lowercased, exactly as spelled (accents and apostrophes kept). */
-    private val wordSet = HashSet<String>()
+    /** Each word (lowercase) and its frequency. */
+    private val frequencies = HashMap<String, Int>()
 
     /** Swipe index: words by (first letter, last letter) of their bare letters. */
     private val swipeIndex = HashMap<Int, MutableList<WordEntry>>()
@@ -124,12 +125,12 @@ class DeterministicPredictor {
 
     fun loadDictionary(entries: List<WordEntry>) {
         val newRoot = Node()
-        wordSet.clear()
+        frequencies.clear()
         swipeIndex.clear()
         for (entry in entries) {
             val key = entry.word.lettersKey()
             if (key.isEmpty()) continue
-            wordSet.add(entry.word.lowercase())
+            frequencies.merge(entry.word.lowercase(), entry.frequency, ::maxOf)
             var node = newRoot
             for (c in key) {
                 node = node.childOrCreate(c)
@@ -142,7 +143,18 @@ class DeterministicPredictor {
     }
 
     /** True if [word] is in the dictionary exactly as typed (case-insensitive, accents count). */
-    fun isWord(word: String): Boolean = word.lowercase().replace('’', '\'') in wordSet
+    fun isWord(word: String): Boolean = word.lowercase().replace('’', '\'') in frequencies
+
+    /** [word]'s frequency (Zipf × 1000), or 0 when it is not a word. */
+    fun frequency(word: String): Int = frequencies[word.lowercase().replace('’', '\'')] ?: 0
+
+    /** Like [frequency]; with [elision], an elision counts as its stem: "l'école" as "école". */
+    fun frequencyWithElision(token: String, elision: Boolean): Int {
+        val whole = frequency(token)
+        if (whole > 0) return whole
+        val i = elisionIndex(token, elision)
+        return if (i > 0) frequency(token.substring(i)) else 0
+    }
 
     /** [token] is a word, or (French) an elision whose stem is a word: "l'école". */
     fun isWordWithElision(token: String, elision: Boolean): Boolean {

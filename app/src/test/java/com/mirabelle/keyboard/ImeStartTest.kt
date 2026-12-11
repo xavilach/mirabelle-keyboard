@@ -243,6 +243,19 @@ class ImeStartTest {
         assertEquals("q", firstKey(view))
     }
 
+    @Test
+    fun swipeTypingCanBeTurnedOff() {
+        // Spec: K-2
+        val (_, view) = started { it.putBoolean(BilingualImeService.KEY_SWIPE, false) }
+        Robolectric.buildActivity(android.app.Activity::class.java).setup().get().setContentView(view)
+        ShadowLooper.idleMainLooper()
+        val area = view.findViewById<SwipeFrameLayout>(R.id.letterArea)
+        val key = view.findViewById<ViewGroup>(R.id.row1).getChildAt(2)
+        val at = IntArray(2)
+        key.getLocationInWindow(at)
+        assertFalse(area.canSwipe(at[0] + key.width / 2f, at[1] + key.height / 2f))
+    }
+
     private fun spaceText(view: View): String = view.findViewById<TextView>(R.id.btnSpace).text.toString()
 
     private fun firstKey(view: View): String {

@@ -226,6 +226,15 @@
                 android:text="Space applies the correction shown on the key." />
 
             <androidx.appcompat.widget.SwitchCompat
+                android:id="@+id/switchSwipe"
+                style="@style/SettingsSwitch"
+                android:text="Swipe typing" />
+
+            <TextView
+                style="@style/SettingsDesc"
+                android:text="Slide across the letters to type a word." />
+
+            <androidx.appcompat.widget.SwitchCompat
                 android:id="@+id/switchNextLetters"
                 style="@style/SettingsSwitch"
                 android:text="Next-letter highlight" />
@@ -243,90 +252,6 @@
                 style="@style/SettingsDesc"
                 android:text="A light vibration on each key press." />
 
-        </LinearLayout>
-
-        <TextView
-            android:id="@+id/txtTrySection"
-            style="@style/SettingsSection"
-            android:layout_marginTop="16dp"
-            android:tag="section"
-            android:text="Typing test" />
-
-        <LinearLayout style="@style/SettingsCard">
-
-            <TextView
-                android:id="@+id/txtTarget"
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:textIsSelectable="true"
-                android:textSize="18sp"
-                android:textStyle="bold" />
-
-            <EditText
-                android:id="@+id/etTestArea"
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:layout_marginTop="8dp"
-                android:gravity="top|start"
-                android:hint="Type the sentence"
-                android:inputType="textMultiLine|textCapSentences"
-                android:minLines="2"
-                android:padding="12dp" />
-
-            <LinearLayout
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:layout_marginTop="8dp"
-                android:orientation="horizontal">
-
-                <Button
-                    android:id="@+id/btnTestLang"
-                    style="@style/SettingsTextButton"
-                    android:layout_width="0dp"
-                    android:layout_height="wrap_content"
-                    android:layout_weight="1"
-                    android:text="English" />
-
-                <Button
-                    android:id="@+id/btnTestNext"
-                    style="@style/SettingsTextButton"
-                    android:layout_width="0dp"
-                    android:layout_height="wrap_content"
-                    android:layout_weight="1"
-                    android:text="New sentence" />
-
-                <Button
-                    android:id="@+id/btnTestDone"
-                    style="@style/SettingsTextButton"
-                    android:layout_width="0dp"
-                    android:layout_height="wrap_content"
-                    android:layout_weight="1"
-                    android:text="Done" />
-            </LinearLayout>
-
-            <TextView
-                android:id="@+id/txtResult"
-                style="@style/SettingsDesc"
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content" />
-
-        </LinearLayout>
-
-        <TextView
-            android:id="@+id/sectionFields"
-            style="@style/SettingsSection"
-            android:layout_marginTop="16dp"
-            android:tag="section"
-            android:text="Test fields" />
-
-        <!-- One field per kind of field (TestFields.ALL), added in SettingsActivity (K-18). -->
-        <LinearLayout
-            android:id="@+id/testFields"
-            style="@style/SettingsCard">
-
-            <TextView
-                style="@style/SettingsDesc"
-                android:text="One field of each type." />
         </LinearLayout>
 
         <TextView
@@ -389,6 +314,105 @@
                 android:id="@+id/btnDeleteLog"
                 style="@style/SettingsTextButton"
                 android:text="Delete log" />
+
+        </LinearLayout>
+
+        <TextView
+            android:id="@+id/sectionDeveloper"
+            style="@style/SettingsSection"
+            android:layout_marginTop="16dp"
+            android:tag="section"
+            android:text="Developer" />
+
+        <LinearLayout style="@style/SettingsCard">
+
+            <androidx.appcompat.widget.SwitchCompat
+                android:id="@+id/switchSeries"
+                style="@style/SettingsSwitch"
+                android:text="Series" />
+
+            <TextView
+                style="@style/SettingsDesc"
+                android:text="Suggests the next number, day or month: “five six” → seven." />
+
+            <TextView
+                android:id="@+id/txtTrySection"
+                style="@style/SettingsSubhead"
+                android:text="Typing test" />
+
+
+            <TextView
+                android:id="@+id/txtTarget"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:textIsSelectable="true"
+                android:textSize="18sp"
+                android:textStyle="bold" />
+
+            <EditText
+                android:id="@+id/etTestArea"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="8dp"
+                android:gravity="top|start"
+                android:hint="Type the sentence"
+                android:inputType="textMultiLine|textCapSentences"
+                android:minLines="2"
+                android:padding="12dp" />
+
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="8dp"
+                android:orientation="horizontal">
+
+                <Button
+                    android:id="@+id/btnTestLang"
+                    style="@style/SettingsTextButton"
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:layout_weight="1"
+                    android:text="English" />
+
+                <Button
+                    android:id="@+id/btnTestNext"
+                    style="@style/SettingsTextButton"
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:layout_weight="1"
+                    android:text="New sentence" />
+
+                <Button
+                    android:id="@+id/btnTestDone"
+                    style="@style/SettingsTextButton"
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:layout_weight="1"
+                    android:text="Done" />
+            </LinearLayout>
+
+            <TextView
+                android:id="@+id/txtResult"
+                style="@style/SettingsDesc"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content" />
+
+
+            <TextView
+                style="@style/SettingsSubhead"
+                android:text="Test fields" />
+
+            <!-- One field per kind of field (TestFields.ALL), added in SettingsActivity (K-18). -->
+            <LinearLayout
+                android:id="@+id/testFields"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:orientation="vertical">
+
+                <TextView
+                    style="@style/SettingsDesc"
+                    android:text="One field of each type." />
+            </LinearLayout>
 
         </LinearLayout>
 

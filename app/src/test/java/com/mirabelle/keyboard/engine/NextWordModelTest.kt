@@ -69,6 +69,17 @@ class NextWordModelTest {
     }
 
     @Test
+    fun seriesCanBeTurnedOff() {
+        // Spec: N-4
+        val m = model("two\t10\tof 10")
+        m.series = emptyList()
+        assertNull(m.sequel(listOf("one", "two")))
+        assertEquals(listOf("of"), m.next(listOf("one", "two"), 2))
+        m.series = Sequences.EN
+        assertEquals("three", m.sequel(listOf("one", "two")))
+    }
+
+    @Test
     fun contextKeysAreLowerCaseWithPlainApostrophes() {
         // Spec: N-1
         val m = model("école\t10\test 10", "l'homme\t10\test 10")

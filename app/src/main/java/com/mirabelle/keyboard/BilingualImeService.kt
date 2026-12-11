@@ -264,6 +264,8 @@ class BilingualImeService : InputMethodService() {
         val prefs = getSharedPreferences(UsageLogger.PREFS, MODE_PRIVATE)
         spaceAccepts = prefs.getBoolean(KEY_SPACE_ACCEPTS, true)
         haptics = prefs.getBoolean(KEY_HAPTICS, true)
+        swipeTyping = prefs.getBoolean(KEY_SWIPE, true)
+        dictionaryManager.series = prefs.getBoolean(KEY_SERIES, false)
         autoLanguage = prefs.getBoolean(KEY_AUTO_LANG, false)
         layoutEn = KeyLayouts.layoutNamed(prefs.getString(KEY_LAYOUT_EN, null), french = false)
         layoutFr = KeyLayouts.layoutNamed(prefs.getString(KEY_LAYOUT_FR, null), french = true)
@@ -430,6 +432,9 @@ class BilingualImeService : InputMethodService() {
         showSuggestions(results, StripMode.SELECTION)
     }
 
+    /** Settings: swipe typing (K-2). */
+    private var swipeTyping = true
+
     /** Each language's layout, picked in Settings (K-19) and read when a field starts. */
     private var layoutEn = LetterLayout.QWERTY
     private var layoutFr = LetterLayout.AZERTY
@@ -500,7 +505,7 @@ class BilingualImeService : InputMethodService() {
     private var shiftBeforeTap = 0
 
     private fun canStartSwipe(x: Float, y: Float): Boolean {
-        if (isSensitiveField || fullKeyPage != KeyPage.LETTERS) return false
+        if (!swipeTyping || isSensitiveField || fullKeyPage != KeyPage.LETTERS) return false
         return coordinateTracker.rects.values.any { r -> x >= r.left && x < r.left + r.width && y >= r.top && y < r.top + r.height }
     }
 
@@ -1992,6 +1997,8 @@ class BilingualImeService : InputMethodService() {
         const val KEY_HAPTICS = "haptics"
         const val KEY_AUTO_LANG = "auto_language"
         const val KEY_FRENCH = "french"
+        const val KEY_SWIPE = "swipe"
+        const val KEY_SERIES = "series"
         const val KEY_LAYOUT_EN = "layout_en"
         const val KEY_LAYOUT_FR = "layout_fr"
         const val KEY_NUMBER_ROW = "number_row"

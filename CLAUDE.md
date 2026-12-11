@@ -19,7 +19,7 @@ English/French Android keyboard with deterministic autocorrect. Target device: P
   slide and lift to switch; kept for the next fields. Each language has its own layout in
   Settings: QWERTY, AZERTY or BÉPO (defaults QWERTY for EN, AZERTY for FR; `KeyLayouts.letters`).
   `EN+FR` keeps the layout of the language used before and sends each word to the English or
-  French dictionary, chosen per word (`engine/AutoLanguage.kt`). Tap or swipe on the same keys
+  French dictionary, chosen per word (`engine/AutoLanguage.kt`). Tap or swipe (a setting) on the same keys
   (`SwipeFrameLayout`). No other modes, no drawn pads.
 - Every key does one visible thing; no hidden zones. A two-word split is a chip only.
 - The keyboard has one fixed height (`@dimen/kb_body_height` plus the strip; lower on
@@ -59,9 +59,9 @@ English/French Android keyboard with deterministic autocorrect. Target device: P
   the accent. Likely next letters get a key in a shade of the gold accent (darkened towards black, never mixed with grey: `KeyTint`). On the alternate pages only the character keys change colour, to a lighter grey (`kb_alt_key_bg`); Shift, Backspace and the bottom row don't. The usage log
   is off by default. ⇧ is a drawn
   arrow (`ic_shift_*`).
-- Settings: sections that open and close (Setup, Layout, Typing, Typing test, Test fields,
-  Usage log), short labels and at most one plain sentence under a setting. The typing test is
-  `TypingTest.kt`, the test fields `TestFields.kt`.
+- Settings: sections that open and close (Setup, Layout, Typing, Usage log, Developer), short
+  labels and at most one plain sentence under a setting. Developer (closed by default) holds
+  the series switch, the typing test (`TypingTest.kt`) and the test fields (`TestFields.kt`).
 
 ## Corrections
 - Word engine in `engine/` (pure Kotlin, no Android): one weighted edit-distance trie search,
@@ -95,7 +95,8 @@ English/French Android keyboard with deterministic autocorrect. Target device: P
 - It only ranks corrections and completions; no next-word chips are offered after a space.
 - While typing, likely followers get a capped bonus (`CONTEXT_WEIGHT`, `CONTEXT_MAX_BONUS`,
   `CONTEXT_MAX_BONUS_COMPLETION`) and are offered as completions.
-- Series (`engine/Sequences.kt`): counting, ordinals, days, months, seasons continue.
+- Series (`engine/Sequences.kt`): counting, ordinals, days, months, seasons continue, when
+  Settings → Developer → Series is on (off by default).
 - Nothing is learnt on the phone.
 
 ## Privacy and platform

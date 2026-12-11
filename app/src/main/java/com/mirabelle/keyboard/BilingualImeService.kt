@@ -1845,12 +1845,13 @@ class BilingualImeService : InputMethodService() {
             val (cx, _) = overlayPoint(btn, downX, 0f)
             val (_, top) = overlayPoint(btn, 0f, 0f)
             val r = AccentRow(
-                LanguageRow.items(Language.of(isFrench, autoLanguage)),
+                LanguageRow.items,
                 cx,
                 top,
                 btn.width.toFloat(),
                 btn.height.toFloat(),
-                overlay.width.toFloat()
+                overlay.width.toFloat(),
+                anchor = LanguageRow.anchor(Language.of(isFrench, autoLanguage))
             )
             row = r
             overlay.showRow(r)
@@ -1883,7 +1884,7 @@ class BilingualImeService : InputMethodService() {
                     val up = event.actionMasked == MotionEvent.ACTION_UP
                     if (open != null) {
                         rowOverlay?.hideRow()
-                        if (up) LanguageRow.picked(open.labels.getOrNull(open.highlighted ?: -1))?.let { setLanguage(it) }
+                        if (up) LanguageRow.picked(open.release())?.let { setLanguage(it) }
                     } else if (up) {
                         handleEnter()
                     }

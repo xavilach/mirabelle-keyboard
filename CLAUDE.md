@@ -15,8 +15,8 @@ English/French Android keyboard with deterministic autocorrect. Target device: P
 
 ## Keyboard
 - One keyboard: `EN` = English, `FR` = French, `EN+FR` = both; Space shows `EN`/`FR` (nothing for
-  both). Holding Enter opens a row `EN` `FR` `EN+FR` like an accent row (`engine/LanguageRow.kt`):
-  slide and lift to switch; kept for the next fields. Each language has its own layout in
+  both). Holding Enter opens a row `EN` `FR` `EN+FR`, always in that order, the one in use
+  highlighted (`engine/LanguageRow.kt`): slide and lift to switch; kept for the next fields. Each language has its own layout in
   Settings: QWERTY, AZERTY or BÉPO (defaults QWERTY for EN, AZERTY for FR; `KeyLayouts.letters`).
   `EN+FR` keeps the layout of the language used before and sends each word to the English or
   French dictionary, chosen per word (`engine/AutoLanguage.kt`). Tap or swipe (a setting) on the same keys

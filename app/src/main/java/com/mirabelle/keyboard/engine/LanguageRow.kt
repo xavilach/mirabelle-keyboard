@@ -17,13 +17,15 @@ enum class Language(val label: String) {
 }
 
 /**
- * Space held (K-1): a row of the languages over the keys, like a letter's accent row. The
- * language in use is the first cell, under the finger, the others follow in [Language] order;
- * lifting on another cell picks it.
+ * Enter held (K-1): a row of the languages over the keys, like a letter's accent row, always in
+ * the order EN, FR, EN+FR. The language in use is highlighted, under the finger; lifting on
+ * another cell picks it.
  */
 object LanguageRow {
-    fun items(current: Language): List<String> =
-        listOf(current.label) + Language.entries.filter { it != current }.map { it.label }
+    val items: List<String> = Language.entries.map { it.label }
+
+    /** The cell of the language in use. */
+    fun anchor(current: Language): Int = current.ordinal
 
     /** The language whose cell is [label], or null. */
     fun picked(label: String?): Language? = Language.entries.firstOrNull { it.label == label }

@@ -37,6 +37,12 @@
                 android:id="@+id/installKeyboard"
                 style="@style/ActionButton"
                 android:visibility="gone" />
+
+            <TextView
+                android:id="@+id/releaseNotes"
+                style="@style/CardText"
+                android:layout_marginTop="10dp"
+                android:visibility="gone" />
         </LinearLayout>
 
         <LinearLayout style="@style/Card">

@@ -5,8 +5,8 @@ import org.json.JSONObject
 /** An APK of a release: its version (from its file name) and where to download it. */
 data class Apk(val version: String, val url: String)
 
-/** The APKs of a GitHub release that the updater knows: the keyboard's and its own. */
-data class Release(val keyboard: Apk?, val updater: Apk?)
+/** The APKs of a GitHub release that the updater knows, the keyboard's and its own, and its notes. */
+data class Release(val keyboard: Apk?, val updater: Apk?, val notes: String = "")
 
 /** Reads a GitHub release and decides what to offer (D-2). */
 object Releases {
@@ -18,9 +18,10 @@ object Releases {
 
     private val VERSION = Regex("""\d+(\.\d+)*""")
 
-    /** The keyboard and updater APKs of the release JSON from [LATEST_URL]. */
+    /** The keyboard and updater APKs and the notes of the release JSON from [LATEST_URL]. */
     fun parse(json: String): Release {
-        val assets = JSONObject(json).optJSONArray("assets")
+        val release = JSONObject(json)
+        val assets = release.optJSONArray("assets")
         var keyboard: Apk? = null
         var updater: Apk? = null
         for (i in 0 until (assets?.length() ?: 0)) {
@@ -31,8 +32,13 @@ object Releases {
             versionOf(name, UPDATER_PREFIX)?.let { updater = Apk(it, url) }
             versionOf(name, KEYBOARD_PREFIX)?.let { keyboard = Apk(it, url) }
         }
-        return Release(keyboard, updater)
+        return Release(keyboard, updater, notes(release.optString("body")))
     }
+
+    /** The release notes (D-7): the body's "- " lines, each as "• line"; nothing else of the body. */
+    fun notes(body: String): String =
+        body.lines().map { it.trim() }.filter { it.startsWith("- ") }
+            .joinToString("\n") { "• " + it.removePrefix("- ").trim() }
 
     /** "1.18.0" for "mirabelle-1.18.0.apk" and [KEYBOARD_PREFIX]; null for any other name. */
     fun versionOf(name: String, prefix: String): String? {

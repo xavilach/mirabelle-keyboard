@@ -8,6 +8,10 @@ English/French Android keyboard with deterministic autocorrect. Target device: P
 ## Repository
 - Write about what the code is and does, never how it got there: no changelogs, dates, "used
   to", "now", version-by-version notes or stories from testing, in docs, comments or this file.
+  The one record of versions is the release notes, `app/src/main/res/raw/release_notes.txt`:
+  each version adds a `# <version>` section on top, a few short `- ` lines in the user's words.
+  Settings lists them (`WhatsNew`); CI publishes the newest as the GitHub release's notes, which
+  the updater shows.
 - Never commit private data: no usage logs (`*.jsonl`, `mirabelle-usage-*`), no sentences
   someone typed, no signing keys or passwords. A typo test case is a single word.
 - Signing: CI decodes `SIGNING_KEYSTORE_B64` and reads `SIGNING_KEYSTORE_PASSWORD`; the key
@@ -59,7 +63,7 @@ English/French Android keyboard with deterministic autocorrect. Target device: P
   the accent. Likely next letters get a key in a shade of the gold accent (darkened towards black, never mixed with grey: `KeyTint`). On the alternate pages only the character keys change colour, to a lighter grey (`kb_alt_key_bg`); Shift, Backspace and the bottom row don't. The usage log
   is off by default. ⇧ is a drawn
   arrow (`ic_shift_*`).
-- Settings: sections that open and close (Setup, Layout, Typing, Usage log, Developer), short
+- Settings: sections that open and close (Setup, Layout, Typing, Usage log, Release notes, Developer), short
   labels and at most one plain sentence under a setting. Developer (closed by default) holds
   the series switch, the typing test (`TypingTest.kt`) and the test fields (`TestFields.kt`).
 
@@ -122,5 +126,5 @@ English/French Android keyboard with deterministic autocorrect. Target device: P
   engine coverage below 95% lines / 85% branches, an engine mutation score (Pitest) below 80%,
   and Android lint errors. A new engine rule gets a test that would fail if the rule broke.
 - With each change also update `docs/FEATURES.md` (and `docs/USAGE_LOG.md` for new log events).
-  Bump `versionCode`/`versionName` in `app/build.gradle.kts` (and in `updater/build.gradle.kts`
+  Add the version's release notes. Bump `versionCode`/`versionName` in `app/build.gradle.kts` (and in `updater/build.gradle.kts`
   when the updater changes).

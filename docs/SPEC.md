@@ -34,8 +34,9 @@ and prints which requirements no test checks yet.
 | K-19 | Settings → Layout: one layout per language, QWERTY, AZERTY or BÉPO (default: QWERTY for English, AZERTY for French); with both languages, the layout of the language used before. BÉPO: `b é p o v d l j z w` / `a u i e c t s r n m` / `⇧ y x k ' q g h f ⌫`, ⇧ and ⌫ one key wide so all 26 letters fit; a tap on `é` counts as a tap on the `e` key for corrections. | U (`KeyGeometryTest`, `LayoutPagesTest`, `ImeStartTest`), P |
 | K-20 | Settings → Number row (off by default): a row of digits `1`–`0` above the letters, on the letter page only; a digit types itself. The keyboard grows by one row; the letter keys keep their size. | U (`KeyboardSizeTest`, `ImeStartTest`), P |
 | K-21 | Settings → Keyboard height: 80% to 130% of the standard height in 10% steps (default 100%). Every row scales with it. | U (`KeyboardSizeTest`, `ImeStartTest`), P |
-| K-22 | Settings reads like a finished app: short labels, at most one plain sentence under a setting, no explanations of how the keyboard works inside. Sections open and close: Setup, Layout, Typing, Usage log, and Developer (series, typing test, test fields; closed by default). | R |
+| K-22 | Settings reads like a finished app: short labels, at most one plain sentence under a setting, no explanations of how the keyboard works inside. Sections open and close: Setup, Layout, Typing, Usage log, Release notes (K-24) and Developer (series, typing test, test fields; closed by default). | R |
 | K-23 | Settings → Developer → Typing test has three sets of sentences, English, French and EN+FR (sentences that switch language halfway); one button cycles them. `test_start` logs the set (`en`, `fr`, `both`). | U (`TypingTestTest`) |
+| K-24 | Settings → Release notes (closed by default) lists every release, newest first, each a row with its version that opens and closes its notes (all closed at first). The notes are bundled with the app (`res/raw/release_notes.txt`: a `# <version>` line per release, then one `- ` line per change, short and in the user's words). CI publishes the newest release's lines as the GitHub release's notes. | U (`WhatsNewTest`), P |
 | K-15 | Holding the mirabelle key opens the app's Settings; the hold does nothing else (no page change). There is no menu on the keyboard. | U (`ImeStartTest`), P |
 
 ## Words and corrections
@@ -90,6 +91,7 @@ to date, so the keyboard itself stays offline.
 | D-4 | Installing downloads the APK and hands it to Android's package installer, asking without user action where Android allows it (an app the updater installed before); otherwise Android's own confirmation is shown. The first time, Android asks to allow installs from the updater. | P |
 | D-5 | Automatic updates (on by default, a switch on its screen): about twice a day, with a network, it checks and installs a newer keyboard or updater; when Android needs a confirmation, a notification asks for it. | P |
 | D-6 | Each build on `main` releases the release builds of the keyboard and the updater (shrunk, not debuggable) and the keyboard's debug build as `mirabelle-<version>-debug.apk`, all signed with the same key, so each installs over the last. | L |
+| D-7 | Its screen shows the latest release's notes under the keyboard ("What's new in <version>"): the `- ` lines of the release's body, nothing else of it. | U (`ReleasesTest`, `UpdaterActivityTest`) |
 
 ## Quality gates (CI)
 

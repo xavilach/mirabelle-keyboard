@@ -176,6 +176,8 @@ jobs:
           if gh release view "v$VERSION" > /dev/null 2>&1; then
             echo "v$VERSION is already released."
           else
+            # The notes are the newest release's lines of the bundled release notes (K-24).
+            awk '/^# /{n++; next} n==1' app/src/main/res/raw/release_notes.txt > "$RUNNER_TEMP/notes.md"
             gh release create "v$VERSION" dist/*.apk --target "$GITHUB_SHA" \
-              --title "Mirabelle $VERSION" --notes "APK built from $GITHUB_SHA."
+              --title "Mirabelle $VERSION" --notes-file "$RUNNER_TEMP/notes.md"
           fi

@@ -1,0 +1,58 @@
+# 1.24.0
+- Both languages (∅): the first word of a sentence goes to the language it belongs to.
+- Enter shows the language in use in its corner; hold it to switch.
+- With both languages, Space shows ◂ ▸ for moving the cursor.
+- Release notes in Settings and in the updater.
+
+# 1.23.0
+- The language row on Enter is always EN, FR, ∅, each as wide as Enter.
+- Both languages is shown as ∅.
+- Typing test: English, French or mixed sentences.
+
+# 1.22.0
+- Both languages: English sentences stay English; short words no longer jump to French.
+- Swipe typing can be turned off.
+- Series and the typing test move to a Developer section.
+
+# 1.21.0
+- Hold Enter to pick English, French or both.
+- Hold the mirabelle key to open Settings.
+- Each language keeps its own layout.
+
+# 1.20.0
+- Layouts: QWERTY, AZERTY or BÉPO.
+- Optional number row.
+- Keyboard height setting.
+- Settings in sections that open and close.
+
+# 1.19.0
+- Test fields in Settings, one for each kind of field.
+
+# 1.18.0
+- Number, phone and date fields open on 123.
+- Text fields keep the page you used last.
+
+# 1.17.3
+- Smaller, faster release builds.
+
+# 1.17.2
+- The updater opens on Android 14 and later.
+
+# 1.17.1
+- New Mirabelle updater app.
+
+# 1.17.0
+- Fits every phone size, portrait and landscape.
+- Space never drops the first letter you typed.
+
+# 1.16.0
+- Plain grey alternate pages.
+
+# 1.15.0
+- Likely next letters in shades of gold.
+
+# 1.14.0
+- Gold hint on likely next letters.
+
+# 1.13.1
+- First release on GitHub.

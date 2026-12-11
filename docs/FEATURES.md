@@ -75,6 +75,7 @@ What the keyboard does and where the code is. Paths are under
 | Feature | Behaviour | Code |
 |---|---|---|
 | Settings | Sections that open and close: Setup (enable and choose the keyboard); Layout (a layout per language, number row, keyboard height); Typing (autocorrect on Space, swipe typing, next-letter highlight, vibration); Usage log; Developer, closed by default (series, typing test, test fields). | `SettingsActivity.kt`, `activity_settings.xml` |
+| Release notes | Settings → Release notes: every release, newest first; tap a version to open its notes. Bundled from `res/raw/release_notes.txt`; CI publishes the newest as the GitHub release's notes. | `WhatsNew.kt`, `showReleaseNotes()` |
 | Test fields | Settings → Developer: one field per kind the keyboard treats differently (capitals, multi-line, no suggestions, incognito, email, URL, passwords, PIN, numbers, phone, date, time, Enter actions), each saying what the keyboard should do there. | `TestFields.kt`, `addTestFields()` |
 | Typing test | Settings → Developer: three sets (English, Français, EN+FR with sentences that switch language halfway); type the sentence, tap Done, get speed and errors. Logged. | `TypingTest.kt` |
 | Usage log | Taps, suggestions and commits, on the phone only. Share, save or copy from Settings. A crash is recorded (types and code lines only) and shown in Settings. | `UsageLogger.kt`, `docs/USAGE_LOG.md` |
@@ -86,8 +87,8 @@ A separate app, `Mirabelle updater` (`updater/`, `com.mirabelle.updater`). It is
 
 | Feature | Behaviour | Code |
 |---|---|---|
-| Release check | Reads this repository's latest GitHub release: `mirabelle-<version>.apk` is the keyboard, `mirabelle-updater-<version>.apk` the updater. Offers one when it is newer than the installed one, or not installed. | `Releases.kt`, `Updater.latest()` |
-| Screen | Installed and latest versions of both, Install buttons, Check now, the automatic-updates switch. | `UpdaterActivity.kt`, `activity_updater.xml` |
+| Release check | Reads this repository's latest GitHub release: `mirabelle-<version>.apk` is the keyboard, `mirabelle-updater-<version>.apk` the updater. Offers one when it is newer than the installed one, or not installed. | `Releases.kt`, `Updater.latest()`, `Releases.notes()` |
+| Screen | Installed and latest versions of both, Install buttons, the latest release's notes, Check now, the automatic-updates switch. | `UpdaterActivity.kt`, `activity_updater.xml` |
 | Install | Downloads the APK and hands it to Android's package installer, without a confirmation where Android allows it; otherwise Android's confirmation shows (or a notification asks for it). | `Updater.downloadAndInstall()`, `InstallReceiver.kt` |
 | Automatic updates | On by default: every 12 hours, with a network, installs a newer keyboard, then a newer updater. | `UpdateJob.kt` |
 

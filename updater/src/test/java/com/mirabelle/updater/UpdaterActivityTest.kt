@@ -37,4 +37,16 @@ class UpdaterActivityTest {
         assertTrue("android.permission.ACCESS_NETWORK_STATE" in asked)
         assertTrue("android.permission.RECEIVE_BOOT_COMPLETED" in asked)
     }
+
+    @Test
+    fun theLatestReleasesNotesAreShown() {
+        // Spec: D-7
+        val activity = Robolectric.buildActivity(UpdaterActivity::class.java).setup().get()
+        val notes = activity.findViewById<TextView>(R.id.releaseNotes)
+        activity.showRelease(Release(Apk("1.24.0", "https://example.org/k.apk"), null, "• One.\n• Two."))
+        assertEquals(android.view.View.VISIBLE, notes.visibility)
+        assertEquals("What's new in 1.24.0\n• One.\n• Two.", notes.text.toString())
+        activity.showRelease(Release(null, null, ""))
+        assertEquals(android.view.View.GONE, notes.visibility)
+    }
 }

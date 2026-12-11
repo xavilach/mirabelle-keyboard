@@ -1,3 +1,6 @@
+# 1.26.0
+- Both languages: a sentence starting with a word of both languages (On, A) follows the sentences before it.
+
 # 1.25.0
 - Both languages: French typed without accents (tres, deja, cafe) stays French and gets its accents.
 - Space no longer takes away an accent you picked (Â stays Â).

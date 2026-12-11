@@ -870,7 +870,8 @@ class BilingualImeService : InputMethodService() {
             val work = runCatching {
                 val pick = if (auto) {
                     val recent = before?.let { AutoLanguage.recentWords(it) } ?: emptyList()
-                    dictionaryManager.auto.suggest(typed, units, centers, recent, previous, baseFrench)
+                    val earlier = before?.let { AutoLanguage.earlierWords(it) } ?: emptyList()
+                    dictionaryManager.auto.suggest(typed, units, centers, recent, previous, baseFrench, earlier)
                 } else {
                     null
                 }

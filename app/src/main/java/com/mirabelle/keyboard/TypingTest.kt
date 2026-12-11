@@ -10,8 +10,8 @@ import java.util.UUID
 import kotlin.math.min
 
 /**
- * Typing test, inside the settings screen's "Try it" card (no page of its own): a sentence to
- * type, the field, English/Français, New sentence and Done. The target, the result and the
+ * Typing test, in Settings → Developer (K-23): a sentence to type, the field, the set
+ * (English, Français or EN+FR, [SentenceSet]), New sentence and Done. The target, the result and the
  * timing go into the usage log as "test_start" / "test_end" (logged when typing starts, so
  * opening the app logs nothing). The keyboard logs every tap in between.
  */
@@ -24,7 +24,7 @@ class TypingTest(
     btnNext: Button,
     btnDone: Button
 ) {
-    private var french = false
+    private var set = SentenceSet.EN
     private var target = ""
     private var testId = ""
     private var startedAt = 0L
@@ -32,8 +32,8 @@ class TypingTest(
 
     init {
         btnLang.setOnClickListener {
-            french = !french
-            btnLang.text = if (french) "Français" else "English"
+            set = set.next()
+            btnLang.text = set.label
             newSentence()
         }
         btnNext.setOnClickListener { newSentence() }
@@ -47,7 +47,7 @@ class TypingTest(
                     startedAt = SystemClock.elapsedRealtime()
                     logger.logFromApp("test_start") {
                         put("id", testId)
-                        put("lang", if (french) "fr" else "en")
+                        put("lang", set.name.lowercase())
                         put("target", target)
                     }
                 }
@@ -57,7 +57,7 @@ class TypingTest(
     }
 
     private fun newSentence(focus: Boolean = true) {
-        val pool = if (french) FR_SENTENCES else EN_SENTENCES
+        val pool = set.sentences
         var next = pool.random()
         if (pool.size > 1) while (next == target) next = pool.random()
         target = next
@@ -110,6 +110,21 @@ class TypingTest(
         return prev[b.length]
     }
 
+    /** A set of sentences, and the next one the button goes to. */
+    enum class SentenceSet(val label: String) {
+        EN("English"),
+        FR("Français"),
+        BOTH("EN+FR");
+
+        val sentences: List<String> get() = when (this) {
+            EN -> EN_SENTENCES
+            FR -> FR_SENTENCES
+            BOTH -> BOTH_SENTENCES
+        }
+
+        fun next(): SentenceSet = entries[(ordinal + 1) % entries.size]
+    }
+
     companion object {
         val EN_SENTENCES = listOf(
             "I tried to call you yesterday but you didn't answer.",
@@ -138,6 +153,22 @@ class TypingTest(
             "Je n'ai pas encore reçu le colis, c'est bizarre.",
             "On se retrouve devant le café à midi et demi.",
             "Merci beaucoup pour ton aide, à très bientôt."
+        )
+
+        /** Sentences that switch language halfway, for both languages at once (K-16). */
+        val BOTH_SENTENCES = listOf(
+            "On se voit tomorrow pour le meeting ?",
+            "I'll send you le dossier ce soir.",
+            "C'est un bug, I will fix it tomorrow.",
+            "Can you check si le build passe ?",
+            "Merci for the help, à bientôt.",
+            "The new version est beaucoup plus rapide.",
+            "Je suis en retard, sorry, the train was late.",
+            "Tu as vu the message I sent this morning ?",
+            "Let me know quand tu es prêt.",
+            "J'ai déjà fixed the problem with the update.",
+            "We could go au cinéma vendredi soir.",
+            "Peut-être next week, I'm really busy."
         )
     }
 }

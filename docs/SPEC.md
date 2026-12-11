@@ -35,6 +35,7 @@ and prints which requirements no test checks yet.
 | K-20 | Settings → Number row (off by default): a row of digits `1`–`0` above the letters, on the letter page only; a digit types itself. The keyboard grows by one row; the letter keys keep their size. | U (`KeyboardSizeTest`, `ImeStartTest`), P |
 | K-21 | Settings → Keyboard height: 80% to 130% of the standard height in 10% steps (default 100%). Every row scales with it. | U (`KeyboardSizeTest`, `ImeStartTest`), P |
 | K-22 | Settings reads like a finished app: short labels, at most one plain sentence under a setting, no explanations of how the keyboard works inside. Sections open and close: Setup, Layout, Typing, Usage log, and Developer (series, typing test, test fields; closed by default). | R |
+| K-23 | Settings → Developer → Typing test has three sets of sentences, English, French and EN+FR (sentences that switch language halfway); one button cycles them. `test_start` logs the set (`en`, `fr`, `both`). | U (`TypingTestTest`) |
 | K-15 | Holding the mirabelle key opens the app's Settings; the hold does nothing else (no page change). There is no menu on the keyboard. | U (`ImeStartTest`), P |
 
 ## Words and corrections

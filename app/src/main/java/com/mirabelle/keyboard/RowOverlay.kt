@@ -12,7 +12,7 @@ import com.mirabelle.keyboard.engine.AccentRow
  * Drawn over the keyboard: while a letter is held, its accent row ([AccentRow]) shows above
  * it, the highlighted key gold. Draws only; the held key keeps the touch.
  */
-class HoldBubbles(context: Context) : View(context) {
+class RowOverlay(context: Context) : View(context) {
 
     private var row: AccentRow? = null
 

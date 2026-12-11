@@ -34,7 +34,7 @@ English/French Android keyboard with deterministic autocorrect. Target device: P
   Shift (on the letters), comma and period only type.
 - No digits on letter keys; Settings' number row (off by default) puts `1`–`0` above the letters. In French, accented letters show small in the key's top-right corner
   and long press opens a row of keys one key-height above (`engine/AccentRow.kt`): the letter
-  under the finger, then its accents; slide sideways and lift. No greying, no tree. French accents only (à â é è ê ë î ï ô œ ù û ç, `ACCENTS_FR`);
+  under the finger, then its accents; slide sideways and lift. No greying. French accents only (à â é è ê ë î ï ô œ ù û ç, `ACCENTS_FR`);
   English offers none.
 - Bottom row: symbols key `,` Space `.` Enter, weights 1.5 / 1 / 5 / 1 / 1.5, just above the
   strip. ⇧ and ⌫ are 1.5 wide so key edges line up. The symbols key always shows the mirabelle

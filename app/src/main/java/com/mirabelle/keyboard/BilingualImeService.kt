@@ -209,16 +209,16 @@ class BilingualImeService : InputMethodService() {
             rootView,
             android.widget.FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT)
         )
-        val bubbles = HoldBubbles(this)
+        val overlay = RowOverlay(this)
         frame.addView(
-            bubbles,
+            overlay,
             android.widget.FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT)
         )
-        holdBubbles = bubbles
+        rowOverlay = overlay
         return frame
     }
 
-    private var holdBubbles: HoldBubbles? = null
+    private var rowOverlay: RowOverlay? = null
 
     override fun onStartInputView(info: EditorInfo?, restarting: Boolean) {
         super.onStartInputView(info, restarting)
@@ -686,13 +686,13 @@ class BilingualImeService : InputMethodService() {
                                     val was = t.highlighted
                                     t.move(ox, oy)
                                     if (t.highlighted != was) {
-                                        holdBubbles?.invalidate()
+                                        rowOverlay?.invalidate()
                                         if (t.highlighted != null) tap(view)
                                     }
                                 }
                                 MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> {
                                     accentTracker = null
-                                    holdBubbles?.hideRow()
+                                    rowOverlay?.hideRow()
                                     view.isPressed = false
                                     if (event.actionMasked == MotionEvent.ACTION_UP) t.release()?.let { replaceTypedLetter(it) }
                                 }
@@ -1660,12 +1660,12 @@ class BilingualImeService : InputMethodService() {
     /** The accent row of the letter being held, while it is open. */
     private var accentTracker: AccentRow? = null
 
-    /** ([x], [y]) on [view] in the bubble overlay's coordinates. */
+    /** ([x], [y]) on [view] in the row overlay's coordinates. */
     private fun overlayPoint(view: View, x: Float, y: Float): Pair<Float, Float> {
         val at = IntArray(2)
         val overlayAt = IntArray(2)
         view.getLocationInWindow(at)
-        holdBubbles?.getLocationInWindow(overlayAt)
+        rowOverlay?.getLocationInWindow(overlayAt)
         return (at[0] - overlayAt[0] + x) to (at[1] - overlayAt[1] + y)
     }
 
@@ -1675,7 +1675,7 @@ class BilingualImeService : InputMethodService() {
      */
     private fun showAlternates(typed: Char, alternates: String, key: View, x: Float, y: Float) {
         if (composingWord.isEmpty() || composingWord.last() != typed) return
-        val overlay = holdBubbles ?: return
+        val overlay = rowOverlay ?: return
         val upper = typed.isUpperCase()
         val items = listOf(typed.toString()) + alternates.map { if (upper) it.uppercaseChar().toString() else it.toString() }
         val (cx, _) = overlayPoint(key, x, y)
@@ -1841,7 +1841,7 @@ class BilingualImeService : InputMethodService() {
         var downX = 0f
         var row: AccentRow? = null
         val hold = Runnable {
-            val overlay = holdBubbles ?: return@Runnable
+            val overlay = rowOverlay ?: return@Runnable
             val (cx, _) = overlayPoint(btn, downX, 0f)
             val (_, top) = overlayPoint(btn, 0f, 0f)
             val r = AccentRow(
@@ -1871,7 +1871,7 @@ class BilingualImeService : InputMethodService() {
                     val before = open.highlighted
                     open.move(x, y)
                     if (open.highlighted != before) {
-                        holdBubbles?.invalidate()
+                        rowOverlay?.invalidate()
                         tap(view)
                     }
                 }
@@ -1882,7 +1882,7 @@ class BilingualImeService : InputMethodService() {
                     row = null
                     val up = event.actionMasked == MotionEvent.ACTION_UP
                     if (open != null) {
-                        holdBubbles?.hideRow()
+                        rowOverlay?.hideRow()
                         if (up) LanguageRow.picked(open.labels.getOrNull(open.highlighted ?: -1))?.let { setLanguage(it) }
                     } else if (up) {
                         handleEnter()

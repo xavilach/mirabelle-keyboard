@@ -45,12 +45,6 @@ class UsageLogger(context: Context) {
         active = allowed && enabledInSettings
     }
 
-    /** Turns logging on or off (long press on EN/FR, or the Settings switch). */
-    fun setEnabled(on: Boolean) {
-        prefs.edit().putBoolean(KEY_LOG_ENABLED, on).apply()
-        active = fieldAllowed && on
-    }
-
     /** For events from the app's own screens (typing test), which are always fine to record. */
     fun logFromApp(type: String, fill: JSONObject.() -> Unit = {}) {
         if (enabledInSettings) write(type, fill)

@@ -5,8 +5,10 @@
   testable lives here: `DeterministicPredictor`, `NextWordModel`, `Sequences`, `ContextAccents`,
   `KeyLayouts`/`KeyGeometry`, `TuningConfig`.
 - `app/src/main/java/com/mirabelle/keyboard/`: the Android side (service, settings, emoji panel, logger).
-- `app/src/test/.../engine/`: JVM tests. `AutocorrectCorpusTest` and `ContextModelTest` need the
-  full dictionaries; with the seed files in the repo they are skipped.
+- `app/src/test/.../engine/`: JVM tests. The corpus tests (`AutocorrectCorpusTest`,
+  `AutoLanguageCorpusTest`, `ContextModelTest`) need the full dictionaries (`FullData`); with the
+  seed files in the repo they are skipped, and with `MIRABELLE_FULL_DATA=1` (CI) they fail
+  instead.
 - `scripts/`: dictionary and next-word builders (`uv run`), coverage check.
 - `docs/`: [SPEC](SPEC.md), [FEATURES](FEATURES.md), [USAGE_LOG](USAGE_LOG.md).
 
@@ -14,11 +16,11 @@
 ```bash
 uv run scripts/generate_dictionaries.py            # full EN/FR dictionaries into res/raw
 uv run scripts/generate_bigrams.py --holdout build/heldout   # next-word chains (downloads Tatoeba)
-MIRABELLE_CONTEXT_SENTENCES=build/heldout gradle testDebugUnitTest createDebugUnitTestCoverageReport
+MIRABELLE_FULL_DATA=1 MIRABELLE_CONTEXT_SENTENCES=build/heldout gradle testDebugUnitTest createDebugUnitTestCoverageReport
 python3 scripts/check_coverage.py                  # engine coverage thresholds
 gradle mutationTest                                # Pitest on the engine (seed dictionaries)
 python3 scripts/check_mutation.py                  # engine mutation score threshold
-python3 scripts/check_spec_trace.py                # every test names its spec IDs; lists untested ones
+python3 scripts/check_spec_trace.py                # every test names its spec IDs; every U/C rule has a test
 gradle ktlintCheck      # or ktlintFormat to fix
 gradle lintDebug
 uvx ruff check scripts
@@ -37,6 +39,10 @@ A second job runs Pitest on the engine and uploads `mirabelle-mutation`; both wr
 and mutation tables to the run's summary page.
 
 ## Tests
+- Trust: a pull request is merged once CI is green, so CI checks every requirement marked U or C
+  in the spec (`check_spec_trace.py` fails on one with no test) and never skips the corpus tests.
+- A behaviour seen wrong on the phone becomes a corpus case: a typo in `AutocorrectCorpusTest`, a
+  word or sentence typed with both languages in `AutoLanguageCorpusTest`.
 - Coverage (JaCoCo, `enableUnitTestCoverage`): engine ≥ 95% lines, ≥ 85% branches.
 - Mutation testing (Pitest, `gradle mutationTest`): flips comparisons, swaps arithmetic, drops
   calls in the compiled engine and runs the engine tests against each change; at least 80% must

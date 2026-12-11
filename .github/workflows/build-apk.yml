@@ -99,6 +99,8 @@ jobs:
       - name: Run JVM unit tests with coverage
         env:
           MIRABELLE_CONTEXT_SENTENCES: ${{ github.workspace }}/build/heldout
+          # The corpus tests fail instead of skipping when the generated data is missing (Q-5).
+          MIRABELLE_FULL_DATA: "1"
         run: gradle testDebugUnitTest createDebugUnitTestCoverageReport
 
       - name: Check engine coverage

@@ -113,6 +113,14 @@ class NextWordModelTest {
         assertEquals(listOf(s), NextWordModel.contextOf("Done. ", complete = false))
         assertEquals(listOf(s), NextWordModel.contextOf("Done. \"", complete = false))
         assertNull(NextWordModel.contextOf("Done. 42 ", complete = false))
+        assertEquals(listOf(s), NextWordModel.contextOf("first line\n", complete = true))
+        assertEquals(listOf(s, "Je"), NextWordModel.contextOf("Bonjour. Je ", complete = true))
+        assertEquals(listOf(s, "Salut"), NextWordModel.contextOf("Salut, ", complete = true))
+        assertEquals(listOf("Hier", "j'ai"), NextWordModel.contextOf("Hier j'ai ", complete = true))
+        assertEquals(listOf("seven", "eight"), NextWordModel.contextOf("six seven  eight ", complete = true))
+        assertEquals(listOf("deux"), NextWordModel.contextOf("un (deux ", complete = false))
+        assertNull(NextWordModel.contextOf("à 12 ", complete = true))
+        assertNull(NextWordModel.contextOf("   ", complete = false)) // cut text: unknown
         assertEquals(listOf(s, "hello"), NextWordModel.contextOf("hello ", complete = true))
         assertEquals(listOf("hello"), NextWordModel.contextOf("hello ", complete = false))
         assertEquals(listOf(s, "hello"), NextWordModel.contextOf("Ok! (hello ", complete = false))
@@ -140,4 +148,83 @@ class NextWordModelTest {
         assertEquals(listOf(s, "hello"), NextWordModel.contextOf(".hello ", complete = false))
         assertEquals(listOf(s), NextWordModel.contextOf(".", complete = false))
     }
+
+    @Test
+    fun chainPredictsAndBreaksTies() {
+        // Spec: N-3
+        val model = NextWordModel().apply {
+            load(
+                sequenceOf(
+                    "<s>\t10\tje 6 il 3",
+                    "je\t10\tsuis 5 vais 3",
+                    "ne\t10\tpas 8",
+                    "eight\t20\to'clock 10 years 5",
+                    "seven eight\t10\tnine 9"
+                )
+            )
+        }
+        val p = DeterministicPredictor().apply {
+            loadDictionary(
+                listOf(
+                    WordEntry("je", 7000), WordEntry("il", 6900), WordEntry("suis", 6000),
+                    WordEntry("vais", 5500), WordEntry("sous", 6100), WordEntry("pas", 6800),
+                    WordEntry("no", 6500), WordEntry("not", 6600), WordEntry("new", 6100), WordEntry("now", 6200),
+                    WordEntry("need", 5900), WordEntry("never", 5700), WordEntry("nine", 5000),
+                    WordEntry("o'clock", 4500), WordEntry("years", 5800)
+                )
+            )
+            nextWords = model
+        }
+        assertEquals(listOf("je", "il"), p.predictNext(listOf(NextWordModel.START), 3))
+        assertEquals(listOf("suis", "vais"), p.predictNext(listOf("Je"), 3))
+        assertEquals(emptyList<String>(), p.predictNext(listOf("inconnu"), 3))
+        // Two words of context first, then one.
+        assertEquals(listOf("nine", "o'clock", "years"), p.predictNext(listOf("seven", "eight"), 3))
+        // A follower that starts with the typed letters is offered even where the trie keeps
+        // only more frequent words: "seven eight n" -> nine first.
+        val qwerty = KeyGeometry.centers(KeyLayouts.QWERTY)
+        val n = p.suggest("n", touches("n", qwerty), qwerty, elision = false, previous = listOf("seven", "eight"))
+        assertEquals("nine", n.words.first())
+        // "sius" is one swap from "suis" and one slip from "sous" (more frequent): the word before decides.
+        val centers = KeyGeometry.centers(KeyLayouts.AZERTY)
+        val plain = p.suggest("sius", touches("sius", centers), centers, elision = true)
+        val after = p.suggest("sius", touches("sius", centers), centers, elision = true, previous = listOf("je"))
+        assertEquals("sous", plain.words.first())
+        assertEquals("suis", after.words.first())
+    }
+
+    @Test
+    fun seriesContinue() {
+        // Spec: N-4
+        val en = NextWordModel(Sequences.EN)
+        assertEquals("seven", en.next(listOf("five", "six"), 3).first())
+        assertEquals("seven", en.next(listOf("Five", "six"), 3).first())
+        assertEquals("monday", en.next(listOf("saturday", "sunday"), 3).firstOrNull())
+        assertEquals(emptyList<String>(), en.next(listOf("six"), 3)) // one word is not a series
+        val fr = NextWordModel(Sequences.FR)
+        assertEquals("mercredi", fr.next(listOf("lundi", "mardi"), 3).first())
+        assertEquals("dix-sept", fr.next(listOf("quinze", "seize"), 3).first())
+        // While typing: "five six s" -> seven first.
+        val p = DeterministicPredictor().apply {
+            loadDictionary(
+                listOf(
+                    WordEntry("seven", 4800),
+                    WordEntry("so", 6700),
+                    WordEntry("see", 6300),
+                    WordEntry("she", 6500),
+                    WordEntry("some", 6400),
+                    WordEntry("say", 6200)
+                )
+            )
+            nextWords = en
+        }
+        val qwerty = KeyGeometry.centers(KeyLayouts.QWERTY)
+        assertEquals("seven", p.suggest("s", touches("s", qwerty), qwerty, elision = false, previous = listOf("five", "six")).words.first())
+        assertEquals(listOf("seven"), p.predictNext(listOf("five", "six"), 3))
+    }
+
+    /** Typing with the word before stays under the latency budget. */
+
+    private fun touches(typed: String, centers: KeyCenters) =
+        typed.map { c -> val p = centers[c.lowercaseChar()]; KeyTouch(p?.first ?: Float.NaN, p?.second ?: Float.NaN, c) }
 }

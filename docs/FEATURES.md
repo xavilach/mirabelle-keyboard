@@ -10,7 +10,7 @@ What the keyboard does and where the code is. Paths are under
 | Layouts | Settings → Layout: one each for English, French and both languages, QWERTY, AZERTY or BÉPO (QWERTY for English and both, AZERTY for French until changed). BÉPO's `é` key counts as `e` for corrections. Rows are built in code; ⇧ and ⌫ fill what the letters leave of ten keys. | `KeyLayouts.letters()`, `currentLayout()`, `KEY_LAYOUT_EN`/`KEY_LAYOUT_FR`, `keyWeights()`, `renderQwertyRows()` |
 | Number row | Settings → Number row (off by default): digits above the letters, on the letter page; the keyboard is one row taller. | `renderNumberRow()`, `row0` |
 | `EN`/`FR` | Shown on Space (`◂ EN ▸`) and small in Enter's corner (`∅` for both). Hold Enter: a row `EN` `FR` `∅` (both; always in that order) opens over the keys, the one in use highlighted; slide and lift to switch dictionary and layout. Kept for the next fields. | `attachEnter()`, `setLanguage()`, `engine/LanguageRow.kt`, `KEY_FRENCH` |
-| Both languages | `∅` on Enter's row: its own layout, and each word goes to the English or the French dictionary. The sentence's last words lean to the language where they are clearly more frequent, with or without their accents and apostrophes; a typed word counts as a word of a language when it spells one, accents aside ("tres" is French "très"); short tokens of the other language ("au", "re") stay in the sentence's language as the start of a word; a word of both languages follows the lean, or at the start of a sentence goes where it is clearly more frequent, else follows the sentences before; otherwise the better match wins, helped by the lean (per word, up to 3; no help at the start of a sentence). Space shows only `◂ ▸`. French accents on held letters in both layouts. | `engine/AutoLanguage.kt`, `AUTO_LANG_*` in `TuningConfig` |
+| Both languages | `∅` on Enter's row: its own layout, and each word goes to the English or the French dictionary. The sentence's last words lean to the language where they are clearly more frequent, with or without their accents and apostrophes; a typed word counts as a word of a language when it spells one, accents aside ("tres" is French "très"); short tokens of the other language ("au", "re") stay in the sentence's language as the start of a word; a word of both languages follows the lean, or at the start of a sentence goes where it is clearly more frequent, else follows the sentences before; otherwise the better match wins, helped by the lean (per word, up to 3; no help at the start of a sentence). Space shows only `◂ ▸`. French accents on held letters in both layouts. | `engine/AutoLanguage.kt`, `AUTO_LANG_*` in `TuningConfig`; spec L-1 to L-8 |
 | Strip | Under the keys, the full width: suggestions while typing. Empty after a space. | `keyboard_root.xml`, `renderChips()` |
 | Fixed height | The body is 236dp on screens at least 600dp tall and 210dp on shorter ones; in landscape 140dp; times Settings → Keyboard height (80–130%), plus a row with the number row. The strip is 44dp. Nothing while typing changes its size. | `dimens.xml` (`kb_body_height`), `KeyboardSize`, `applyBodyHeight()` |
 | Bottom row | Symbols (the mirabelle) `,` Space `.` Enter, lined up with the keys above, with a 12dp gap under it for the system ⌄. | `layout_qwerty_azerty.xml` |
@@ -103,8 +103,11 @@ Same taps, same text, same result. All numbers are in `engine/TuningConfig.kt`.
 5. Score = 2.5 × cost − Zipf frequency − context bonus. Lowest wins; ties go alphabetical.
 6. Space applies the best correction only under the rules in the table above.
 
-`AutocorrectCorpusTest` types real typos on the real key layout. Current misses:
-`faot` (gives `fait`) and `finr` (`fine` and `find` tie, so Space does nothing).
+`AutocorrectCorpusTest` types real typos on the real key layout. Its known misses
+(`KNOWN_MISSES`): `faot` (gives `fait`) and `finr` (`fine` and `find` tie, so Space does
+nothing); any other miss fails CI. `AutoLanguageCorpusTest` types whole sentences with both
+languages (English, French and mixed) and the words the usage log showed going wrong ("the",
+"tres", "Je", "On"); nothing may change.
 
 ## Ideas not built yet
 

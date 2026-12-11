@@ -62,7 +62,7 @@ class AutoLanguageTest {
 
     @Test
     fun aWordOfOneLanguageGoesToThatLanguage() {
-        // Spec: K-16
+        // Spec: L-1, L-3
         assertTrue(pick("demain", "").french)
         assertFalse(pick("tomorrow", "").french)
         assertEquals(-1, pick("demain", "the weather is ").suggestions.spaceIndex)
@@ -70,7 +70,7 @@ class AutoLanguageTest {
 
     @Test
     fun aTypoGoesToTheLanguageWithTheBetterMatch() {
-        // Spec: K-16
+        // Spec: L-6
         val p = pick("demaim", "")
         assertTrue(p.french)
         assertEquals("demain", p.suggestions.spaceWord)
@@ -81,7 +81,7 @@ class AutoLanguageTest {
 
     @Test
     fun aWordOfBothLanguagesFollowsTheSentence() {
-        // Spec: K-16
+        // Spec: L-4, L-5
         assertTrue(pick("message", "le temps est ").french)
         assertFalse(pick("message", "the weather is ").french)
         // No lean: the picked language.
@@ -91,7 +91,7 @@ class AutoLanguageTest {
 
     @Test
     fun theLeanOnlyCountsTheCurrentSentence() {
-        // Spec: K-16
+        // Spec: L-2
         assertEquals(listOf("the", "weather"), AutoLanguage.recentWords("le temps. the weather "))
         assertEquals(emptyList<String>(), AutoLanguage.recentWords("le temps est beau.\n"))
         assertEquals(1, auto.lean(listOf("le", "temps", "the")).compareTo(0))
@@ -99,7 +99,7 @@ class AutoLanguageTest {
 
     @Test
     fun frenchElisionIsKept() {
-        // Spec: K-16
+        // Spec: L-1
         val p = pick("l'ecole", "the ")
         assertTrue(p.french)
         assertEquals("l'école", p.suggestions.spaceWord)
@@ -107,7 +107,7 @@ class AutoLanguageTest {
 
     @Test
     fun theLeanCountsWordsOfOneLanguageOnly() {
-        // Spec: K-16
+        // Spec: L-2
         assertEquals(2, auto.lean(listOf("le", "temps")))
         assertEquals(-2, auto.lean(listOf("the", "weather")))
         assertEquals(0, auto.lean(listOf("message", "on", "xyz")))
@@ -118,7 +118,7 @@ class AutoLanguageTest {
 
     @Test
     fun aTypoOfBothLanguagesFollowsTheLean() {
-        // Spec: K-16
+        // Spec: L-6
         // "messagr" is one slip from "message", which both have equally.
         assertTrue(pick("messagr", "le temps est ").french)
         assertFalse(pick("messagr", "the weather is ").french)
@@ -129,7 +129,7 @@ class AutoLanguageTest {
 
     @Test
     fun aMuchBetterMatchBeatsTheLean() {
-        // Spec: K-16
+        // Spec: L-6
         // "pout": English has "pour" at 5000, French at 9000: French wins after one English word.
         val p = pick("pout", "the ")
         assertTrue(p.french)
@@ -138,7 +138,7 @@ class AutoLanguageTest {
 
     @Test
     fun aWordCountsForTheLanguageWhereItIsClearlyMoreFrequent() {
-        // Spec: K-16
+        // Spec: L-2
         // "the" is in both dictionaries, far more English: it leans English.
         assertEquals(-1, auto.lean(listOf("the")))
         assertEquals(-3, auto.lean(listOf("the", "weather", "is")))
@@ -148,7 +148,7 @@ class AutoLanguageTest {
 
     @Test
     fun aShortWordOfTheOtherLanguageIsTheStartOfAWordOfTheSentence() {
-        // Spec: K-16
+        // Spec: L-3
         // "au" is only French, but in an English sentence it starts "auto".
         val p = pick("au", "the weather is ")
         assertFalse(p.french)
@@ -163,7 +163,7 @@ class AutoLanguageTest {
 
     @Test
     fun aLongerLeanWinsWiderGaps() {
-        // Spec: K-16
+        // Spec: L-6
         // "pout": French "pour" is far more frequent than English "pour". After one English word
         // French still wins (aMuchBetterMatchBeatsTheLean); after three, the sentence wins.
         assertFalse(pick("pout", "the weather is ").french)
@@ -172,7 +172,7 @@ class AutoLanguageTest {
 
     @Test
     fun atTheStartOfASentenceTheWordDecidesNotTheLanguagePickedBefore() {
-        // Spec: K-16
+        // Spec: L-5
         // "the" is in both, far more English: English even after French was picked.
         assertFalse(pick("the", "", base = true).french)
         assertTrue(pick("pour", "", base = false).french)
@@ -186,7 +186,7 @@ class AutoLanguageTest {
 
     @Test
     fun aWordWithoutItsAccentsIsAWordOfThatLanguage() {
-        // Spec: K-16
+        // Spec: L-2, L-3, L-7
         // "tres" is a rare English word and French "très" without its accent: in a French
         // sentence it is French, and Space offers the accent.
         val p = pick("tres", "le temps est ")
@@ -202,7 +202,7 @@ class AutoLanguageTest {
 
     @Test
     fun atTheStartOfASentenceTheSentencesBeforeDecide() {
-        // Spec: K-16
+        // Spec: L-5
         // "on" is as frequent in both: after French sentences it is French, after English ones
         // English, whatever language was picked before.
         assertTrue(pick("on", "le temps est beau. ", base = false).french)
@@ -215,7 +215,7 @@ class AutoLanguageTest {
 
     @Test
     fun theLeanCountsWordsTypedWithoutAccentsOrApostrophes() {
-        // Spec: K-16
+        // Spec: L-2
         // "tres" is French "très"; "dont" is English "don't" as much as French "dont".
         assertEquals(1, auto.lean(listOf("tres")))
         assertEquals(0, auto.lean(listOf("dont")))

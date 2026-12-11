@@ -155,7 +155,9 @@ tasks.register<JavaExec>("mutationTest") {
             "--mutableCodePaths", mutable.joinToString(","),
             "--targetClasses", "com.mirabelle.keyboard.engine.*",
             "--targetTests", "com.mirabelle.keyboard.engine.*",
-            "--excludedTestClasses", "com.mirabelle.keyboard.engine.AutocorrectCorpusTest",
+            "--excludedTestClasses",
+            "com.mirabelle.keyboard.engine.AutocorrectCorpusTest,com.mirabelle.keyboard.engine.AutoLanguageCorpusTest," +
+                "com.mirabelle.keyboard.engine.ContextModelTest",
             // Kotlin's generated null checks: removing them changes nothing a test can see.
             "--avoidCallsTo", "kotlin.jvm.internal",
             "--sourceDirs", file("src/main/java").path,

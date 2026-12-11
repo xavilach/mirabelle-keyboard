@@ -116,8 +116,8 @@ object TuningConfig {
 
     // --- Auto language (K-16) ---
     /**
-     * Score bonus (Zipf units) for the language the sentence leans to, per word of lean (at
-     * least one: with no lean, the language picked before), up to [AUTO_LANG_LEAN_WORDS] words.
+     * Score bonus (Zipf units) for the language the sentence leans to, per word of lean
+     * (none with no lean: a tie then keeps the language picked before), up to [AUTO_LANG_LEAN_WORDS] words.
      */
     const val AUTO_LANG_LEAN = 2.0
     const val AUTO_LANG_LEAN_WORDS = 3

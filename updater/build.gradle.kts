@@ -12,8 +12,8 @@ android {
         applicationId = "com.mirabelle.updater"
         minSdk = 26
         targetSdk = 36
-        versionCode = 3
-        versionName = "1.0.2"
+        versionCode = 4
+        versionName = "1.1.0"
     }
 
     // The same personal key as the keyboard (see app/build.gradle.kts), so each build installs

@@ -5,8 +5,10 @@ package com.mirabelle.keyboard.engine
  * The sentence's lean ([lean]) counts its words that are clearly more frequent in one language.
  * A typed word of one language only goes there when it is a real word and not a likely start of
  * another ([TuningConfig.AUTO_LANG_SWITCH_LETTERS], [TuningConfig.AUTO_LANG_SWITCH_FREQ]);
- * otherwise the language whose best suggestion scores better wins, with
- * [TuningConfig.AUTO_LANG_LEAN] per word of lean for the language the sentence leans to.
+ * a word of both languages goes the sentence's way, or, at the start of a sentence, the way it is
+ * clearly more frequent. Otherwise the language whose best suggestion scores better wins, with
+ * [TuningConfig.AUTO_LANG_LEAN] per word of lean for the language the sentence leans to (none at
+ * the start of a sentence; a tie keeps the language picked before).
  */
 class AutoLanguage(private val en: DeterministicPredictor, private val fr: DeterministicPredictor) {
 
@@ -34,16 +36,19 @@ class AutoLanguage(private val en: DeterministicPredictor, private val fr: Deter
                 (maxOf(frFreq, enFreq) >= TuningConfig.AUTO_LANG_SWITCH_FREQ && against < TuningConfig.AUTO_LANG_STICK)
             if (strong) return if (french) Pick(true, inFrench()) else Pick(false, inEnglish())
         } else if (frFreq > 0) {
-            return if (leanFrench) Pick(true, inFrench()) else Pick(false, inEnglish())
+            val own = clearly(frFreq - enFreq)
+            val french = if (l == 0 && own != 0) own > 0 else leanFrench
+            return if (french) Pick(true, inFrench()) else Pick(false, inEnglish())
         }
         val f = inFrench()
         val e = inEnglish()
         val fs = f.candidates.firstOrNull()?.score ?: return Pick(false, e)
         val es = e.candidates.firstOrNull()?.score ?: return Pick(true, f)
-        val bonus = TuningConfig.AUTO_LANG_LEAN * kotlin.math.abs(l).coerceIn(1, TuningConfig.AUTO_LANG_LEAN_WORDS)
+        val bonus = TuningConfig.AUTO_LANG_LEAN * kotlin.math.abs(l).coerceAtMost(TuningConfig.AUTO_LANG_LEAN_WORDS)
         val frScore = fs - if (leanFrench) bonus else 0.0
         val enScore = es - if (leanFrench) 0.0 else bonus
-        return if (frScore <= enScore) Pick(true, f) else Pick(false, e)
+        val french = if (frScore == enScore) leanFrench else frScore < enScore
+        return if (french) Pick(true, f) else Pick(false, e)
     }
 
     /**
@@ -53,12 +58,15 @@ class AutoLanguage(private val en: DeterministicPredictor, private val fr: Deter
      */
     fun lean(words: List<String>): Int {
         var n = 0
-        for (w in words) {
-            val d = fr.frequencyWithElision(w, elision = true) - en.frequency(w)
-            if (d >= TuningConfig.AUTO_LANG_FREQ_MARGIN) n++
-            if (d <= -TuningConfig.AUTO_LANG_FREQ_MARGIN) n--
-        }
+        for (w in words) n += clearly(fr.frequencyWithElision(w, elision = true) - en.frequency(w))
         return n
+    }
+
+    /** 1 when a frequency gap (French minus English) clearly favours French, -1 English, else 0. */
+    private fun clearly(gap: Int) = when {
+        gap >= TuningConfig.AUTO_LANG_FREQ_MARGIN -> 1
+        gap <= -TuningConfig.AUTO_LANG_FREQ_MARGIN -> -1
+        else -> 0
     }
 
     companion object {

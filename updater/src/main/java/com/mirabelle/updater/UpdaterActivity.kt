@@ -18,7 +18,7 @@ import java.lang.ref.WeakReference
 
 /**
  * The updater's screen (D-3): installed and latest versions of the keyboard and of the updater,
- * Install buttons, "Check now" and the automatic-updates switch.
+ * Install buttons, the latest release's notes (D-7), "Check now" and the automatic-updates switch.
  */
 class UpdaterActivity : Activity() {
     private val main = Handler(Looper.getMainLooper())
@@ -62,6 +62,12 @@ class UpdaterActivity : Activity() {
         super.onPause()
     }
 
+    /** Shows [release] as if it had just been read (tests). */
+    internal fun showRelease(release: Release) {
+        this.release = release
+        show()
+    }
+
     private fun check() {
         status.setText(R.string.checking)
         Thread {
@@ -96,6 +102,11 @@ class UpdaterActivity : Activity() {
     private fun show() {
         row(Releases.KEYBOARD_PACKAGE, release?.keyboard, R.id.keyboardVersions, R.id.installKeyboard)
         row(packageName, release?.updater, R.id.updaterVersions, R.id.installUpdater)
+        val notes = release?.notes.orEmpty()
+        findViewById<TextView>(R.id.releaseNotes).apply {
+            visibility = if (notes.isBlank()) View.GONE else View.VISIBLE
+            text = getString(R.string.whats_new, release?.keyboard?.version ?: "", notes)
+        }
     }
 
     private fun row(packageName: String, latest: Apk?, versionsId: Int, buttonId: Int) {

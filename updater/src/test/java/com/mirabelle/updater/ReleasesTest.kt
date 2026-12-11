@@ -1,5 +1,7 @@
 package com.mirabelle.updater
 
+import org.json.JSONArray
+import org.json.JSONObject
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
@@ -66,5 +68,14 @@ class ReleasesTest {
         assertNull(Releases.versionOf("mirabelle-1.18.0.zip", Releases.KEYBOARD_PREFIX))
         // The debug build is released too, but never installed by the updater.
         assertNull(Releases.versionOf("mirabelle-1.18.0-debug.apk", Releases.KEYBOARD_PREFIX))
+    }
+
+    @Test
+    fun theNotesAreTheBodysListLines() {
+        // Spec: D-7
+        val body = "Intro text.\r\n- Enter shows the language.\n  - Space shows the slide.\nAPK built from abc."
+        val release = Releases.parse(JSONObject().put("body", body).put("assets", JSONArray()).toString())
+        assertEquals("• Enter shows the language.\n• Space shows the slide.", release.notes)
+        assertEquals("", Releases.parse("""{"assets": []}""").notes)
     }
 }

@@ -99,7 +99,7 @@
             android:layout_height="match_parent"
             android:text="." />
 
-        <Button
+        <com.mirabelle.keyboard.KeyButton
             android:id="@+id/btnEnter"
             style="@style/QwertyKey"
             android:layout_weight="1.5"

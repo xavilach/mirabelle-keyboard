@@ -318,6 +318,18 @@
         </LinearLayout>
 
         <TextView
+            android:id="@+id/sectionReleases"
+            style="@style/SettingsSection"
+            android:layout_marginTop="16dp"
+            android:tag="section"
+            android:text="Release notes" />
+
+        <!-- One row per release, newest first, each opening its notes (K-24). -->
+        <LinearLayout
+            android:id="@+id/listReleases"
+            style="@style/SettingsCard" />
+
+        <TextView
             android:id="@+id/sectionDeveloper"
             style="@style/SettingsSection"
             android:layout_marginTop="16dp"

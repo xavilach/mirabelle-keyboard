@@ -158,4 +158,18 @@ class AutoLanguageTest {
         assertFalse(pick("pout", "the weather is ").french)
         assertTrue(pick("pout", "le temps est ").french)
     }
+
+    @Test
+    fun atTheStartOfASentenceTheWordDecidesNotTheLanguagePickedBefore() {
+        // Spec: K-16
+        // "the" is in both, far more English: English even after French was picked.
+        assertFalse(pick("the", "", base = true).french)
+        assertTrue(pick("pour", "", base = false).french)
+        // A slip from it too, with no lean bonus for the language picked before.
+        assertFalse(pick("tje", "", base = true).french)
+        assertFalse(pick("tomorrpw", "", base = true).french)
+        // Equally frequent: the language picked before.
+        assertTrue(pick("on", "", base = true).french)
+        assertFalse(pick("on", "", base = false).french)
+    }
 }

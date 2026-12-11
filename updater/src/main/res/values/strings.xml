@@ -7,6 +7,7 @@
     <string name="versions">Installed %1$s · latest %2$s</string>
     <string name="not_installed">none</string>
     <string name="install">Install %1$s</string>
+    <string name="whats_new">What\'s new in %1$s\n%2$s</string>
     <string name="check_now">Check now</string>
     <string name="auto_update">Update automatically</string>
     <string name="auto_update_hint">About twice a day; Android asks first when it needs to.</string>

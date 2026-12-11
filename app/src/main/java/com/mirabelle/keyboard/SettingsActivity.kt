@@ -83,6 +83,7 @@ class SettingsActivity : AppCompatActivity() {
         bindSwitch(R.id.switchSwipe, BilingualImeService.KEY_SWIPE)
         bindSwitch(R.id.switchSeries, BilingualImeService.KEY_SERIES, default = false)
         bindLayout(prefs)
+        showReleaseNotes()
         bindSectionToggles(prefs)
 
         txtLogSize = findViewById(R.id.txtLogSize)
@@ -245,6 +246,37 @@ class SettingsActivity : AppCompatActivity() {
 
             override fun onStopTrackingTouch(bar: android.widget.SeekBar) = Unit
         })
+    }
+
+    /** Release notes (K-24): a row per release, newest first; a tap opens or closes its notes. */
+    private fun showReleaseNotes() {
+        val list = findViewById<android.widget.LinearLayout>(R.id.listReleases)
+        val notes = resources.openRawResource(R.raw.release_notes).bufferedReader().use { it.readText() }
+        val density = resources.displayMetrics.density
+        for (release in WhatsNew.parse(notes)) {
+            val body = TextView(this).apply {
+                text = WhatsNew.text(release)
+                setTextColor(getColor(R.color.kb_subtext))
+                textSize = 14f
+                setLineSpacing(3 * density, 1f)
+                setPadding(0, 0, 0, (8 * density).toInt())
+                visibility = View.GONE
+            }
+            val header = TextView(this).apply {
+                text = "▸  ${release.version}"
+                setTextColor(getColor(R.color.kb_text))
+                textSize = 15f
+                minHeight = (40 * density).toInt()
+                gravity = android.view.Gravity.CENTER_VERTICAL
+                setOnClickListener {
+                    val open = body.visibility != View.VISIBLE
+                    body.visibility = if (open) View.VISIBLE else View.GONE
+                    text = (if (open) "▾  " else "▸  ") + release.version
+                }
+            }
+            list.addView(header)
+            list.addView(body)
+        }
     }
 
     /** Each section header opens or closes the card after it; the choice is kept (K-22). */

@@ -5,39 +5,67 @@ here, then a test that names the requirement, then the code. `FEATURES.md` says 
 is.
 
 Each requirement has an ID and how it is checked:
-U = JVM unit test, C = typo corpus or held-out sentences, P = on the phone (usage log),
-L = lint/CI, R = review. Every JVM test starts with a `// Spec: <IDs>` line;
-`scripts/check_spec_trace.py` (run in CI) fails on a test without one or with an unknown ID,
-and prints which requirements no test checks yet.
 
-## Layout and keys
+- U: JVM unit test (engine tests, or Robolectric for the Android side).
+- C: corpus on the full generated dictionaries (typos, auto-language sentences, held-out
+  sentences).
+- P: only on the phone (usage log, typing test).
+- L: lint or CI configuration.
+- R: review.
+
+Every JVM test starts with a `// Spec: <IDs>` line. `scripts/check_spec_trace.py` (run in CI)
+fails on a test without one, on an ID this file does not have, and on a requirement checked by
+U or C that no test names; it prints which tests check each requirement. Rules marked only P,
+L or R are the ones CI cannot check.
+
+## Keys
 
 | ID | Requirement | Check |
 |---|---|---|
-| K-1 | One keyboard: `EN` = English, `FR` = French, `∅` = both (K-16), like the blank Space. Holding Enter opens a row of the three over the keys, like an accent row, always in the order EN, FR, ∅, each cell as wide as Enter, its label shrunk to fit. Enter shows the one in use small in its corner. The one in use is highlighted (under the finger when the row fits there); the highlight follows the finger once it leaves its first cell; lift to pick. The choice is kept for the next fields. Each language has its own letter layout (K-19). | U (`ImeStartTest`, `LanguageRowTest`), P |
-| K-2 | Tap or swipe on the same keys; a slide that starts on a letter is always a swipe. Settings → Typing → Swipe typing (on by default) turns swiping off: letters then only tap. The first swiped word is typed, the others are chips. Gestures only on keys that never start a swipe, each shown on the key or by a row over the keys. | U (`swipeFindsWordFromGesturePath`, `ImeStartTest`), P |
-| K-3 | Fixed body height (`kb_body_height`: 236dp on screens at least 600dp tall, 210dp on shorter ones, 140dp in landscape) plus the strip, times the size picked in Settings (K-21), plus one row when the number row is on (K-20). Nothing while typing changes its size. | U (`inputViewWrapsItsContent`), P |
-| K-4 | One strip under the keys: suggestions, no buttons of its own, no digits; 12dp above the system ⌄. Space shows `◂ EN ▸`/`◂ FR ▸`, only `◂ ▸` with auto language (K-16). While the field is logged the mirabelle key is gold-tinted (`kb_log_key`); nothing else marks it. | U (`ImeStartTest`), P |
-| K-5 | Bottom row: symbols key `,` Space `.` Enter, just above the strip, key edges lined up with the row above. The symbols key always shows the mirabelle, never a page name; a tap switches between the letters and the alternate pages (it opens on `123`). On the alternate pages the Shift key cycles them, `123` → `#+=` → emoji → `123`, and shows the name of the next one. A number, phone or date field opens on `123`; any other field opens on the page last used in a text field, so the page stays from one text field to the next and comes back after a number field. Otherwise only the mirabelle key, Shift on an alternate page or a language switch changes it. On the alternate pages the character keys (digits, symbols, emoji) are a lighter grey (`kb_alt_key_bg`), so which page is shown is seen at a glance; Shift, Backspace and the bottom row keep their colours. | U (`KeyPagesTest`, `ImeStartTest`), P |
-| K-6 | Letters centred; hints in the top-right corner. Hints are French accents only (à â é è ê ë î ï ô œ ù û ç); EN has none. A long press opens a row of keys over the keyboard, one key-height above the pressed key (or as high as fits): the letter itself, under the finger, then its accents (towards the side with room). Nothing greys out. Sliding sideways moves the highlight; lifting types the highlighted one in place of the letter just typed (the letter itself changes nothing). Sliding more than a key above or below the row highlights nothing, and lifting there keeps the letter. | U (`AccentRowTest`), P |
-| K-7 | Next-letter hint: key background in a shade of the gold accent by probability: the accent darkened towards black (`KeyTint`, from `MIN_SHADE` for the least likely shown to `MAX_SHADE` for the likeliest), never mixed with the grey key, so it stays gold; the label stays white; visual only. | U (`KeyTintTest`), P |
-| K-8 | Emoji page: a key page like the symbol pages, at the same size, with the common text faces (`:) ;) :D :( :P :/ :O <3 xD ^^`) and the most used emoji. Backspace deletes a whole emoji. Which emoji is typed is never logged. | U (`KeyPagesTest`), P |
+| K-2 | Tap or swipe on the same keys; a slide that starts on a letter is always a swipe. Settings → Typing → Swipe typing (on by default) turns swiping off: letters then only tap. The first swiped word is typed, the others are chips. Gestures only on keys that never start a swipe, each shown on the key or by a row over the keys. | U, P |
+| K-3 | Fixed body height (`kb_body_height`: 236dp on screens at least 600dp tall, 210dp on shorter ones, 140dp in landscape) plus the strip, times the size picked in Settings (K-21), plus one row when the number row is on (K-20). Nothing while typing changes its size. | U, P |
+| K-4 | One strip under the keys: suggestions, no buttons of its own, no digits; 12dp above the system ⌄. Space shows `◂ EN ▸`/`◂ FR ▸`, only `◂ ▸` with auto language (K-16). While the field is logged the mirabelle key is gold-tinted (`kb_log_key`); nothing else marks it. | U, P |
+| K-5 | Bottom row: symbols key `,` Space `.` Enter, just above the strip, key edges lined up with the row above. The symbols key always shows the mirabelle, never a page name; a tap switches between the letters and the alternate pages (it opens on `123`). On the alternate pages the Shift key cycles them, `123` → `#+=` → emoji → `123`, and shows the name of the next one. A number, phone or date field opens on `123`; any other field opens on the page last used in a text field, so the page stays from one text field to the next and comes back after a number field. Otherwise only the mirabelle key, Shift on an alternate page or a language switch changes it. On the alternate pages the character keys (digits, symbols, emoji) are a lighter grey (`kb_alt_key_bg`), so which page is shown is seen at a glance; Shift, Backspace and the bottom row keep their colours. | U, P |
+| K-6 | Letters centred; hints in the top-right corner. Hints are French accents only (à â é è ê ë î ï ô œ ù û ç); EN has none. A long press opens a row of keys over the keyboard, one key-height above the pressed key (or as high as fits): the letter itself, under the finger, then its accents (towards the side with room). Nothing greys out. Sliding sideways moves the highlight; lifting types the highlighted one in place of the letter just typed (the letter itself changes nothing). Sliding more than a key above or below the row highlights nothing, and lifting there keeps the letter. | U, P |
+| K-7 | Next-letter hint: key background in a shade of the gold accent by probability: the accent darkened towards black (`KeyTint`, from `MIN_SHADE` for the least likely shown to `MAX_SHADE` for the likeliest), never mixed with the grey key, so it stays gold; the label stays white; visual only. | U, P |
+| K-8 | Emoji page: a key page like the symbol pages, at the same size, with the common text faces (`:) ;) :D :( :P :/ :O <3 xD ^^`) and the most used emoji. Backspace deletes a whole emoji. Which emoji is typed is never logged. | U, P |
 | K-9 | Every key does one visible thing; a held key shows its slide choices as a row over the keys before any is picked. | R |
 | K-10 | No dead zones: a tap between keys goes to a key. | P |
-| K-11 | Space types on release; a slide sideways moves the cursor and types nothing; the first step needs `SpaceSlide.SLOP_DP` + `STEP_DP` of travel, and a press that moved the cursor no step is a tap and types its space (`SpaceSlide`); a second Space within 150 ms of one that typed a space is ignored. Shift, comma and period have no gestures. Slide left on Backspace: highlight words back (one per 40dp, fewer sliding back), delete on release; held, Backspace repeats, then deletes whole words. | U (`SpaceSlideTest`), P |
+| K-11 | Space types on release; a slide sideways moves the cursor and types nothing; the first step needs `SpaceSlide.SLOP_DP` + `STEP_DP` of travel, and a press that moved the cursor no step is a tap and types its space (`SpaceSlide`); a second Space within 150 ms of one that typed a space is ignored. Shift, comma and period have no gestures. Slide left on Backspace: highlight words back (one per 40dp, fewer sliding back), delete on release; held, Backspace repeats, then deletes whole words. | U, P |
 | K-12 | Shift on the letters: tap for one capital, again for caps lock, again for off; a capital at sentence start when the field asks for it. | P |
-| K-13 | Enter shows and does the field's action (Send, Search, Go, Next, Done) or a new line, on release; held, it opens the language row (K-1) and does nothing else. | U (`ImeStartTest`), P |
+| K-13 | Enter shows and does the field's action (Send, Search, Go, Next, Done) or a new line, on release; held, it opens the language row (K-1) and does nothing else. | U, P |
 | K-14 | Letters, comma and period act on press; a light vibration per key, which Settings can turn off. | P |
-| K-16 | Both languages (`∅` on Enter's row, K-1; off by default): it has its own layout (K-19) and each word is handled by one dictionary, chosen per word. The sentence's last words lean to a language when they are clearly more frequent there (`AUTO_LANG_FREQ_MARGIN`; "the" counts as English though French lists it). A typed word is a word of a language when it spells one of its words, accents and apostrophes aside ("tres" is French "très"). A typed word of one language only goes there if it has 4 letters or more, or is common there (`AUTO_LANG_SWITCH_FREQ`) and the sentence does not lean the other way by 2 words or more (a short token is the start of a word: "au" of "auto"). A word in both dictionaries follows the lean; with no lean (the start of a sentence) it goes where it is clearly more frequent ("Not", "Can" English), else to the language of the sentences before (their last words' lean), else to the language picked before. Otherwise the language whose best suggestion scores better wins, with `AUTO_LANG_LEAN` per word of lean (up to 3; none with no lean, where a tie keeps the language picked before). The dictionaries are never blended. Space shows no language. French accents are offered on held letters in either layout. | U (`AutoLanguageTest`), P |
-| K-17 | Looks right on every phone: 320 to 480dp wide, any density, portrait and landscape. Keys are at least 28dp wide and 34dp tall (32dp in landscape); the keyboard takes at most half the screen height in portrait and 62% in landscape. Screenshots of each size are saved with the test reports. | U (`ScreenSizesTest`), P |
-| K-18 | Settings → Developer has test fields: one field for each kind the keyboard treats differently, each labelled with what it should do: text with sentence, word and letter capitals, multi-line, no suggestions, incognito, email, URL, password (hidden, visible, PIN), number (whole, decimal and signed), phone, date, time, and the Enter actions (Search, Send, Next, Done). | U (`TestFieldsTest`), P |
-| K-19 | Settings → Layout: one layout per language, QWERTY, AZERTY or BÉPO and one for both languages (K-16) (default: QWERTY for English and for both, AZERTY for French). BÉPO: `b é p o v d l j z w` / `a u i e c t s r n m` / `⇧ y x k ' q g h f ⌫`, ⇧ and ⌫ one key wide so all 26 letters fit; a tap on `é` counts as a tap on the `e` key for corrections. | U (`KeyGeometryTest`, `LayoutPagesTest`, `ImeStartTest`), P |
-| K-20 | Settings → Number row (off by default): a row of digits `1`–`0` above the letters, on the letter page only; a digit types itself. The keyboard grows by one row; the letter keys keep their size. | U (`KeyboardSizeTest`, `ImeStartTest`), P |
-| K-21 | Settings → Keyboard height: 80% to 130% of the standard height in 10% steps (default 100%). Every row scales with it. | U (`KeyboardSizeTest`, `ImeStartTest`), P |
+| K-15 | Holding the mirabelle key opens the app's Settings; the hold does nothing else (no page change). There is no menu on the keyboard. | U, P |
+| K-17 | Looks right on every phone: 320 to 480dp wide, any density, portrait and landscape. Keys are at least 28dp wide and 34dp tall (32dp in landscape); the keyboard takes at most half the screen height in portrait and 62% in landscape. Screenshots of each size are saved with the test reports. | U, P |
+| K-20 | Settings → Number row (off by default): a row of digits `1`–`0` above the letters, on the letter page only; a digit types itself. The keyboard grows by one row; the letter keys keep their size. | U, P |
+| K-21 | Settings → Keyboard height: 80% to 130% of the standard height in 10% steps (default 100%). Every row scales with it. | U, P |
+
+## Languages
+
+English, French or both, picked on Enter's row; a layout for each; with both, a language per word.
+
+| ID | Requirement | Check |
+|---|---|---|
+| K-1 | One keyboard: `EN` = English, `FR` = French, `∅` = both (K-16), like the blank Space. Holding Enter opens a row of the three over the keys, like an accent row, always in the order EN, FR, ∅, each cell as wide as Enter, its label shrunk to fit. Enter shows the one in use small in its corner. The one in use is highlighted (under the finger when the row fits there); the highlight follows the finger once it leaves its first cell; lift to pick. The choice is kept for the next fields. Each language has its own letter layout (K-19). | U, P |
+| K-19 | Settings → Layout: one layout per language, QWERTY, AZERTY or BÉPO and one for both languages (K-16) (default: QWERTY for English and for both, AZERTY for French). BÉPO: `b é p o v d l j z w` / `a u i e c t s r n m` / `⇧ y x k ' q g h f ⌫`, ⇧ and ⌫ one key wide so all 26 letters fit; a tap on `é` counts as a tap on the `e` key for corrections. | U, P |
+| K-16 | Both languages (`∅` on Enter's row, K-1; off by default): its own layout (K-19); Space shows only `◂ ▸` (K-4); French accents on held letters (K-6); each word goes to English or French as L-1 to L-8 say. | U, P |
+| L-1 | One dictionary per word: each word goes to English or French, and its suggestions and Space correction come from that dictionary alone, never a blend. French elisions are kept (`l'ecole` → `l'école`). | U, C |
+| L-2 | The lean: the last 6 words of the current sentence or line (none after `. ! ? …` or a new line). A word counts for a language when it is at least `AUTO_LANG_FREQ_MARGIN` more frequent there, spelled with or without its accents and apostrophes ("the" is English though French lists it); words as frequent in both count for neither. | U |
+| L-3 | A typed word that spells a word of one language only, accents and apostrophes aside ("tres" is French "très"), goes to that language when it has 4 letters or more, or when it is common there (`AUTO_LANG_SWITCH_FREQ`) and the sentence does not lean the other way by 2 words or more. A shorter one is the start of a word of the sentence ("au" of "auto" in English). | U, C |
+| L-4 | A word of both languages follows the lean. | U, C |
+| L-5 | Sentence start (no lean): a word of both languages goes where it is clearly more frequent ("The", "Not", "Can" English; "Le", "Il" French), else to the language of the sentences before ("On" after a French sentence is French, after an English one English), else to the language picked before (EN or FR on Enter's row). | U, C |
+| L-6 | Any other word (a typo, or not in either dictionary): the language whose best suggestion scores better, with `AUTO_LANG_LEAN` per word of lean, up to 3, for the language the sentence leans to; with no lean, no bonus, and a tie keeps the language picked before. | U |
+| L-7 | Space with both languages follows W-3 and W-9 in the word's language: a word of either dictionary is never changed ("the" never becomes "thé", "tres" in an English sentence never "trees", "Je" never "He", even tapped towards H); French typed without accents gets them in French ("tres" → "très"). | U, C |
+| L-8 | Sentences in English, in French and switching between them, typed exactly, come out unchanged, whichever language was picked before and on QWERTY or AZERTY (`AutoLanguageCorpusTest`; the typing test's sentences among them). | C |
+
+## Settings
+
+| ID | Requirement | Check |
+|---|---|---|
 | K-22 | Settings reads like a finished app: short labels, at most one plain sentence under a setting, no explanations of how the keyboard works inside. Sections open and close: Setup, Layout, Typing, Usage log, Release notes (K-24) and Developer (series, typing test, test fields; closed by default). | R |
-| K-23 | Settings → Developer → Typing test has three sets of sentences, English, French and EN+FR (sentences that switch language halfway); one button cycles them. `test_start` logs the set (`en`, `fr`, `both`). | U (`TypingTestTest`) |
-| K-24 | Settings → Release notes (closed by default) lists every release, newest first, each a row with its version that opens and closes its notes (all closed at first). The notes are bundled with the app (`res/raw/release_notes.txt`: a `# <version>` line per release, then one `- ` line per change, short and in the user's words). CI publishes the newest release's lines as the GitHub release's notes. | U (`WhatsNewTest`), P |
-| K-15 | Holding the mirabelle key opens the app's Settings; the hold does nothing else (no page change). There is no menu on the keyboard. | U (`ImeStartTest`), P |
+| K-18 | Settings → Developer has test fields: one field for each kind the keyboard treats differently, each labelled with what it should do: text with sentence, word and letter capitals, multi-line, no suggestions, incognito, email, URL, password (hidden, visible, PIN), number (whole, decimal and signed), phone, date, time, and the Enter actions (Search, Send, Next, Done). | U, P |
+| K-23 | Settings → Developer → Typing test has three sets of sentences, English, French and EN+FR (sentences that switch language halfway); one button cycles them. `test_start` logs the set (`en`, `fr`, `both`). | U |
+| K-24 | Settings → Release notes (closed by default) lists every release, newest first, each a row with its version that opens and closes its notes (all closed at first). The notes are bundled with the app (`res/raw/release_notes.txt`: a `# <version>` line per release, then one `- ` line per change, short and in the user's words). CI publishes the newest release's lines as the GitHub release's notes. | U, P |
 
 ## Words and corrections
 
@@ -45,10 +73,10 @@ and prints which requirements no test checks yet.
 |---|---|---|
 | W-1 | Suggestions: corrections and completions from one weighted edit-distance search over the language's own dictionary (with auto language, the word's language, K-16); tap position sets the cost. | U, C |
 | W-2 | Accents and apostrophes are free: `ecole` → `école`, `jai` → `j'ai`, French elisions kept, Space included (`l'ecole` → `l'école`, `qu'ecole` → `qu'école`). | U, C |
-| W-3 | Space applies a correction only if the typed word is not a word, the correction is ±1 letter, beats the next by `SPACE_MARGIN`, and is shown on Space first. A dictionary word is never changed, except English `i` → `I`. A setting turns Space corrections off. | U, C (`AutocorrectCorpusTest`, KEEP cases) |
+| W-3 | Space applies a correction only if the typed word is not a word, the correction is ±1 letter, beats the next by `SPACE_MARGIN`, and is shown on Space first. A dictionary word is never changed, except English `i` → `I`. A setting turns Space corrections off. | U, C |
 | W-4 | Backspace right after a Space correction restores the typed word; a `"typed"` chip keeps the raw typing. | P |
 | W-5 | Splits (`ibtried` → `I tried`) and merges are chips only. | U |
-| W-6 | French context accents (à, dû, où, sûr) are offered like a Space correction and replace the word before only if unchanged. | U (`ContextAccentsTest`) |
+| W-6 | French context accents (à, dû, où, sûr) are offered like a Space correction and replace the word before only if unchanged. | U |
 | W-7 | Going back into a word (Backspace, tap, Space slide) makes it the active word again; with the cursor inside a word, chips suggest for the whole word and replace it; a selected word gets chips that replace it; nothing changes without Space, a word-ending mark or a chip. | P |
 | W-8 | Lookup under 2 ms per keystroke. | U |
 | W-9 | Space never corrects a word of the other language (except adding an apostrophe or accents), never removes a typed apostrophe or accent, never drops the first letter typed ("gboard" stays, not "board"), and never picks a correction when another is closer to the taps by more than `SPACE_COST_SLACK`. | U, C |
@@ -70,12 +98,12 @@ and prints which requirements no test checks yet.
 
 | ID | Requirement | Check |
 |---|---|---|
-| P-1 | The keyboard has no `INTERNET` permission, no telemetry, nothing learnt on the phone. Only the separate updater app (D-1) goes online. | L (manifest review) |
+| P-1 | The keyboard has no `INTERNET` permission and no network code, no telemetry, nothing learnt on the phone. Only the separate updater app (D-1) goes online. | U, R |
 | P-2 | Usage log off by default (Settings turns it on; a logged field shows as a gold-tinted mirabelle key, K-4); on the phone only; clipboard, emoji and autofill content never logged. | P |
 | P-3 | Password-manager inline autofill (Bitwarden) keeps working. | P |
 | P-4 | Dark theme only, one accent colour (gold). | R |
 | P-5 | Password, email, URL, number and phone fields: no suggestions, no swipe, no log. Incognito fields: no log. | P |
-| P-6 | No clipboard history: the keyboard never reads the clipboard. | R |
+| P-6 | No clipboard history: the keyboard never reads the clipboard (Settings may copy the usage log to it). | U, R |
 | P-7 | A crash is recorded on the phone even with the log off (exception types and code lines only) and the newest shows in Settings. | P |
 
 ## Updater
@@ -85,19 +113,22 @@ to date, so the keyboard itself stays offline.
 
 | ID | Requirement | Check |
 |---|---|---|
-| D-1 | The updater is the only part with `INTERNET`. It talks only to this repository's latest GitHub release (`api.github.com`) and its APK downloads; it sends nothing about the phone or the typing. | R |
-| D-2 | It reads the release's assets: `mirabelle-<version>.apk` is the keyboard, `mirabelle-updater-<version>.apk` the updater. An asset is offered when its version is newer than the installed one (versions compared number by number: 1.10.0 > 1.9.2), or when that app is not installed. A release without the asset offers nothing, and a debug build (`mirabelle-<version>-debug.apk`) is never offered. | U (`ReleasesTest`) |
-| D-3 | Its screen shows, for the keyboard and the updater, the installed and the latest version, with an Install button when there is a newer one, and a "Check now" button. It opens whatever the phone allows: the automatic check is scheduled with the permissions Android asks for (network state, boot), and a refused schedule is shown on the screen, never a crash. | U (`UpdaterActivityTest`), P |
+| D-1 | The updater is the only part with `INTERNET`. It talks only to this repository's latest GitHub release (`api.github.com`) and its APK downloads; it sends nothing about the phone or the typing. | U, R |
+| D-2 | It reads the release's assets: `mirabelle-<version>.apk` is the keyboard, `mirabelle-updater-<version>.apk` the updater. An asset is offered when its version is newer than the installed one (versions compared number by number: 1.10.0 > 1.9.2), or when that app is not installed. A release without the asset offers nothing, and a debug build (`mirabelle-<version>-debug.apk`) is never offered. | U |
+| D-3 | Its screen shows, for the keyboard and the updater, the installed and the latest version, with an Install button when there is a newer one, and a "Check now" button. It opens whatever the phone allows: the automatic check is scheduled with the permissions Android asks for (network state, boot), and a refused schedule is shown on the screen, never a crash. | U, P |
 | D-4 | Installing downloads the APK and hands it to Android's package installer, asking without user action where Android allows it (an app the updater installed before); otherwise Android's own confirmation is shown. The first time, Android asks to allow installs from the updater. | P |
 | D-5 | Automatic updates (on by default, a switch on its screen): about twice a day, with a network, it checks and installs a newer keyboard or updater; when Android needs a confirmation, a notification asks for it. | P |
 | D-6 | Each build on `main` releases the release builds of the keyboard and the updater (shrunk, not debuggable) and the keyboard's debug build as `mirabelle-<version>-debug.apk`, all signed with the same key, so each installs over the last. | L |
-| D-7 | Its screen shows the latest release's notes under the keyboard ("What's new in <version>"): the `- ` lines of the release's body, nothing else of it. | U (`ReleasesTest`, `UpdaterActivityTest`) |
+| D-7 | Its screen shows the latest release's notes under the keyboard ("What's new in <version>"): the `- ` lines of the release's body, nothing else of it. | U |
 
 ## Quality gates (CI)
 
+A pull request is merged once CI is green, so CI fails on any of these.
+
 | ID | Requirement | Check |
 |---|---|---|
-| Q-1 | ruff, ktlint, Android lint (errors) and the spec trace check pass. | L |
-| Q-2 | All JVM tests pass; the typo corpus misses at most 1 per language. | C |
+| Q-1 | ruff, ktlint and Android lint (errors) pass. The spec trace check (`scripts/check_spec_trace.py`) passes: every test names its requirements, every name is in this file, and every requirement checked by U or C has at least one test. | L |
+| Q-2 | All JVM tests pass. The typo corpus (`AutocorrectCorpusTest`) misses only the cases it lists as known misses, never a KEEP case; the auto-language corpus (`AutoLanguageCorpusTest`) misses nothing. | C |
 | Q-3 | Engine coverage ≥ 95% lines, ≥ 85% branches (JaCoCo). | L |
 | Q-4 | Engine mutation score ≥ 80% (Pitest on the seed dictionaries, `scripts/check_mutation.py`). | L |
+| Q-5 | Tests that need the generated dictionaries, chains or held-out sentences fail in CI when those are missing (`MIRABELLE_FULL_DATA=1`) instead of being skipped. | L |

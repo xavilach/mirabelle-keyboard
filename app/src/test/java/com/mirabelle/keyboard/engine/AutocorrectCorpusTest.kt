@@ -1,9 +1,6 @@
 package com.mirabelle.keyboard.engine
 
-import java.io.File
 import org.junit.Assert.assertTrue
-import org.junit.Assume.assumeTrue
-import org.junit.BeforeClass
 import org.junit.Test
 
 /**
@@ -24,34 +21,10 @@ class AutocorrectCorpusTest {
     data class Case(val typed: String, val expected: String, val expect: Expect)
 
     companion object {
-        private var en: DeterministicPredictor? = null
-        private var fr: DeterministicPredictor? = null
+        private val en: DeterministicPredictor? get() = FullData.pair?.first
+        private val fr: DeterministicPredictor? get() = FullData.pair?.second
         private val enCenters = KeyGeometry.centers(KeyLayouts.QWERTY)
         private val frCenters = KeyGeometry.centers(KeyLayouts.AZERTY)
-
-        private fun load(name: String): DeterministicPredictor? {
-            val dirs = listOfNotNull(System.getenv("MIRABELLE_DICT_DIR"), "src/main/res/raw", "app/src/main/res/raw")
-            val file = dirs.map { File(it, name) }.firstOrNull { it.exists() } ?: return null
-            val entries = file.readLines().mapNotNull { line ->
-                val parts = line.split('\t')
-                parts.getOrNull(1)?.trim()?.toIntOrNull()?.let { WordEntry(parts[0].trim(), it) }
-            }
-            if (entries.size < 5000) return null
-            return DeterministicPredictor().apply { loadDictionary(entries) }
-        }
-
-        @BeforeClass
-        @JvmStatic
-        fun setUp() {
-            en = load("en_words.txt")
-            fr = load("fr_words.txt")
-            val e = en
-            val f = fr
-            if (e != null && f != null) {
-                e.isForeignWord = { f.isWordWithElision(it, elision = true) }
-                f.isForeignWord = { e.isWord(it) }
-            }
-        }
 
         val EN = listOf(
             // Missed letters, wrong keys and missing spaces
@@ -228,27 +201,33 @@ class AutocorrectCorpusTest {
         return passed
     }
 
+    /** Every case passes but the [KNOWN_MISSES]; a real word (KEEP) is never one of them. */
+    private fun assertOnlyKnownMisses(lang: String, results: List<Result>, passed: Int) {
+        val missed = results.filter { !it.ok }.map { it.case.typed }
+        val unexpected = missed.filter { it !in KNOWN_MISSES }
+        val fixed = results.filter { it.ok && it.case.typed in KNOWN_MISSES }.map { it.case.typed }
+        if (fixed.isNotEmpty()) println("$lang: now passing, take out of KNOWN_MISSES: $fixed")
+        assertTrue("$lang corpus: $passed/${results.size}, new misses: $unexpected", unexpected.isEmpty())
+    }
+
     @Test
     fun englishCorpus() {
         // Spec: W-1, W-3, Q-2
         val p = en
-        assumeTrue("full dictionaries not generated", p != null)
+        FullData.assume("full dictionaries", p != null)
         val results = run(p!!, EN, enCenters, french = false)
         val passed = report("EN", results)
-        assertTrue("EN corpus: $passed/${results.size}", passed >= results.size - MAX_MISSES_EN)
-        // Never correct a real word.
-        assertTrue(results.filter { it.case.expect == Expect.KEEP }.all { it.ok })
+        assertOnlyKnownMisses("EN", results, passed)
     }
 
     @Test
     fun frenchCorpus() {
         // Spec: W-1, W-3, Q-2
         val p = fr
-        assumeTrue("full dictionaries not generated", p != null)
+        FullData.assume("full dictionaries", p != null)
         val results = run(p!!, FR, frCenters, french = true)
         val passed = report("FR", results)
-        assertTrue("FR corpus: $passed/${results.size}", passed >= results.size - MAX_MISSES_FR)
-        assertTrue(results.filter { it.case.expect == Expect.KEEP }.all { it.ok })
+        assertOnlyKnownMisses("FR", results, passed)
     }
 
     /** "Aok" with the o tapped near p: the taps say "Apk", so Space must not pick the more frequent "All". */
@@ -256,7 +235,7 @@ class AutocorrectCorpusTest {
     fun tapsBeatFrequencyOnSpace() {
         // Spec: W-9
         val p = en
-        assumeTrue("full dictionaries not generated", p != null)
+        FullData.assume("full dictionaries", p != null)
         val o = enCenters.getValue('o')
         val pk = enCenters.getValue('p')
         val touches = touches("Aok", enCenters).toMutableList()
@@ -270,7 +249,7 @@ class AutocorrectCorpusTest {
     fun lookupIsFast() {
         // Spec: W-8
         val p = fr ?: en
-        assumeTrue("full dictionaries not generated", p != null)
+        FullData.assume("full dictionaries", p != null)
         val centers = if (p === fr) frCenters else enCenters
         val words = (if (p === fr) FR else EN).map { it.typed }
         repeat(3) { for (w in words) p!!.suggest(w, touches(w, centers), centers, elision = p === fr) }
@@ -291,6 +270,8 @@ class AutocorrectCorpusTest {
     }
 }
 
-/** Misses allowed before the corpus test fails; lower these as the engine improves. */
-private const val MAX_MISSES_EN = 1
-private const val MAX_MISSES_FR = 1
+/**
+ * Cases the engine misses today: any other miss fails the test. Take a case out once it passes.
+ * Never a KEEP case: a real word must never be changed.
+ */
+private val KNOWN_MISSES = setOf("finr", "faot")

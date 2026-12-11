@@ -89,7 +89,8 @@ English/French Android keyboard with deterministic autocorrect. Target device: P
   word before only if that word is still exactly as typed.
 - The space Space added is taken back before . , ) … (and ? ! : ; in English; French keeps it).
   A word-ending mark accepts the correction shown on Space, then takes that space's place.
-- `AutocorrectCorpusTest` must not get worse. The dictionary script removes frequent
+- `AutocorrectCorpusTest` (typos) and `AutoLanguageCorpusTest` (both languages) must not get worse:
+  a miss not listed as known fails CI. The dictionary script removes frequent
   misspellings that wordfreq lists as words.
 
 ## Context model
@@ -122,7 +123,8 @@ English/French Android keyboard with deterministic autocorrect. Target device: P
   `@Test`), then the code. Behaviour that only the phone can check is marked P in the spec.
 - Merge to `main` often: one pull request per build or small change, merged once CI is green.
   Work never piles up on a long-lived branch; the next change starts from `main`.
-- CI fails on ruff, the spec trace check (`scripts/check_spec_trace.py`), ktlint, unit tests,
+- CI fails on ruff, the spec trace check (`scripts/check_spec_trace.py`: every U or C requirement
+  has a test), corpus data missing (`MIRABELLE_FULL_DATA=1`), ktlint, unit tests,
   engine coverage below 95% lines / 85% branches, an engine mutation score (Pitest) below 80%,
   and Android lint errors. A new engine rule gets a test that would fail if the rule broke.
 - With each change also update `docs/FEATURES.md` (and `docs/USAGE_LOG.md` for new log events).

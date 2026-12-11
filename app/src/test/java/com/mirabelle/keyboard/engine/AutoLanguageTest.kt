@@ -17,7 +17,9 @@ class AutoLanguageTest {
                 WordEntry("nice", 6200),
                 WordEntry("message", 6000),
                 WordEntry("on", 9300),
-                WordEntry("pour", 5000)
+                WordEntry("pour", 5000),
+                WordEntry("auto", 5000),
+                WordEntry("automatic", 5200)
             )
         )
     }
@@ -33,7 +35,11 @@ class AutoLanguageTest {
                 WordEntry("on", 9300),
                 WordEntry("pour", 9000),
                 WordEntry("aujourd'hui", 6500),
-                WordEntry("école", 6000)
+                WordEntry("école", 6000),
+                WordEntry("the", 5000),
+                WordEntry("au", 9000),
+                WordEntry("aux", 8000),
+                WordEntry("hel", 2500)
             )
         )
     }
@@ -113,9 +119,43 @@ class AutoLanguageTest {
     @Test
     fun aMuchBetterMatchBeatsTheLean() {
         // Spec: K-16
-        // "pout": English has "pour" at 5000, French at 9000: French wins even in an English sentence.
-        val p = pick("pout", "the weather is ")
+        // "pout": English has "pour" at 5000, French at 9000: French wins after one English word.
+        val p = pick("pout", "the ")
         assertTrue(p.french)
         assertEquals("pour", p.suggestions.words.first())
+    }
+
+    @Test
+    fun aWordCountsForTheLanguageWhereItIsClearlyMoreFrequent() {
+        // Spec: K-16
+        // "the" is in both dictionaries, far more English: it leans English.
+        assertEquals(-1, auto.lean(listOf("the")))
+        assertEquals(-3, auto.lean(listOf("the", "weather", "is")))
+        // Equally frequent in both: no lean.
+        assertEquals(0, auto.lean(listOf("message")))
+    }
+
+    @Test
+    fun aShortWordOfTheOtherLanguageIsTheStartOfAWordOfTheSentence() {
+        // Spec: K-16
+        // "au" is only French, but in an English sentence it starts "auto".
+        val p = pick("au", "the weather is ")
+        assertFalse(p.french)
+        assertTrue("auto" in p.suggestions.words)
+        // With no lean, a common French word goes to French.
+        assertTrue(pick("au", "", base = false).french)
+        // A rare French word of three letters does not switch: "hel" starts "hello".
+        assertFalse(pick("hel", "", base = false).french)
+        // Four letters and more is a word, not a start.
+        assertTrue(pick("demain", "the weather is ").french)
+    }
+
+    @Test
+    fun aLongerLeanWinsWiderGaps() {
+        // Spec: K-16
+        // "pout": French "pour" is far more frequent than English "pour". After one English word
+        // French still wins (aMuchBetterMatchBeatsTheLean); after three, the sentence wins.
+        assertFalse(pick("pout", "the weather is ").french)
+        assertTrue(pick("pout", "le temps est ").french)
     }
 }

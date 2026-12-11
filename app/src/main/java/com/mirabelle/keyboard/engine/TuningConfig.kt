@@ -115,8 +115,25 @@ object TuningConfig {
     const val SERIES_BONUS = 5.0
 
     // --- Auto language (K-16) ---
-    /** Score bonus (Zipf units) for the language the sentence leans to, when a word is in neither. */
-    const val AUTO_LANG_LEAN = 1.0
+    /**
+     * Score bonus (Zipf units) for the language the sentence leans to, per word of lean (at
+     * least one: with no lean, the language picked before), up to [AUTO_LANG_LEAN_WORDS] words.
+     */
+    const val AUTO_LANG_LEAN = 2.0
+    const val AUTO_LANG_LEAN_WORDS = 3
+
+    /** A word leans to a language only when it is this much more frequent there (Zipf × 1000). */
+    const val AUTO_LANG_FREQ_MARGIN = 500
+
+    /**
+     * A typed word of one language only takes the word there outright when it has at least
+     * [AUTO_LANG_SWITCH_LETTERS] letters, or when it is common there ([AUTO_LANG_SWITCH_FREQ])
+     * and the sentence does not lean the other way by [AUTO_LANG_STICK] words or more. Shorter
+     * tokens are usually the start of a word of the sentence's language ("au" of "auto").
+     */
+    const val AUTO_LANG_SWITCH_LETTERS = 4
+    const val AUTO_LANG_SWITCH_FREQ = 5000
+    const val AUTO_LANG_STICK = 2
 
     /** How many words of the sentence before decide its lean. */
     const val AUTO_LANG_WORDS = 6

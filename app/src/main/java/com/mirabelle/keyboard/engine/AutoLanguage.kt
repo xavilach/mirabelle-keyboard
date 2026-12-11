@@ -2,9 +2,11 @@ package com.mirabelle.keyboard.engine
 
 /**
  * Auto language (K-16): each word goes to one dictionary, English or French, never a blend.
- * The language that has the typed word wins; a word of both, or of neither, goes where the
- * sentence leans ([lean]), and a word of neither to the language whose best suggestion scores
- * better, with [TuningConfig.AUTO_LANG_LEAN] for the language the sentence leans to.
+ * The sentence's lean ([lean]) counts its words that are clearly more frequent in one language.
+ * A typed word of one language only goes there when it is a real word and not a likely start of
+ * another ([TuningConfig.AUTO_LANG_SWITCH_LETTERS], [TuningConfig.AUTO_LANG_SWITCH_FREQ]);
+ * otherwise the language whose best suggestion scores better wins, with
+ * [TuningConfig.AUTO_LANG_LEAN] per word of lean for the language the sentence leans to.
  */
 class AutoLanguage(private val en: DeterministicPredictor, private val fr: DeterministicPredictor) {
 
@@ -21,29 +23,40 @@ class AutoLanguage(private val en: DeterministicPredictor, private val fr: Deter
     ): Pick {
         fun inFrench() = fr.suggest(typed, touches, keyCenters, elision = true, previous = previous)
         fun inEnglish() = en.suggest(typed, touches, keyCenters, elision = false, previous = previous)
-        val isEn = en.isWord(typed)
-        val isFr = fr.isWordWithElision(typed, elision = true)
-        if (isFr != isEn) return if (isFr) Pick(true, inFrench()) else Pick(false, inEnglish())
         val l = lean(recent)
         val leanFrench = if (l == 0) baseFrench else l > 0
-        if (isFr) return if (leanFrench) Pick(true, inFrench()) else Pick(false, inEnglish())
+        val frFreq = fr.frequencyWithElision(typed, elision = true)
+        val enFreq = en.frequency(typed)
+        if ((frFreq > 0) != (enFreq > 0)) {
+            val french = frFreq > 0
+            val against = if (french) -l else l
+            val strong = typed.length >= TuningConfig.AUTO_LANG_SWITCH_LETTERS ||
+                (maxOf(frFreq, enFreq) >= TuningConfig.AUTO_LANG_SWITCH_FREQ && against < TuningConfig.AUTO_LANG_STICK)
+            if (strong) return if (french) Pick(true, inFrench()) else Pick(false, inEnglish())
+        } else if (frFreq > 0) {
+            return if (leanFrench) Pick(true, inFrench()) else Pick(false, inEnglish())
+        }
         val f = inFrench()
         val e = inEnglish()
         val fs = f.candidates.firstOrNull()?.score ?: return Pick(false, e)
         val es = e.candidates.firstOrNull()?.score ?: return Pick(true, f)
-        val frScore = fs - if (leanFrench) TuningConfig.AUTO_LANG_LEAN else 0.0
-        val enScore = es - if (leanFrench) 0.0 else TuningConfig.AUTO_LANG_LEAN
+        val bonus = TuningConfig.AUTO_LANG_LEAN * kotlin.math.abs(l).coerceIn(1, TuningConfig.AUTO_LANG_LEAN_WORDS)
+        val frScore = fs - if (leanFrench) bonus else 0.0
+        val enScore = es - if (leanFrench) 0.0 else bonus
         return if (frScore <= enScore) Pick(true, f) else Pick(false, e)
     }
 
-    /** Positive when [words] lean French (more words only French than only English), negative for English. */
+    /**
+     * Positive when [words] lean French, negative for English: one per word that is at least
+     * [TuningConfig.AUTO_LANG_FREQ_MARGIN] more frequent in one language than in the other
+     * ("the" is in both dictionaries, but far more English).
+     */
     fun lean(words: List<String>): Int {
         var n = 0
         for (w in words) {
-            val isFr = fr.isWordWithElision(w, elision = true)
-            val isEn = en.isWord(w)
-            if (isFr && !isEn) n++
-            if (isEn && !isFr) n--
+            val d = fr.frequencyWithElision(w, elision = true) - en.frequency(w)
+            if (d >= TuningConfig.AUTO_LANG_FREQ_MARGIN) n++
+            if (d <= -TuningConfig.AUTO_LANG_FREQ_MARGIN) n--
         }
         return n
     }

@@ -27,8 +27,7 @@ English/French Android keyboard with deterministic autocorrect. Target device: P
   row, `KeyboardSize`); nothing while typing changes its size. It must look right on 320–480dp-wide phones, any
   density, both orientations (`ScreenSizesTest`, screenshots in the reports' `screens/`).
 - The strip: one row under the keys, 12dp above the system ⌄: suggestions while typing (or
-  accents, selection chips, autofill) or the clipboard history; empty after a space (`‹`
-  closes it). No buttons of its own, no digits, and no row is ever inserted between the strip
+  accents, selection chips, autofill); empty after a space. No buttons of its own, no digits, and no row is ever inserted between the strip
   and the keys.
 - Gestures live only on keys that never start a swiped word (Space, Backspace, the symbols key,
   Enter), and each is shown on the key or by a row over the keys. Letters have tap, swipe and hold only;
@@ -106,8 +105,8 @@ English/French Android keyboard with deterministic autocorrect. Target device: P
 - A crash is recorded in `crash.jsonl` on the phone even with the log off (exception types and
   code lines only, no messages); Settings shows the newest.
 - Usage log on the phone only; never in password, email, URL, number, phone or incognito fields;
-  clipboard, emoji and autofill content never logged. Clipboard history is in memory only and
-  skips sensitive clips.
+  emoji and autofill content never logged. No clipboard history: the keyboard never reads the
+  clipboard.
 - Password-manager inline autofill (Bitwarden) must keep working.
 - English and French dictionaries stay separate; auto language picks one per word, never a blend.
 - Prediction under 2 ms per keystroke.

@@ -182,7 +182,7 @@ class SettingsActivity : AppCompatActivity() {
             return
         }
         val clip = android.content.ClipData.newPlainText("Mirabelle usage log", text)
-        // Marked sensitive so clipboard previews and our own clipboard history skip it.
+        // Marked sensitive so clipboard previews skip it.
         clip.description.extras = android.os.PersistableBundle().apply {
             putBoolean("android.content.extra.IS_SENSITIVE", true)
         }

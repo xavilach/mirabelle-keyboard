@@ -11,7 +11,7 @@ What the keyboard does and where the code is. Paths are under
 | Number row | Settings → Number row (off by default): digits above the letters, on the letter page; the keyboard is one row taller. | `renderNumberRow()`, `row0` |
 | `EN`/`FR` | Shown on Space (`◂ EN ▸`). Hold Enter: a row `EN` `FR` `EN+FR` opens over the keys, the one in use under the finger; slide and lift to switch dictionary and layout. Kept for the next fields. | `attachEnter()`, `setLanguage()`, `engine/LanguageRow.kt`, `KEY_FRENCH` |
 | Both languages | `EN+FR` on Enter's row: the layout stays, and each word goes to the English or the French dictionary, whichever has it, else whichever suggests better, leaning to the language of the sentence's last words. Space shows no language. French accents on held letters in both layouts. | `engine/AutoLanguage.kt`, `AUTO_LANG_LEAN`, `AUTO_LANG_WORDS` |
-| Strip | Under the keys, the full width: suggestions while typing, or the clipboard history. Empty after a space. | `keyboard_root.xml`, `renderChips()` |
+| Strip | Under the keys, the full width: suggestions while typing. Empty after a space. | `keyboard_root.xml`, `renderChips()` |
 | Fixed height | The body is 236dp on screens at least 600dp tall and 210dp on shorter ones; in landscape 140dp; times Settings → Keyboard height (80–130%), plus a row with the number row. The strip is 44dp. Nothing while typing changes its size. | `dimens.xml` (`kb_body_height`), `KeyboardSize`, `applyBodyHeight()` |
 | Bottom row | Symbols (the mirabelle) `,` Space `.` Enter, lined up with the keys above, with a 12dp gap under it for the system ⌄. | `layout_qwerty_azerty.xml` |
 | No dead zones | Keys fill their cells; the gap between keys is drawn, not empty. A tap between two keys goes to one of them. | `insetKey()`, `insetBottomRow()` |
@@ -61,13 +61,6 @@ What the keyboard does and where the code is. Paths are under
 | Context while typing | A word that often follows the previous one gets a small, capped boost. | `contextBonus()` |
 | No double space | Space right after a picked chip adds nothing; the chip already typed one. | `chipSpaceText` |
 | Dictionaries | ~40k English and ~60k French words from wordfreq, built in CI, with common misspellings removed. The two languages are never mixed: with auto language each word still uses one of them. | `scripts/generate_dictionaries.py`, `DictionaryManager.kt` |
-
-## Clipboard
-
-| Feature | Behaviour | Code |
-|---|---|---|
-| Clipboard strip | Mirabelle menu → clip: up to 4 recent clips in the strip; a tap pastes one, `‹` closes it. Typing brings suggestions back. | `renderTools()`, `setToolPage()` |
-| Clipboard | Last 10 clips for an hour, in memory only. Skips sensitive clips; never logged. | `ClipboardHistory.kt` |
 
 ## Privacy
 

@@ -17,7 +17,7 @@ and prints which requirements no test checks yet.
 | K-1 | One keyboard: `EN` = English, `FR` = French, `EN+FR` = both (K-16). Holding Enter opens a row of the three over the keys, like an accent row: the one in use under the finger, the others beside it; slide sideways and lift to pick one. The choice is kept for the next fields. Each language has its own letter layout (K-19). | U (`ImeStartTest`, `LanguageRowTest`), P |
 | K-2 | Tap or swipe on the same keys; a slide that starts on a letter is always a swipe. The first swiped word is typed, the others are chips. Gestures only on keys that never start a swipe, each shown on the key or by bubbles. | U (`swipeFindsWordFromGesturePath`), P |
 | K-3 | Fixed body height (`kb_body_height`: 236dp on screens at least 600dp tall, 210dp on shorter ones, 140dp in landscape) plus the strip, times the size picked in Settings (K-21), plus one row when the number row is on (K-20). Nothing while typing changes its size. | U (`inputViewWrapsItsContent`), P |
-| K-4 | One strip under the keys: suggestions / clips, no buttons of its own, no digits; 12dp above the system ⌄. Space shows `EN`/`FR`, nothing with auto language (K-16). While the field is logged the mirabelle key is gold-tinted (`kb_log_key`); nothing else marks it. | U (`ImeStartTest`), P |
+| K-4 | One strip under the keys: suggestions, no buttons of its own, no digits; 12dp above the system ⌄. Space shows `EN`/`FR`, nothing with auto language (K-16). While the field is logged the mirabelle key is gold-tinted (`kb_log_key`); nothing else marks it. | U (`ImeStartTest`), P |
 | K-5 | Bottom row: symbols key `,` Space `.` Enter, just above the strip, key edges lined up with the row above. The symbols key always shows the mirabelle, never a page name; a tap switches between the letters and the alternate pages (it opens on `123`). On the alternate pages the Shift key cycles them, `123` → `#+=` → emoji → `123`, and shows the name of the next one. A number, phone or date field opens on `123`; any other field opens on the page last used in a text field, so the page stays from one text field to the next and comes back after a number field. Otherwise only the mirabelle key, Shift on an alternate page or a language switch changes it. On the alternate pages the character keys (digits, symbols, emoji) are a lighter grey (`kb_alt_key_bg`), so which page is shown is seen at a glance; Shift, Backspace and the bottom row keep their colours. | U (`KeyPagesTest`, `ImeStartTest`), P |
 | K-6 | Letters centred; hints in the top-right corner. Hints are French accents only (à â é è ê ë î ï ô œ ù û ç); EN has none. A long press opens a row of keys over the keyboard, one key-height above the pressed key (or as high as fits): the letter itself, under the finger, then its accents (towards the side with room). Nothing greys out. Sliding sideways moves the highlight; lifting types the highlighted one in place of the letter just typed (the letter itself changes nothing). Sliding more than a key above or below the row highlights nothing, and lifting there keeps the letter. | U (`AccentRowTest`), P |
 | K-7 | Next-letter hint: key background in a shade of the gold accent by probability: the accent darkened towards black (`KeyTint`, from `MIN_SHADE` for the least likely shown to `MAX_SHADE` for the likeliest), never mixed with the grey key, so it stays gold; the label stays white; visual only. | U (`KeyTintTest`), P |
@@ -59,7 +59,7 @@ and prints which requirements no test checks yet.
 | ID | Requirement | Check |
 |---|---|---|
 | N-1 | Context = the last two words of the current sentence or line; `<s>` at its start; resets at . ! ? … and newline. | U |
-| N-2 | No next-word chips: after a space the strip stays empty (clips and autofill still show there). The chain only ranks corrections and completions while a word is typed (N-3, N-5). | P |
+| N-2 | No next-word chips: after a space the strip stays empty (autofill still shows there). The chain only ranks corrections and completions while a word is typed (N-3, N-5). | P |
 | N-3 | While typing, likely followers get a capped bonus and are offered as completions. | U, C |
 | N-4 | Series continue: counting, ordinals, days, months, seasons (EN, FR). | U |
 | N-5 | With context, one-key slips are never fixed less often than without. | C |
@@ -73,7 +73,7 @@ and prints which requirements no test checks yet.
 | P-3 | Password-manager inline autofill (Bitwarden) keeps working. | P |
 | P-4 | Dark theme only, one accent colour (gold). | R |
 | P-5 | Password, email, URL, number and phone fields: no suggestions, no swipe, no log. Incognito fields: no log. | P |
-| P-6 | Clipboard history: the last 10 clips for an hour, in memory only, sensitive clips skipped. | P |
+| P-6 | No clipboard history: the keyboard never reads the clipboard. | R |
 | P-7 | A crash is recorded on the phone even with the log off (exception types and code lines only) and the newest shows in Settings. | P |
 
 ## Updater

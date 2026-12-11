@@ -62,15 +62,11 @@ class BilingualImeService : InputMethodService() {
     /** What the suggestion strip currently holds, which decides what a chip tap does. */
     private enum class StripMode { NONE, WORDS, SWIPE, PUNCTUATION, SELECTION }
 
-    /** What the strip shows instead of suggestions (the clipboard history); the keys never change. */
-    private enum class ToolPage { OFF, CLIPS }
-
     private val serviceScope = CoroutineScope(SupervisorJob() + Dispatchers.Main)
     private lateinit var dictionaryManager: DictionaryManager
     private val coordinateTracker = KeyCoordinateTracker()
 
     private var isFrench = false
-    private var toolPage = ToolPage.OFF
 
     private lateinit var letterArea: SwipeFrameLayout
     private var fullKeyPage = KeyPage.LETTERS
@@ -113,13 +109,6 @@ class BilingualImeService : InputMethodService() {
     private lateinit var engineExecutor: java.util.concurrent.ExecutorService
     private val mainHandler = android.os.Handler(android.os.Looper.getMainLooper())
     private var engineGeneration = 0
-
-    /** Set before our own commits that may leave letters before the cursor (paste). */
-    private var suppressReopenOnce = false
-
-    /** Clipboard history: memory only, never logged, sensitive clips skipped. */
-    private val clipHistory by lazy { ClipboardHistory(this) { isSensitiveField } }
-    private var clipShown: List<String> = emptyList()
 
     private val longPressHandler = android.os.Handler(android.os.Looper.getMainLooper())
     private var pendingLongPress: Runnable? = null
@@ -171,7 +160,6 @@ class BilingualImeService : InputMethodService() {
         }
         logger = UsageLogger(this)
         dictionaryManager = DictionaryManager(this)
-        clipHistory.start()
         serviceScope.launch { dictionaryManager.preload() }
     }
 
@@ -287,7 +275,6 @@ class BilingualImeService : InputMethodService() {
 
         showNextLetters = prefs.getBoolean(KEY_NEXT_LETTERS, true)
         shiftState = 0
-        setToolPage(ToolPage.OFF)
         updateAutoCaps(render = false)
         if (::btnSymbols.isInitialized) {
             updateSymbolsKey()
@@ -347,15 +334,13 @@ class BilingualImeService : InputMethodService() {
             resetComposingState()
             clearSuggestions()
         }
-        val suppress = suppressReopenOnce
-        suppressReopenOnce = false
         val moved = newSelStart != oldSelStart || oldSelStart != oldSelEnd
         if (composingWord.isEmpty() && newSelStart == newSelEnd && moved) {
             // Recompute the capital from the real text before the cursor.
             updateAutoCaps()
-            if (!suppress && stripMode == StripMode.NONE) clearSuggestions()
+            if (stripMode == StripMode.NONE) clearSuggestions()
         }
-        if (suppress || composingWord.isNotEmpty() || isSensitiveField) return
+        if (composingWord.isNotEmpty() || isSensitiveField) return
         if (newSelStart != newSelEnd) {
             suggestForSelection()
         } else if (moved) {
@@ -1586,27 +1571,19 @@ class BilingualImeService : InputMethodService() {
         }
         stripMode = if (words.isEmpty()) StripMode.NONE else mode
         stripWords = words
-        // Typing brings the suggestions back: tools close as soon as there is something to pick.
-        if (words.isNotEmpty() && mode != StripMode.SELECTION && toolPage != ToolPage.OFF) {
-            setToolPage(ToolPage.OFF, render = false)
-        }
         renderChips()
     }
 
     private fun renderChips() {
         if (!::suggestionContainer.isInitialized) return
         val count = stripWords.size.coerceAtMost(maxChips())
-        if (toolPage == ToolPage.OFF && count > 0 && count == chipsInStrip) {
+        if (count > 0 && count == chipsInStrip) {
             // Same number of chips: update them in place, which spares a layout pass of the keyboard.
             renderSuggestionChips(inPlace = true)
         } else {
             suggestionContainer.removeAllViews()
-            if (toolPage != ToolPage.OFF) {
-                renderTools()
-            } else {
-                renderSuggestionChips(inPlace = false)
-            }
-            chipsInStrip = if (toolPage == ToolPage.OFF && count > 0) count else -1
+            renderSuggestionChips(inPlace = false)
+            chipsInStrip = if (count > 0) count else -1
         }
         // The Space key says what it will type when it is about to apply a correction.
         refreshSpaceLabel()
@@ -1933,19 +1910,8 @@ class BilingualImeService : InputMethodService() {
         renderQwertyRows()
     }
 
-    // --- Clipboard history, shown in the strip ---
+    // --- The strip's chips ---
 
-    private fun setToolPage(page: ToolPage, render: Boolean = true) {
-        toolPage = page
-        if (!::btnSpace.isInitialized) return
-        if (render && page == ToolPage.OFF && stripMode == StripMode.NONE) {
-            clearSuggestions() // next words come back
-        } else if (render) {
-            renderChips()
-        }
-    }
-
-    /** Adds [view] to the strip, with a thin divider before it unless it is the first. */
     /** Chips and separators are made once and reused: building styled views on each keystroke was slow. */
     private val chipPool = ArrayList<Button>()
     private val separatorPool = ArrayList<View>()
@@ -1965,6 +1931,7 @@ class BilingualImeService : InputMethodService() {
         return chipPool[index].also { (it.parent as? ViewGroup)?.removeView(it) }
     }
 
+    /** Adds [view] to the strip, with a thin divider before it unless it is the first. */
     private fun addToStrip(view: View) {
         if (suggestionContainer.childCount == 0) separatorsUsed = 0
         if (suggestionContainer.childCount > 0) {
@@ -1980,57 +1947,6 @@ class BilingualImeService : InputMethodService() {
             suggestionContainer.addView(sep)
         }
         suggestionContainer.addView(view)
-    }
-
-    private fun stripButton(label: String, color: Int, onClick: (View) -> Unit) =
-        Button(this, null, 0, R.style.TopBarButton).apply {
-            text = label
-            isAllCaps = false
-            minWidth = 0
-            minimumWidth = 0
-            setPadding(2, 0, 2, 0)
-            textSize = 14f
-            typeface = Typeface.DEFAULT
-            setTextColor(getColor(color))
-            layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.MATCH_PARENT, 1f)
-            setOnClickListener(onClick)
-        }
-
-    /** The clipboard history (Shift held, slid down-right). */
-    private fun renderTools() {
-        // "‹" closes it; a clip pastes it and closes it too.
-        addToStrip(
-            stripButton("‹", R.color.kb_subtext) { v -> tap(v); setToolPage(ToolPage.OFF) }.apply {
-                layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.MATCH_PARENT, 0.5f)
-            }
-        )
-        if (clipShown.isEmpty()) {
-            addToStrip(
-                stripButton("(clipboard empty)", R.color.kb_subtext) {}.apply {
-                    layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.MATCH_PARENT, 4f)
-                }
-            )
-            return
-        }
-        clipShown.take(4).forEachIndexed { index, full ->
-            val oneLine = full.replace('\n', ' ')
-            val label = if (oneLine.length > 12) oneLine.take(11) + "…" else oneLine
-            addToStrip(
-                stripButton(label, R.color.kb_text) { v ->
-                    tap(v)
-                    commitActiveComposing("paste")
-                    suppressReopenOnce = true
-                    currentInputConnection?.commitText(full, 1)
-                    logger.log("edit") { put("action", "clip_paste") }
-                    setToolPage(ToolPage.OFF)
-                }
-            )
-        }
-    }
-
-    private fun showClipboardHistory() {
-        clipShown = clipHistory.current()
-        setToolPage(ToolPage.CLIPS)
     }
 
     // --- Password manager inline autofill (Android 11+), e.g. Bitwarden ---
@@ -2118,7 +2034,6 @@ class BilingualImeService : InputMethodService() {
     override fun onDestroy() {
         stopBackspaceRepeat()
         cancelLongPress()
-        clipHistory.stop()
         engineExecutor.shutdownNow()
         serviceScope.cancel()
         super.onDestroy()

@@ -2027,7 +2027,6 @@ class BilingualImeService : InputMethodService() {
         const val KEY_GAP_Y = 4
         private const val SPACE_BOUNCE_MS = 150L
 
-
         /** Backspace slide: finger travel per extra word highlighted. */
         private const val BACKSPACE_SWIPE_STEP_DP = 40f
         private const val BACKSPACE_SWIPE_CHARS = 400

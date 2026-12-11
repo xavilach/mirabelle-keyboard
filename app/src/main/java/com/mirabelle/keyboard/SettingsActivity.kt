@@ -46,7 +46,7 @@ class SettingsActivity : AppCompatActivity() {
         val trySection = findViewById<android.view.View>(R.id.txtTrySection)
         val testField = findViewById<android.widget.EditText>(R.id.etTestArea)
         testField.setOnFocusChangeListener { _, hasFocus ->
-            if (hasFocus) scroll.postDelayed({ scroll.smoothScrollTo(0, trySection.top) }, 300)
+            if (hasFocus) scroll.postDelayed({ scroll.smoothScrollTo(0, topIn(scroll, trySection)) }, 300)
         }
         TypingTest(
             UsageLogger(this),
@@ -73,13 +73,15 @@ class SettingsActivity : AppCompatActivity() {
             prefs.edit().putBoolean(BilingualImeService.KEY_SPACE_ACCEPTS, checked).apply()
         }
 
-        fun bindSwitch(id: Int, key: String) {
+        fun bindSwitch(id: Int, key: String, default: Boolean = true) {
             val sw = findViewById<SwitchCompat>(id)
-            sw.isChecked = prefs.getBoolean(key, true)
+            sw.isChecked = prefs.getBoolean(key, default)
             sw.setOnCheckedChangeListener { _, checked -> prefs.edit().putBoolean(key, checked).apply() }
         }
         bindSwitch(R.id.switchHaptics, BilingualImeService.KEY_HAPTICS)
         bindSwitch(R.id.switchNextLetters, BilingualImeService.KEY_NEXT_LETTERS)
+        bindSwitch(R.id.switchSwipe, BilingualImeService.KEY_SWIPE)
+        bindSwitch(R.id.switchSeries, BilingualImeService.KEY_SERIES, default = false)
         bindLayout(prefs)
         bindSectionToggles(prefs)
 
@@ -273,6 +275,14 @@ class SettingsActivity : AppCompatActivity() {
         private const val COPY_LIMIT_CHARS = 300_000
     }
 
+    /** [view]'s top in [scroll]'s content. */
+    private fun topIn(scroll: android.widget.ScrollView, view: View): Int {
+        val r = android.graphics.Rect()
+        view.getDrawingRect(r)
+        scroll.offsetDescendantRectToMyCoords(view, r)
+        return r.top
+    }
+
     /** The "Test fields" card (K-18): one field per kind, brought into view above the keyboard. */
     private fun addTestFields(card: android.widget.LinearLayout, scroll: android.widget.ScrollView) {
         val gap = (8 * resources.displayMetrics.density).toInt()
@@ -283,7 +293,7 @@ class SettingsActivity : AppCompatActivity() {
             edit.imeOptions = field.imeOptions
             edit.setPadding(gap + gap / 2, gap, gap + gap / 2, gap)
             edit.setOnFocusChangeListener { v, hasFocus ->
-                if (hasFocus) scroll.postDelayed({ scroll.smoothScrollTo(0, card.top + v.top - gap * 4) }, 300)
+                if (hasFocus) scroll.postDelayed({ scroll.smoothScrollTo(0, topIn(scroll, v) - gap * 4) }, 300)
             }
             val params = android.widget.LinearLayout.LayoutParams(
                 android.view.ViewGroup.LayoutParams.MATCH_PARENT,

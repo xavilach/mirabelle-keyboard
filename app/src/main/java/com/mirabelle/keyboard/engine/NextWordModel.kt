@@ -11,7 +11,10 @@ package com.mirabelle.keyboard.engine
  * Packed for memory (about 150k contexts, a few MB): words are numbered once; each context is a sorted
  * Long key (word ids) pointing into one IntArray of (follower id << 12 | probability × 4095).
  */
-class NextWordModel(private val series: List<List<String>> = emptyList()) {
+class NextWordModel(series: List<List<String>> = emptyList()) {
+    /** The series it continues (N-4); empty turns them off. */
+    @Volatile
+    var series: List<List<String>> = series
 
     private val ids = HashMap<String, Int>()
     private val vocab = ArrayList<String>()

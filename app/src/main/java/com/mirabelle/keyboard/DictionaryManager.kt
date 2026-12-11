@@ -26,10 +26,24 @@ class DictionaryManager(private val context: Context) {
         // Next-word chains (built in CI from Tatoeba; absent with the seed files).
         enPredictor.nextWords = loadChain("en_next", Sequences.EN)
         frPredictor.nextWords = loadChain("fr_next", Sequences.FR)
+        applySeries()
         // Space never corrects a word of the other language ; suggestions stay separate.
         enPredictor.isForeignWord = { frPredictor.isWordWithElision(it, elision = true) }
         frPredictor.isForeignWord = { enPredictor.isWord(it) }
         isLoaded = true
+    }
+
+    /** Series continue (N-4) when on (Settings → Developer). */
+    @Volatile
+    var series: Boolean = false
+        set(on) {
+            field = on
+            applySeries()
+        }
+
+    private fun applySeries() {
+        enPredictor.nextWords?.series = if (series) Sequences.EN else emptyList()
+        frPredictor.nextWords?.series = if (series) Sequences.FR else emptyList()
     }
 
     private fun loadChain(name: String, series: List<List<String>>): NextWordModel {

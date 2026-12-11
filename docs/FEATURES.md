@@ -27,7 +27,7 @@ What the keyboard does and where the code is. Paths are under
 |---|---|---|
 | Taps | Letters, comma and period type on press. Each tap's position goes to the engine in key units. | `onQwertyCharTouch()`, `KeyCoordinateTracker.kt` |
 | Space | Types on release. Slide left or right to move the cursor (one character per 9dp after 14dp; a press that moved no character types its space); it shows `◂ EN ▸` or `◂ FR ▸`, nothing with auto language. A second press within 150 ms is ignored. | `attachSpace()`, `engine/SpaceSlide.kt` |
-| Swipe | Slide from a letter to swipe a word. The first match is typed, the rest are chips. | `SwipeFrameLayout.kt`, `predictSwipe()` |
+| Swipe | Slide from a letter to swipe a word. The first match is typed, the rest are chips. Settings → Typing → Swipe typing turns it off. | `SwipeFrameLayout.kt`, `predictSwipe()` |
 | Mirabelle key | Tap: letters ↔ the alternate pages. Hold: opens Settings. While the field is logged it is gold-tinted (`kb_log_key`, activated state of `key_symbols_bg`). | `attachSymbolsKey()`, `openSettings()`, `updateSymbolsKey()` |
 | Shift | A drawn arrow: outline when off, filled gold for one capital, filled gold with a bar for caps lock. Tap for one capital, again for caps lock, again for off. Capital at sentence start when the field asks for it. No gestures. | `shiftState`, `updateAutoCaps()` |
 | Inside a word | With the cursor inside a word, the strip suggests for the whole word and a tap replaces it. Typing there types plainly (no Space correction on part of a word). | `suggestForWordAroundCursor()`, `letterAfterCursor()` |
@@ -74,9 +74,9 @@ What the keyboard does and where the code is. Paths are under
 
 | Feature | Behaviour | Code |
 |---|---|---|
-| Settings | Sections that open and close (Setup, Layout, Typing, Typing test, Test fields, Usage log): enable and choose the keyboard; layout, number row, keyboard height; autocorrect on Space, next-letter highlight, vibration; typing test; test fields; usage log. | `SettingsActivity.kt`, `activity_settings.xml` |
-| Test fields | A card with one field per kind the keyboard treats differently (capitals, multi-line, no suggestions, incognito, email, URL, passwords, PIN, numbers, phone, date, time, Enter actions), each saying what the keyboard should do there. | `TestFields.kt`, `addTestFields()` |
-| Typing test | On the settings screen: type the sentence, tap Done, get speed and errors. Logged. | `TypingTest.kt` |
+| Settings | Sections that open and close: Setup (enable and choose the keyboard); Layout (a layout per language, number row, keyboard height); Typing (autocorrect on Space, swipe typing, next-letter highlight, vibration); Usage log; Developer, closed by default (series, typing test, test fields). | `SettingsActivity.kt`, `activity_settings.xml` |
+| Test fields | Settings → Developer: one field per kind the keyboard treats differently (capitals, multi-line, no suggestions, incognito, email, URL, passwords, PIN, numbers, phone, date, time, Enter actions), each saying what the keyboard should do there. | `TestFields.kt`, `addTestFields()` |
+| Typing test | Settings → Developer: type the sentence, tap Done, get speed and errors. Logged. | `TypingTest.kt` |
 | Usage log | Taps, suggestions and commits, on the phone only. Share, save or copy from Settings. A crash is recorded (types and code lines only) and shown in Settings. | `UsageLogger.kt`, `docs/USAGE_LOG.md` |
 | Builds | CI builds dictionaries, runs checks and tests (coverage and mutation score of the engine), and uploads the release builds `mirabelle-<version>.apk` and `mirabelle-updater-<version>.apk` (shrunk, not debuggable) and the keyboard's debug build `mirabelle-<version>-debug.apk`; a build on `main` releases all three. The updater installs only the release builds. | `.github/workflows/build-apk.yml`, `scripts/check_coverage.py`, `scripts/check_mutation.py` |
 

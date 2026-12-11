@@ -43,7 +43,7 @@ What the keyboard does and where the code is. Paths are under
 |---|---|---|
 | Chips | Up to 4. Tapping one types it and a space. | `renderSuggestionChips()`, `onChipTapped()` |
 | Engine | Weighted edit distance over a letters-only trie; where you tapped sets the cost. Details below. | `engine/DeterministicPredictor.kt` |
-| Space correction | Space fixes a word only if it isn't in the dictionary, the fix is ±1 letter and clearly better than the next one, and it's shown first (`›word`, also on Space). Can be turned off. | `spaceChoice()`, `handleSpace()` |
+| Space correction | Space fixes a word only if it isn't in the dictionary, the fix is ±1 letter and clearly better than the next one, and it's shown first (`›word`, also on Space). Settings → Typing → Correction: Off, Gentle, Normal, Bold or Custom (Must win by, Tap leeway); each level is a fixed margin and tap slack. | `spaceChoice()`, `handleSpace()`, `engine/Correction.kt` (`CorrectionLevel`, `SpaceRule`) |
 | Space won't fix | A word from the other language, a word with an apostrophe you typed (or an accent it would take away: `Â`), a word whose first letter it would drop ("gboard"), or when another word is closer to your taps. | `isForeignWord`, `SPACE_COST_SLACK` |
 | `i` → `I` | English only, shown on Space like any fix. | `capitalForm()` |
 | "typed" chip | Keeps what you typed. | `applyEngineResult()` |
@@ -53,8 +53,8 @@ What the keyboard does and where the code is. Paths are under
 | Case | `Teh` → `The`, `TEH` → `THE`. | `formatCase()` |
 | Split chip | `ibtried` → `I tried`, `ofthe` → `of the`. | `bestSplit()` |
 | Merge chip | `aujourd hui` → `aujourd'hui`. | `mergeWith()` |
-| French accents from context | `a côté` → `à côté`, `j'ai du dormir` → `dû`, `là ou` → `où`, `bien sur` → `sûr`. Shown on Space; only changes the word before if it's unchanged. | `engine/ContextAccents.kt` |
-| Punctuation | `. , ? ! : ; ) …` accept the fix shown on Space. The space Space added is taken back before `. , ) …` (and `? ! : ;` in English). | `commitPunctuation()` |
+| French accents from context | `a côté` → `à côté`, `j'ai du dormir` → `dû`, `là ou` → `où`, `bien sur` → `sûr`. Shown on Space; only changes the word before if it's unchanged. A setting turns them off. | `engine/ContextAccents.kt` |
+| Punctuation | `. , ? ! : ; ) …` accept the fix shown on Space. A setting turns that off. The space Space added is taken back before `. , ) …` (and `? ! : ;` in English). | `commitPunctuation()` |
 | Back into a word | When the cursor lands right after a word, it becomes the active word again. | `reopenWordBeforeCursor()` |
 | Selected word | Select one word to get chips that replace it. | `suggestForSelection()` |
 | Context model | A second-order chain from Tatoeba (the last two words of the sentence or line) that only ranks corrections and completions while a word is typed. Nothing is offered after a space. | `engine/NextWordModel.kt`, `scripts/generate_bigrams.py` |
@@ -74,7 +74,7 @@ What the keyboard does and where the code is. Paths are under
 
 | Feature | Behaviour | Code |
 |---|---|---|
-| Settings | Sections that open and close: Setup (enable and choose the keyboard); Layout (a layout for EN, FR and both, number row, keyboard height); Typing (autocorrect on Space, swipe typing, next-letter highlight, vibration); Usage log; Developer, closed by default (series, typing test, test fields). | `SettingsActivity.kt`, `activity_settings.xml` |
+| Settings | Sections that open and close: Setup (enable and choose the keyboard); Layout (a layout for EN, FR and both, number row, keyboard height); Typing (correction level, French accents from context, punctuation accepting fixes, swipe typing, next-letter highlight, vibration); Usage log; Developer, closed by default (series, typing test, test fields). | `SettingsActivity.kt`, `activity_settings.xml` |
 | Release notes | Settings → Release notes: every release, newest first; tap a version to open its notes. Bundled from `res/raw/release_notes.txt`; CI publishes the newest as the GitHub release's notes. | `WhatsNew.kt`, `showReleaseNotes()` |
 | Test fields | Settings → Developer: one field per kind the keyboard treats differently (capitals, multi-line, no suggestions, incognito, email, URL, passwords, PIN, numbers, phone, date, time, Enter actions), each saying what the keyboard should do there. | `TestFields.kt`, `addTestFields()` |
 | Typing test | Settings → Developer: three sets (English, Français, EN+FR with sentences that switch language halfway); type the sentence, tap Done, get speed and errors. Logged. | `TypingTest.kt` |

@@ -27,6 +27,7 @@ import androidx.core.view.WindowInsetsCompat
 import com.mirabelle.keyboard.engine.AccentRow
 import com.mirabelle.keyboard.engine.AutoLanguage
 import com.mirabelle.keyboard.engine.ContextAccents
+import com.mirabelle.keyboard.engine.CorrectionLevel
 import com.mirabelle.keyboard.engine.DeterministicPredictor
 import com.mirabelle.keyboard.engine.KeyGeometry
 import com.mirabelle.keyboard.engine.KeyLayouts
@@ -38,6 +39,7 @@ import com.mirabelle.keyboard.engine.Language
 import com.mirabelle.keyboard.engine.LanguageRow
 import com.mirabelle.keyboard.engine.LetterLayout
 import com.mirabelle.keyboard.engine.NextWordModel
+import com.mirabelle.keyboard.engine.SpaceRule
 import com.mirabelle.keyboard.engine.SpaceSlide
 import com.mirabelle.keyboard.engine.Suggestions
 import com.mirabelle.keyboard.engine.TuningConfig
@@ -92,6 +94,13 @@ class BilingualImeService : InputMethodService() {
     /** Index in [stripWords] of the "keep what I typed" chip, or -1. */
     private var rawIndex = -1
     private var spaceAccepts = true
+
+    /** French accents from context (W-6), Settings → Typing (W-15). */
+    @Volatile
+    private var contextAccents = true
+
+    /** A word-ending mark accepts the correction shown on Space (W-12), Settings → Typing (W-15). */
+    private var punctAccepts = true
     private var haptics = true
 
     /** Auto language (K-16): each word goes to the dictionary of its own language. */
@@ -263,7 +272,16 @@ class BilingualImeService : InputMethodService() {
         }
 
         val prefs = getSharedPreferences(UsageLogger.PREFS, MODE_PRIVATE)
-        spaceAccepts = prefs.getBoolean(KEY_SPACE_ACCEPTS, true)
+        val level = CorrectionLevel.of(prefs.getString(KEY_CORRECTION, null), prefs.getBoolean(KEY_SPACE_ACCEPTS, true))
+        val custom = SpaceRule(
+            prefs.getFloat(KEY_CUSTOM_MARGIN, SpaceRule.NORMAL.margin.toFloat()).toDouble(),
+            prefs.getFloat(KEY_CUSTOM_SLACK, SpaceRule.NORMAL.slack.toFloat()).toDouble()
+        )
+        val rule = level.rule(custom)
+        spaceAccepts = rule != null
+        if (rule != null) dictionaryManager.spaceRule = rule
+        contextAccents = prefs.getBoolean(KEY_CONTEXT_ACCENTS, true)
+        punctAccepts = prefs.getBoolean(KEY_PUNCT_ACCEPTS, true)
         haptics = prefs.getBoolean(KEY_HAPTICS, true)
         swipeTyping = prefs.getBoolean(KEY_SWIPE, true)
         dictionaryManager.series = prefs.getBoolean(KEY_SERIES, false)
@@ -884,7 +902,7 @@ class BilingualImeService : InputMethodService() {
                 val french = pick?.french ?: baseFrench
                 val predictor = dictionaryManager.predictor(french)
                 val result = pick?.suggestions ?: predictor.suggest(typed, units, centers, elision = french, previous = previous)
-                val contextFix = if (french && before != null) {
+                val contextFix = if (french && before != null && contextAccents) {
                     ContextAccents.pairFix(before, typed) { dictionaryManager.frPredictor.isWord(it) }
                 } else {
                     null
@@ -1119,7 +1137,8 @@ class BilingualImeService : InputMethodService() {
         // ? ! : ; in English; French keeps its space there).
         // A correction shown on Space ("›dû dormir") is accepted by a word-ending mark too, then
         // the mark takes the place of that space: "J'ai du dormir" + "." -> "J'ai dû dormir."
-        if (punct in ACCEPT_ON_PUNCT &&
+        if (punctAccepts &&
+            punct in ACCEPT_ON_PUNCT &&
             composingWord.isNotEmpty() &&
             stripMode == StripMode.WORDS &&
             stripWords.getOrNull(autoIndex) != null
@@ -2008,6 +2027,11 @@ class BilingualImeService : InputMethodService() {
 
     companion object {
         const val KEY_SPACE_ACCEPTS = "space_accepts_correction"
+        const val KEY_CORRECTION = "correction_level"
+        const val KEY_CUSTOM_MARGIN = "correction_custom_margin"
+        const val KEY_CUSTOM_SLACK = "correction_custom_slack"
+        const val KEY_CONTEXT_ACCENTS = "context_accents"
+        const val KEY_PUNCT_ACCEPTS = "punct_accepts_correction"
         private const val CHIP_SPACE_CHARS = 40
         const val KEY_HAPTICS = "haptics"
         const val KEY_AUTO_LANG = "auto_language"

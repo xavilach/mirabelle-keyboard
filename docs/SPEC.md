@@ -73,7 +73,7 @@ English, French or both, picked on Enter's row; a layout for each; with both, a 
 |---|---|---|
 | W-1 | Suggestions: corrections and completions from one weighted edit-distance search over the language's own dictionary (with auto language, the word's language, K-16); tap position sets the cost. | U, C |
 | W-2 | Accents and apostrophes are free: `ecole` → `école`, `jai` → `j'ai`, French elisions kept, Space included (`l'ecole` → `l'école`, `qu'ecole` → `qu'école`). | U, C |
-| W-3 | Space applies a correction only if the typed word is not a word, the correction is ±1 letter, beats the next by `SPACE_MARGIN`, and is shown on Space first. A dictionary word is never changed, except English `i` → `I`. A setting turns Space corrections off. | U, C |
+| W-3 | Space applies a correction only if the typed word is not a word, the correction is ±1 letter, beats the next by `SPACE_MARGIN`, and is shown on Space first. A dictionary word is never changed, except English `i` → `I`. Settings → Typing → Correction sets how clear the winner must be, or turns Space corrections off (W-13). | U, C |
 | W-4 | Backspace right after a Space correction restores the typed word; a `"typed"` chip keeps the raw typing. | P |
 | W-5 | Splits (`ibtried` → `I tried`) and merges are chips only. | U |
 | W-6 | French context accents (à, dû, où, sûr) are offered like a Space correction and replace the word before only if unchanged. | U |
@@ -82,7 +82,10 @@ English, French or both, picked on Enter's row; a layout for each; with both, a 
 | W-9 | Space never corrects a word of the other language (except adding an apostrophe or accents), never removes a typed apostrophe or accent, never drops the first letter typed ("gboard" stays, not "board"), and never picks a correction when another is closer to the taps by more than `SPACE_COST_SLACK`. | U, C |
 | W-10 | Keys never wait for suggestions. Space only applies a fix shown for the word as typed. | P |
 | W-11 | Case is kept: `Teh` → `The`, `TEH` → `THE`. | U |
-| W-12 | A word-ending mark (`. , ? ! : ; ) …`) accepts the fix shown on Space. The space Space added is taken back before `. , ) …` (and `? ! : ;` in English; French keeps it). | P |
+| W-12 | A word-ending mark (`. , ? ! : ; ) …`) accepts the fix shown on Space, unless Settings turns that off (W-15). The space Space added is taken back before `. , ) …` (and `? ! : ;` in English; French keeps it). | P |
+| W-13 | Settings → Typing → Correction: Off, Gentle, Normal (default), Bold or Custom. Off: Space never corrects (nor offers W-6). Each other level is a fixed Space rule (`SpaceRule`): the correction must beat the next by its margin, and no correction may be closer to the taps by more than its slack (W-3, W-9). Normal is `SPACE_MARGIN` and `SPACE_COST_SLACK`; Gentle has a larger margin and a smaller slack, so it corrects only words Normal corrects; Bold the reverse, so it corrects every word Normal corrects. The same taps at the same level always give the same word. Every other rule of W-3 and W-9 holds at every level, and a dictionary word is never changed. Without a stored level, the stored Space switch (`space_accepts_correction`) gives Normal or Off. | U, C |
+| W-14 | Custom: two sliders, Must win by (margin, 0 to 2.0) and Tap leeway (slack, 0 to 1.5), in steps of 0.1, shown only when Custom is picked; they start at Normal's values. | U, P |
+| W-15 | Settings → Typing: French accents from context (W-6) and Punctuation accepts fixes (W-12) are switches, on by default; off, the keyboard offers no context accents, and a word-ending mark leaves the word as typed. | P |
 
 ## Context
 

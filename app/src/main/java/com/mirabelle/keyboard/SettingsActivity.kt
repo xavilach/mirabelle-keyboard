@@ -13,9 +13,11 @@ import androidx.appcompat.app.AlertDialog
 import androidx.appcompat.app.AppCompatActivity
 import androidx.appcompat.widget.SwitchCompat
 import androidx.core.content.FileProvider
+import com.mirabelle.keyboard.engine.CorrectionLevel
 import com.mirabelle.keyboard.engine.KeyLayouts
 import com.mirabelle.keyboard.engine.KeyboardSize
 import com.mirabelle.keyboard.engine.LetterLayout
+import com.mirabelle.keyboard.engine.SpaceRule
 
 class SettingsActivity : AppCompatActivity() {
 
@@ -67,11 +69,7 @@ class SettingsActivity : AppCompatActivity() {
             prefs.edit().putBoolean(UsageLogger.KEY_LOG_ENABLED, checked).apply()
         }
 
-        val switchSpace = findViewById<SwitchCompat>(R.id.switchSpaceAccepts)
-        switchSpace.isChecked = prefs.getBoolean(BilingualImeService.KEY_SPACE_ACCEPTS, true)
-        switchSpace.setOnCheckedChangeListener { _, checked ->
-            prefs.edit().putBoolean(BilingualImeService.KEY_SPACE_ACCEPTS, checked).apply()
-        }
+        bindCorrection(prefs)
 
         fun bindSwitch(id: Int, key: String, default: Boolean = true) {
             val sw = findViewById<SwitchCompat>(id)
@@ -82,6 +80,8 @@ class SettingsActivity : AppCompatActivity() {
         bindSwitch(R.id.switchNextLetters, BilingualImeService.KEY_NEXT_LETTERS)
         bindSwitch(R.id.switchSwipe, BilingualImeService.KEY_SWIPE)
         bindSwitch(R.id.switchSeries, BilingualImeService.KEY_SERIES, default = false)
+        bindSwitch(R.id.switchContextAccents, BilingualImeService.KEY_CONTEXT_ACCENTS)
+        bindSwitch(R.id.switchPunctAccepts, BilingualImeService.KEY_PUNCT_ACCEPTS)
         bindLayout(prefs)
         showReleaseNotes()
         bindSectionToggles(prefs)
@@ -191,6 +191,70 @@ class SettingsActivity : AppCompatActivity() {
         }
         getSystemService(android.content.ClipboardManager::class.java).setPrimaryClip(clip)
         Toast.makeText(this, "Copied the last ${text.length / 1024} KB", Toast.LENGTH_SHORT).show()
+    }
+
+    /** Settings → Typing → Correction (W-13) and its Custom values (W-14). */
+    private fun bindCorrection(prefs: android.content.SharedPreferences) {
+        val levels = CorrectionLevel.entries
+        val value = findViewById<TextView>(R.id.txtCorrectionValue)
+        val seek = findViewById<android.widget.SeekBar>(R.id.seekCorrection)
+        val custom = findViewById<View>(R.id.groupCustomCorrection)
+        val current = CorrectionLevel.of(
+            prefs.getString(BilingualImeService.KEY_CORRECTION, null),
+            prefs.getBoolean(BilingualImeService.KEY_SPACE_ACCEPTS, true)
+        )
+        fun show(level: CorrectionLevel) {
+            value.text = level.label
+            custom.visibility = if (level == CorrectionLevel.CUSTOM) View.VISIBLE else View.GONE
+        }
+        seek.max = levels.size - 1
+        seek.progress = current.ordinal
+        show(current)
+        seek.setOnSeekBarChangeListener(
+            onSeek { progress ->
+                val level = levels[progress]
+                show(level)
+                prefs.edit().putString(BilingualImeService.KEY_CORRECTION, level.name).apply()
+            }
+        )
+        fun bindValue(seekId: Int, valueId: Int, key: String, max: Double, default: Double) {
+            val bar = findViewById<android.widget.SeekBar>(seekId)
+            val text = findViewById<TextView>(valueId)
+            val steps = Math.round(max / SpaceRule.STEP).toInt()
+            val start = SpaceRule.snap(prefs.getFloat(key, default.toFloat()).toDouble(), max)
+            bar.max = steps
+            bar.progress = Math.round(start / SpaceRule.STEP).toInt()
+            text.text = "%.1f".format(start)
+            bar.setOnSeekBarChangeListener(
+                onSeek { progress ->
+                    val v = SpaceRule.snap(progress * SpaceRule.STEP, max)
+                    text.text = "%.1f".format(v)
+                    prefs.edit().putFloat(key, v.toFloat()).apply()
+                }
+            )
+        }
+        bindValue(
+            R.id.seekMargin,
+            R.id.txtMarginValue,
+            BilingualImeService.KEY_CUSTOM_MARGIN,
+            SpaceRule.MARGIN_MAX,
+            SpaceRule.NORMAL.margin
+        )
+        bindValue(
+            R.id.seekSlack,
+            R.id.txtSlackValue,
+            BilingualImeService.KEY_CUSTOM_SLACK,
+            SpaceRule.SLACK_MAX,
+            SpaceRule.NORMAL.slack
+        )
+    }
+
+    private fun onSeek(changed: (Int) -> Unit) = object : android.widget.SeekBar.OnSeekBarChangeListener {
+        override fun onProgressChanged(bar: android.widget.SeekBar, progress: Int, fromUser: Boolean) = changed(progress)
+
+        override fun onStartTrackingTouch(bar: android.widget.SeekBar) = Unit
+
+        override fun onStopTrackingTouch(bar: android.widget.SeekBar) = Unit
     }
 
     /** Each language's layout (K-19), number row (K-20) and keyboard height (K-21). */

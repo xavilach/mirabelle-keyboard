@@ -230,6 +230,48 @@ class AutocorrectCorpusTest {
         assertOnlyKnownMisses("FR", results, passed)
     }
 
+    /**
+     * The Correction levels only move Space's threshold: Gentle corrects a subset of what Normal
+     * corrects, Bold a superset, always to the same word; Custom at its extremes changes no
+     * dictionary word.
+     */
+    @Test
+    fun correctionLevelsOnlyMoveTheThreshold() {
+        // Spec: W-13, W-14
+        val pair = FullData.pair
+        FullData.assume("full dictionaries", pair != null)
+        val loosest = CorrectionLevel.CUSTOM.rule(SpaceRule(0.0, SpaceRule.SLACK_MAX))!!
+        val strictest = CorrectionLevel.CUSTOM.rule(SpaceRule(SpaceRule.MARGIN_MAX, 0.0))!!
+        for ((p, cases, centers, french) in listOf(
+            Quad(pair!!.first, EN, enCenters, false),
+            Quad(pair.second, FR, frCenters, true)
+        )) {
+            fun spaces(rule: SpaceRule): List<String?> {
+                p.spaceRule = rule
+                return cases.map { c -> p.suggest(c.typed, touches(c.typed, centers), centers, elision = french).spaceWord }
+            }
+            try {
+                val normal = spaces(SpaceRule.NORMAL)
+                val gentle = spaces(SpaceRule.GENTLE)
+                val bold = spaces(SpaceRule.BOLD)
+                val extremes = listOf(spaces(loosest), spaces(strictest))
+                for ((i, c) in cases.withIndex()) {
+                    gentle[i]?.let { assertTrue("${c.typed}: Gentle $it, Normal ${normal[i]}", it == normal[i]) }
+                    normal[i]?.let { assertTrue("${c.typed}: Normal $it, Bold ${bold[i]}", it == bold[i]) }
+                    if (p.isWordWithElision(c.typed, french)) {
+                        for (e in extremes) assertTrue("${c.typed} is a word: ${e[i]}", e[i] == normal[i])
+                    }
+                }
+                assertTrue("Gentle corrects no more", gentle.count { it != null } <= normal.count { it != null })
+                assertTrue("Bold corrects at least as much", bold.count { it != null } >= normal.count { it != null })
+            } finally {
+                p.spaceRule = SpaceRule.NORMAL
+            }
+        }
+    }
+
+    private data class Quad(val p: DeterministicPredictor, val cases: List<Case>, val centers: KeyCenters, val french: Boolean)
+
     /** "Aok" with the o tapped near p: the taps say "Apk", so Space must not pick the more frequent "All". */
     @Test
     fun tapsBeatFrequencyOnSpace() {

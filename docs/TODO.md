@@ -7,8 +7,8 @@ tests, then code. Nothing here is built.
 
 Words you keep typing stop being corrected. Changes P-1 ("nothing learnt on the phone").
 
-- [ ] Spec: edit P-1; add W-13 (when a word is learnt), W-14 (what a learnt word does), W-15
-      (Settings and Forget), W-16 (storage).
+- [ ] Spec: edit P-1; add W-16 (when a word is learnt), W-17 (what a learnt word does), W-18
+      (Settings and Forget), W-19 (storage).
 - [ ] A word is learnt when:
   - a Space correction of it is undone with Backspace and it is then committed unchanged;
   - its `"typed"` chip is tapped and it is in neither dictionary;
@@ -41,7 +41,7 @@ row over the keys, slide, lift. Letters, Shift, comma and period only type.
 
 - [ ] Hold the mirabelle key: a row `123` `#+=` `☺` `⚙`, the page in use under the finger;
       lift on a page to open it, on `⚙` to open Settings (edits K-15).
-- [ ] Hold a chip of a personal word: a row with `Forget`; lift on it removes the word (W-15).
+- [ ] Hold a chip of a personal word: a row with `Forget`; lift on it removes the word (W-18).
 - [ ] Slide up or down on Space: the cursor moves one line per key height
       (`SpaceSlide.lines`), only past one key height so a sideways slide never jumps a line
       (edits K-11).
@@ -49,19 +49,3 @@ row over the keys, slide, lift. Letters, Shift, comma and period only type.
       sideways and by line up and down; Space shows `← select →` while held. Backspace deletes
       the selection, typing replaces it; cut, copy and paste stay in the app's own menu, so
       the keyboard never reads the clipboard (edits K-11).
-
-## Correction settings
-
-Settings → Typing → Correction: Off, Gentle, Normal (default), Bold. Each level is a fixed set
-of `TuningConfig` values, so the same taps and level always give the same word.
-
-- [ ] Spec: replace the Space corrections switch of W-3 with the four levels.
-- [ ] Off = no Space corrections. Gentle, Normal and Bold set `SPACE_MARGIN` and
-      `SPACE_COST_SLACK` (Normal = today's values); W-3's ±1 letter and W-9's rules hold at
-      every level.
-- [ ] `AutocorrectCorpusTest` runs at each level, each with its own list of known misses;
-      Normal must not get worse, Gentle must make no change that Normal does not.
-- [ ] Separate switches, both on by default: French context accents (W-6) and punctuation
-      accepting the correction shown on Space (W-12).
-- [ ] Not exposed: the edit costs, the context weight and the auto-language thresholds. Their
-      values are tuned together against the corpora and would break the corpus guarantees.

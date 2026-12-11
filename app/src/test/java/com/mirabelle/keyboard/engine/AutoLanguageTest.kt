@@ -48,8 +48,15 @@ class AutoLanguageTest {
     private val auto = AutoLanguage(en, fr)
     private val centers = KeyGeometry.centers(KeyLayouts.QWERTY)
 
-    private fun pick(typed: String, before: String, base: Boolean = false) =
-        auto.suggest(typed, emptyList(), centers, AutoLanguage.recentWords(before), previous = null, baseFrench = base)
+    private fun pick(typed: String, before: String, base: Boolean = false) = auto.suggest(
+        typed,
+        emptyList(),
+        centers,
+        AutoLanguage.recentWords(before),
+        previous = null,
+        baseFrench = base,
+        earlier = AutoLanguage.earlierWords(before)
+    )
 
     @Test
     fun aWordOfOneLanguageGoesToThatLanguage() {
@@ -189,5 +196,18 @@ class AutoLanguageTest {
         assertEquals(7000, fr.bareFrequency("tres"))
         assertEquals(6500, fr.bareFrequency("aujourdhui"))
         assertEquals(0, fr.bareFrequency("xyz"))
+    }
+
+    @Test
+    fun atTheStartOfASentenceTheSentencesBeforeDecide() {
+        // Spec: K-16
+        // "on" is as frequent in both: after French sentences it is French, after English ones
+        // English, whatever language was picked before.
+        assertTrue(pick("on", "le temps est beau. ", base = false).french)
+        assertFalse(pick("on", "the weather is nice. ", base = true).french)
+        // Nothing before: the language picked before.
+        assertTrue(pick("on", "", base = true).french)
+        assertEquals(listOf("le", "temps"), AutoLanguage.earlierWords("le temps. the weather "))
+        assertEquals(emptyList<String>(), AutoLanguage.earlierWords("the weather "))
     }
 }

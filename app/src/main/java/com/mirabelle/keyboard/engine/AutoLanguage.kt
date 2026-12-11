@@ -8,7 +8,8 @@ package com.mirabelle.keyboard.engine
  * A typed word of one language only goes there when it is a real word and not a likely start of
  * another ([TuningConfig.AUTO_LANG_SWITCH_LETTERS], [TuningConfig.AUTO_LANG_SWITCH_FREQ]);
  * a word of both languages goes the sentence's way, or, at the start of a sentence, the way it is
- * clearly more frequent. Otherwise the language whose best suggestion scores better wins, with
+ * clearly more frequent (a word as frequent in both follows the sentences before, then the
+ * language picked before). Otherwise the language whose best suggestion scores better wins, with
  * [TuningConfig.AUTO_LANG_LEAN] per word of lean for the language the sentence leans to (none at
  * the start of a sentence; a tie keeps the language picked before).
  */
@@ -23,12 +24,14 @@ class AutoLanguage(private val en: DeterministicPredictor, private val fr: Deter
         keyCenters: KeyCenters,
         recent: List<String>,
         previous: List<String>?,
-        baseFrench: Boolean
+        baseFrench: Boolean,
+        earlier: List<String> = emptyList()
     ): Pick {
         fun inFrench() = fr.suggest(typed, touches, keyCenters, elision = true, previous = previous)
         fun inEnglish() = en.suggest(typed, touches, keyCenters, elision = false, previous = previous)
         val l = lean(recent)
-        val leanFrench = if (l == 0) baseFrench else l > 0
+        // With no lean, the sentences before decide, then the language picked before.
+        val leanFrench = if (l != 0) l > 0 else lean(earlier).let { if (it != 0) it > 0 else baseFrench }
         val frFreq = maxOf(fr.frequencyWithElision(typed, elision = true), fr.bareFrequency(typed))
         val enFreq = maxOf(en.frequency(typed), en.bareFrequency(typed))
         if ((frFreq > 0) != (enFreq > 0)) {
@@ -78,6 +81,12 @@ class AutoLanguage(private val en: DeterministicPredictor, private val fr: Deter
         /** The last [TuningConfig.AUTO_LANG_WORDS] words of the sentence or line before the cursor. */
         fun recentWords(textBefore: String): List<String> {
             val segment = textBefore.substring(textBefore.indexOfLast { it in SENTENCE_END } + 1)
+            return WORD.findAll(segment).map { it.value }.toList().takeLast(TuningConfig.AUTO_LANG_WORDS)
+        }
+
+        /** The last [TuningConfig.AUTO_LANG_WORDS] words before the sentence or line of the cursor. */
+        fun earlierWords(textBefore: String): List<String> {
+            val segment = textBefore.substring(0, textBefore.indexOfLast { it in SENTENCE_END } + 1)
             return WORD.findAll(segment).map { it.value }.toList().takeLast(TuningConfig.AUTO_LANG_WORDS)
         }
     }

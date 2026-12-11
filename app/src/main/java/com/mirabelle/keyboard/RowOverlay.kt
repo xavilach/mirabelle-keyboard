@@ -66,7 +66,7 @@ class RowOverlay(context: Context) : View(context) {
                 canvas.drawRoundRect(box, radius, radius, fillOn)
             }
             rowText.color = context.getColor(if (on) R.color.kb_on_accent else R.color.kb_text)
-            // A label wider than its cell ("EN+FR") is drawn smaller so it fits.
+            // A label wider than its cell is drawn smaller so it fits.
             rowText.textSize = rowTextSize
             val room = cell - 2 * CELL_PAD * density
             val w = rowText.measureText(label)

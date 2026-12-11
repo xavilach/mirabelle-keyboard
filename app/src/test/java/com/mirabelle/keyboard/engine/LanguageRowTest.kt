@@ -8,7 +8,7 @@ class LanguageRowTest {
     @Test
     fun theOrderIsAlwaysTheSame() {
         // Spec: K-1
-        assertEquals(listOf("EN", "FR", "EN+FR"), LanguageRow.items)
+        assertEquals(listOf("EN", "FR", "∅"), LanguageRow.items)
         assertEquals(0, LanguageRow.anchor(Language.EN))
         assertEquals(1, LanguageRow.anchor(Language.FR))
         assertEquals(2, LanguageRow.anchor(Language.BOTH))
@@ -21,12 +21,12 @@ class LanguageRowTest {
     fun theLanguageInUseIsUnderTheFingerWhenTheRowFits() {
         // Spec: K-1
         val r = row(Language.FR, cx = 200f)
-        assertEquals(listOf("EN", "FR", "EN+FR"), r.labels)
+        assertEquals(listOf("EN", "FR", "∅"), r.labels)
         assertEquals(110f, r.left, 0.01f)
         assertEquals(1, r.highlighted)
         assertNull(r.release())
         r.move(250f, 220f)
-        assertEquals("EN+FR", r.release())
+        assertEquals("∅", r.release())
     }
 
     @Test
@@ -42,7 +42,7 @@ class LanguageRowTest {
         r.move(310f, 220f)
         assertEquals("FR", r.release())
         r.move(370f, 220f)
-        assertEquals("EN+FR", r.release())
+        assertEquals("∅", r.release())
         r.move(370f, 0f)
         assertNull(r.release())
     }
@@ -52,7 +52,7 @@ class LanguageRowTest {
         // Spec: K-1
         assertEquals(Language.EN, LanguageRow.picked("EN"))
         assertEquals(Language.FR, LanguageRow.picked("FR"))
-        assertEquals(Language.BOTH, LanguageRow.picked("EN+FR"))
+        assertEquals(Language.BOTH, LanguageRow.picked("∅"))
         assertNull(LanguageRow.picked(null))
         assertNull(LanguageRow.picked("DE"))
     }

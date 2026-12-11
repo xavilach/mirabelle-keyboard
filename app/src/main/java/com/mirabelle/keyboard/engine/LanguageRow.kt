@@ -4,7 +4,7 @@ package com.mirabelle.keyboard.engine
 enum class Language(val label: String) {
     EN("EN"),
     FR("FR"),
-    BOTH("EN+FR");
+    BOTH("∅");
 
     companion object {
         /** The language from the stored switches: [auto] wins, then [french]. */
@@ -18,7 +18,7 @@ enum class Language(val label: String) {
 
 /**
  * Enter held (K-1): a row of the languages over the keys, like a letter's accent row, always in
- * the order EN, FR, EN+FR. The language in use is highlighted, under the finger; lifting on
+ * the order EN, FR, ∅ (both). The language in use is highlighted, under the finger; lifting on
  * another cell picks it.
  */
 object LanguageRow {

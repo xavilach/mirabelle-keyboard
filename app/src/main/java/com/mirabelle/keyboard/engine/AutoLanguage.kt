@@ -32,8 +32,8 @@ class AutoLanguage(private val en: DeterministicPredictor, private val fr: Deter
         val l = lean(recent)
         // With no lean, the sentences before decide, then the language picked before.
         val leanFrench = if (l != 0) l > 0 else lean(earlier).let { if (it != 0) it > 0 else baseFrench }
-        val frFreq = maxOf(fr.frequencyWithElision(typed, elision = true), fr.bareFrequency(typed))
-        val enFreq = maxOf(en.frequency(typed), en.bareFrequency(typed))
+        val frFreq = frFrequency(typed)
+        val enFreq = enFrequency(typed)
         if ((frFreq > 0) != (enFreq > 0)) {
             val french = frFreq > 0
             val against = if (french) -l else l
@@ -63,9 +63,15 @@ class AutoLanguage(private val en: DeterministicPredictor, private val fr: Deter
      */
     fun lean(words: List<String>): Int {
         var n = 0
-        for (w in words) n += clearly(fr.frequencyWithElision(w, elision = true) - en.frequency(w))
+        for (w in words) n += clearly(frFrequency(w) - enFrequency(w))
         return n
     }
+
+    /** [word]'s French frequency: as typed, as an elision, or spelled without its accents. */
+    private fun frFrequency(word: String) = maxOf(fr.frequencyWithElision(word, elision = true), fr.bareFrequency(word))
+
+    /** [word]'s English frequency: as typed or without its apostrophe ("dont" as "don't"). */
+    private fun enFrequency(word: String) = maxOf(en.frequency(word), en.bareFrequency(word))
 
     /** 1 when a frequency gap (French minus English) clearly favours French, -1 English, else 0. */
     private fun clearly(gap: Int) = when {

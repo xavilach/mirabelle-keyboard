@@ -14,11 +14,11 @@ English/French Android keyboard with deterministic autocorrect. Target device: P
   alias is read from the keystore. Never put a key, password or alias in the repo.
 
 ## Keyboard
-- One keyboard: `EN` = English, `FR` = French, `EN+FR` = both; Space shows `EN`/`FR` (nothing for
-  both). Holding Enter opens a row `EN` `FR` `EN+FR` like an accent row (`engine/LanguageRow.kt`):
-  slide and lift to switch; kept for the next fields. Each language has its own layout in
+- One keyboard: `EN` = English, `FR` = French, `∅` = both; Space shows `EN`/`FR` (nothing for
+  both). Holding Enter opens a row `EN` `FR` `∅`, always in that order, the one in use
+  highlighted (`engine/LanguageRow.kt`): slide and lift to switch; kept for the next fields. Each language has its own layout in
   Settings: QWERTY, AZERTY or BÉPO (defaults QWERTY for EN, AZERTY for FR; `KeyLayouts.letters`).
-  `EN+FR` keeps the layout of the language used before and sends each word to the English or
+  `∅` (both) keeps the layout of the language used before and sends each word to the English or
   French dictionary, chosen per word (`engine/AutoLanguage.kt`). Tap or swipe (a setting) on the same keys
   (`SwipeFrameLayout`). No other modes, no drawn pads.
 - Every key does one visible thing; no hidden zones. A two-word split is a chip only.
@@ -34,7 +34,7 @@ English/French Android keyboard with deterministic autocorrect. Target device: P
   Shift (on the letters), comma and period only type.
 - No digits on letter keys; Settings' number row (off by default) puts `1`–`0` above the letters. In French, accented letters show small in the key's top-right corner
   and long press opens a row of keys one key-height above (`engine/AccentRow.kt`): the letter
-  under the finger, then its accents; slide sideways and lift. No greying, no tree. French accents only (à â é è ê ë î ï ô œ ù û ç, `ACCENTS_FR`);
+  under the finger, then its accents; slide sideways and lift. No greying. French accents only (à â é è ê ë î ï ô œ ù û ç, `ACCENTS_FR`);
   English offers none.
 - Bottom row: symbols key `,` Space `.` Enter, weights 1.5 / 1 / 5 / 1 / 1.5, just above the
   strip. ⇧ and ⌫ are 1.5 wide so key edges line up. The symbols key always shows the mirabelle
@@ -46,7 +46,7 @@ English/French Android keyboard with deterministic autocorrect. Target device: P
   field (`KeyLayouts.pageForField`).
 - The mirabelle key held opens Settings; there is no menu on the keyboard. While the field is
   logged the mirabelle key is gold-tinted (`kb_log_key`); nothing else marks it.
-- Space shows `◂ EN ▸` / `◂ FR ▸` (nothing for `EN+FR`), or `␣ ›word` when it will
+- Space shows `◂ EN ▸` / `◂ FR ▸` (nothing for both), or `␣ ›word` when it will
   correct. Space types on release; sliding left/right moves the cursor one character per step
   (`SpaceSlide`) and types nothing; a press that moved no step is a tap and types its space. A Space within 150 ms of a Space that typed a space is a bounce and is
   ignored.

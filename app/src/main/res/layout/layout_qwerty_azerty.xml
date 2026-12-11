@@ -56,7 +56,7 @@
         </LinearLayout>
     </com.mirabelle.keyboard.SwipeFrameLayout>
 
-    <!-- Bottom row: symbols key (tap: next page; hold: menu), comma, Space (slide: move the cursor), period, Enter. -->
+    <!-- Bottom row: symbols key (tap: next page; hold: Settings), comma, Space (slide: move the cursor), period, Enter (hold: language). -->
     <LinearLayout
         android:id="@+id/row4"
         android:layout_width="match_parent"

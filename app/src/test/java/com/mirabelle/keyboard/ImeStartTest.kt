@@ -195,7 +195,7 @@ class ImeStartTest {
         Robolectric.buildActivity(android.app.Activity::class.java).setup().get().setContentView(view)
         ShadowLooper.idleMainLooper()
         val enter = view.findViewById<View>(R.id.btnEnter)
-        val cell = enter.width / 1.5f
+        val cell = enter.width.toFloat()
         val x = enter.width / 2f
         val y = enter.height / 2f
         val t = SystemClock.uptimeMillis()

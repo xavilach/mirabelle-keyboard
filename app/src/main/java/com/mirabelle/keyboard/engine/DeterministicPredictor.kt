@@ -156,6 +156,12 @@ class DeterministicPredictor {
         return if (i > 0) frequency(token.substring(i)) else 0
     }
 
+    /**
+     * The frequency of the most frequent word spelled with [token]'s letters, accents and
+     * apostrophes aside: "tres" gives "très"'s, "jai" "j'ai"'s; 0 when there is none.
+     */
+    fun bareFrequency(token: String): Int = bestExact(token.lettersKey())?.frequency ?: 0
+
     /** [token] is a word, or (French) an elision whose stem is a word: "l'école". */
     fun isWordWithElision(token: String, elision: Boolean): Boolean {
         if (isWord(token)) return true
@@ -257,6 +263,8 @@ class DeterministicPredictor {
         return forms.first().word
     }
 
+    private fun accented(word: String) = word.count { it.isLetter() && it.lowercaseChar() !in 'a'..'z' }
+
     /** Index of the correction Space may apply: clearly best, close in length, within budget. */
     /** [stem] is the whole token as typed, elision included, like the ranked words. */
     private fun spaceChoice(ranked: List<Candidate>, stem: String, foreign: Boolean): Int {
@@ -271,6 +279,9 @@ class DeterministicPredictor {
         if (typedKey.length == bestKey.length + 1 && typedKey.substring(1) == bestKey) return -1
         // Never take away an apostrophe the user typed ("J'ai" -> "Jai").
         if (stem.any { it == '\'' || it == '’' } && best.value.word.none { it == '\'' || it == '’' }) return -1
+        // Never take away an accent the user typed ("Â" -> "A"): it was picked. Changing it is
+        // a slip like any other ("aprés" -> "après").
+        if (accented(best.value.word) < accented(stem)) return -1
         // The best correction must also be the best suggestion overall (a much likelier
         // completion means the word is probably not finished).
         if (ranked.first() !== best.value && ranked.first().score + TuningConfig.SPACE_MARGIN < best.value.score) return -1

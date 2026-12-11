@@ -75,7 +75,7 @@ English/French Android keyboard with deterministic autocorrect. Target device: P
   strip and on Space). A `"typed"` chip keeps the raw typing. Backspace right after a Space
   correction restores the typed word. A setting turns Space corrections off.
 - Space never corrects a word of the other language (adding an apostrophe or accents is
-  allowed), never removes a typed apostrophe, never drops the first letter typed, and never picks a correction when another is
+  allowed), never removes a typed apostrophe or accent, never drops the first letter typed, and never picks a correction when another is
   closer to the taps by more than `SPACE_COST_SLACK`. English `i`/`i'm` get `›I`/`›I'm`.
 - The engine runs off the main thread; Space applies only a correction shown for the word as
   typed. Keep per-keystroke main-thread work small.

@@ -7,11 +7,12 @@ What the keyboard does and where the code is. Paths are under
 
 | Feature | Behaviour | Code |
 |---|---|---|
-| QWERTY / AZERTY | English uses QWERTY, French uses AZERTY. Rows are built in code. | `KeyLayouts.kt`, `renderQwertyRows()` |
+| Layouts | Settings → Layout: Match language (QWERTY for English, AZERTY for French), QWERTY, AZERTY or BÉPO, whatever the dictionary. BÉPO's `é` key counts as `e` for corrections. Rows are built in code; ⇧ and ⌫ fill what the letters leave of ten keys. | `KeyLayouts.letters()`, `keyWeights()`, `renderQwertyRows()` |
+| Number row | Settings → Number row (off by default): digits above the letters, on the letter page; the keyboard is one row taller. | `renderNumberRow()`, `row0` |
 | `EN`/`FR` | Shown on Space (`◂ EN ▸`); the mirabelle key's menu switches language, dictionary and layout. A `•` after it means the field is logged (the log is off by default). | `setFrench()`, `refreshSpaceLabel()` |
 | Auto language | `auto` in the mirabelle menu: the layout stays, and each word goes to the English or the French dictionary, whichever has it, else whichever suggests better, leaning to the language of the sentence's last words. Space shows `◂ FR+EN ▸` (picked language first). French accents on held letters in both layouts. | `engine/AutoLanguage.kt`, `AUTO_LANG_LEAN`, `AUTO_LANG_WORDS` |
 | Strip | Under the keys, the full width: suggestions while typing, or the clipboard history. Empty after a space. | `keyboard_root.xml`, `renderChips()` |
-| Fixed height | The body is 236dp on screens at least 600dp tall and 210dp on shorter ones; in landscape 140dp. The strip is 44dp. Nothing in the keyboard changes its size. | `dimens.xml` (`kb_body_height`) |
+| Fixed height | The body is 236dp on screens at least 600dp tall and 210dp on shorter ones; in landscape 140dp; times Settings → Keyboard height (80–130%), plus a row with the number row. The strip is 44dp. Nothing while typing changes its size. | `dimens.xml` (`kb_body_height`), `KeyboardSize`, `applyBodyHeight()` |
 | Bottom row | Symbols (the mirabelle) `,` Space `.` Enter, lined up with the keys above, with a 12dp gap under it for the system ⌄. | `layout_qwerty_azerty.xml` |
 | No dead zones | Keys fill their cells; the gap between keys is drawn, not empty. A tap between two keys goes to one of them. | `insetKey()`, `insetBottomRow()` |
 | Emoji | The third alternate page (Shift from `#+=`): common text faces (`:) ;) :D …`) and the most used emoji, as keys. Never logged by name. | `KeyLayouts.EMOJI`, `commitEmoji()` |
@@ -80,7 +81,7 @@ What the keyboard does and where the code is. Paths are under
 
 | Feature | Behaviour | Code |
 |---|---|---|
-| Settings | Enable/switch keyboard, Space fixes, vibration, key tint, typing test, test fields, usage log. | `SettingsActivity.kt` |
+| Settings | Sections that open and close (Setup, Layout, Typing, Typing test, Test fields, Usage log): enable and choose the keyboard; layout, number row, keyboard height; autocorrect on Space, next-letter highlight, vibration; typing test; test fields; usage log. | `SettingsActivity.kt`, `activity_settings.xml` |
 | Test fields | A card with one field per kind the keyboard treats differently (capitals, multi-line, no suggestions, incognito, email, URL, passwords, PIN, numbers, phone, date, time, Enter actions), each saying what the keyboard should do there. | `TestFields.kt`, `addTestFields()` |
 | Typing test | On the settings screen: type the sentence, tap Done, get speed and errors. Logged. | `TypingTest.kt` |
 | Usage log | Taps, suggestions and commits, on the phone only. Share, save or copy from Settings. A crash is recorded (types and code lines only) and shown in Settings. | `UsageLogger.kt`, `docs/USAGE_LOG.md` |

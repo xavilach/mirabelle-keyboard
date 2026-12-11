@@ -6,6 +6,7 @@
     android:fillViewport="true">
 
     <LinearLayout
+        android:id="@+id/settingsContent"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
         android:orientation="vertical"
@@ -49,10 +50,13 @@
             </LinearLayout>
         </LinearLayout>
 
+        <!-- Sections: a header (tag "section") opens or closes the card after it (K-22). -->
         <TextView
+            android:id="@+id/sectionSetup"
             style="@style/SettingsSection"
             android:layout_marginTop="20dp"
-            android:text="Keyboard" />
+            android:tag="section"
+            android:text="Setup" />
 
         <LinearLayout style="@style/SettingsCard">
 
@@ -68,20 +72,107 @@
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:layout_marginTop="8dp"
-                android:text="Enable" />
+                android:text="Enable Mirabelle" />
 
             <Button
                 android:id="@+id/btnSelectIme"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:layout_marginTop="8dp"
-                android:text="Switch keyboard" />
+                android:text="Choose keyboard" />
 
         </LinearLayout>
 
         <TextView
+            android:id="@+id/sectionLayout"
             style="@style/SettingsSection"
             android:layout_marginTop="16dp"
+            android:tag="section"
+            android:text="Layout" />
+
+        <LinearLayout style="@style/SettingsCard">
+
+            <TextView
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:text="Letter layout"
+                android:textColor="@color/kb_text"
+                android:textSize="15sp" />
+
+            <RadioGroup
+                android:id="@+id/groupLayout"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="4dp"
+                android:orientation="vertical">
+
+                <RadioButton
+                    android:id="@+id/radioMatch"
+                    style="@style/SettingsRadio"
+                    android:text="Match language (QWERTY · AZERTY)" />
+
+                <RadioButton
+                    android:id="@+id/radioQwerty"
+                    style="@style/SettingsRadio"
+                    android:text="QWERTY" />
+
+                <RadioButton
+                    android:id="@+id/radioAzerty"
+                    style="@style/SettingsRadio"
+                    android:text="AZERTY" />
+
+                <RadioButton
+                    android:id="@+id/radioBepo"
+                    style="@style/SettingsRadio"
+                    android:text="BÉPO" />
+            </RadioGroup>
+
+            <androidx.appcompat.widget.SwitchCompat
+                android:id="@+id/switchNumberRow"
+                style="@style/SettingsSwitch"
+                android:layout_marginTop="12dp"
+                android:text="Number row" />
+
+            <TextView
+                style="@style/SettingsDesc"
+                android:text="Digits above the letters." />
+
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="12dp"
+                android:orientation="horizontal">
+
+                <TextView
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:layout_weight="1"
+                    android:text="Keyboard height"
+                    android:textColor="@color/kb_text"
+                    android:textSize="15sp" />
+
+                <TextView
+                    android:id="@+id/txtSizeValue"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:textColor="@color/kb_accent"
+                    android:textSize="15sp" />
+            </LinearLayout>
+
+            <SeekBar
+                android:id="@+id/seekSize"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="8dp"
+                android:minHeight="32dp" />
+
+        </LinearLayout>
+
+        <TextView
+            android:id="@+id/sectionTyping"
+            style="@style/SettingsSection"
+            android:layout_marginTop="16dp"
+            android:tag="section"
             android:text="Typing" />
 
         <LinearLayout style="@style/SettingsCard">
@@ -89,37 +180,37 @@
             <androidx.appcompat.widget.SwitchCompat
                 android:id="@+id/switchSpaceAccepts"
                 style="@style/SettingsSwitch"
-                android:text="Space fixes typos" />
+                android:text="Autocorrect on Space" />
 
             <TextView
                 style="@style/SettingsDesc"
-                android:text="Only words that aren't in the dictionary, and only the fix shown on Space." />
-
-            <androidx.appcompat.widget.SwitchCompat
-                android:id="@+id/switchHaptics"
-                style="@style/SettingsSwitch"
-                android:text="Vibrate on keys" />
-
-        </LinearLayout>
-
-        <TextView
-            style="@style/SettingsSection"
-            android:layout_marginTop="16dp"
-            android:text="Suggestions" />
-
-        <LinearLayout style="@style/SettingsCard">
+                android:text="Space applies the correction shown on the key." />
 
             <androidx.appcompat.widget.SwitchCompat
                 android:id="@+id/switchNextLetters"
                 style="@style/SettingsSwitch"
-                android:text="Highlight likely next letters" />
+                android:text="Next-letter highlight" />
+
+            <TextView
+                style="@style/SettingsDesc"
+                android:text="Tints the keys you are likely to type next." />
+
+            <androidx.appcompat.widget.SwitchCompat
+                android:id="@+id/switchHaptics"
+                style="@style/SettingsSwitch"
+                android:text="Vibration" />
+
+            <TextView
+                style="@style/SettingsDesc"
+                android:text="A light vibration on each key press." />
 
         </LinearLayout>
 
         <TextView
+            android:id="@+id/txtTrySection"
             style="@style/SettingsSection"
             android:layout_marginTop="16dp"
-            android:id="@+id/txtTrySection"
+            android:tag="section"
             android:text="Typing test" />
 
         <LinearLayout style="@style/SettingsCard">
@@ -138,7 +229,7 @@
                 android:layout_height="wrap_content"
                 android:layout_marginTop="8dp"
                 android:gravity="top|start"
-                android:hint="Type it here"
+                android:hint="Type the sentence"
                 android:inputType="textMultiLine|textCapSentences"
                 android:minLines="2"
                 android:padding="12dp" />
@@ -183,8 +274,10 @@
         </LinearLayout>
 
         <TextView
+            android:id="@+id/sectionFields"
             style="@style/SettingsSection"
             android:layout_marginTop="16dp"
+            android:tag="section"
             android:text="Test fields" />
 
         <!-- One field per kind of field (TestFields.ALL), added in SettingsActivity (K-18). -->
@@ -194,12 +287,14 @@
 
             <TextView
                 style="@style/SettingsDesc"
-                android:text="Each field behaves like one in another app: try the keyboard in each." />
+                android:text="One field of each type." />
         </LinearLayout>
 
         <TextView
+            android:id="@+id/sectionLog"
             style="@style/SettingsSection"
             android:layout_marginTop="16dp"
+            android:tag="section"
             android:text="Usage log" />
 
         <LinearLayout style="@style/SettingsCard">
@@ -207,11 +302,11 @@
             <androidx.appcompat.widget.SwitchCompat
                 android:id="@+id/switchLog"
                 style="@style/SettingsSwitch"
-                android:text="Keep a usage log" />
+                android:text="Usage log" />
 
             <TextView
                 style="@style/SettingsDesc"
-                android:text="Off by default. Stays on this phone. Never in password, email and number fields. Hold the mirabelle key and pick log to turn it on or off; the dot after EN/FR on Space means it's on." />
+                android:text="Records typing on this phone to help tune autocorrect. Never in password, email or number fields." />
 
             <TextView
                 android:id="@+id/txtLogSize"
@@ -254,7 +349,7 @@
             <Button
                 android:id="@+id/btnDeleteLog"
                 style="@style/SettingsTextButton"
-                android:text="Delete" />
+                android:text="Delete log" />
 
         </LinearLayout>
 

@@ -33,6 +33,8 @@ import com.mirabelle.keyboard.engine.KeyLayouts
 import com.mirabelle.keyboard.engine.KeyPage
 import com.mirabelle.keyboard.engine.KeyTint
 import com.mirabelle.keyboard.engine.KeyTouch
+import com.mirabelle.keyboard.engine.KeyboardSize
+import com.mirabelle.keyboard.engine.LetterLayout
 import com.mirabelle.keyboard.engine.MenuItem
 import com.mirabelle.keyboard.engine.MenuTracker
 import com.mirabelle.keyboard.engine.NextWordModel
@@ -146,6 +148,7 @@ class BilingualImeService : InputMethodService() {
     private lateinit var btnSpace: Button
     private lateinit var btnEnter: Button
     private lateinit var suggestionContainer: LinearLayout
+    private lateinit var row0: LinearLayout
     private lateinit var row1: LinearLayout
     private lateinit var row2: LinearLayout
     private lateinit var row3: LinearLayout
@@ -186,6 +189,7 @@ class BilingualImeService : InputMethodService() {
         btnEnter = rootView.findViewById(R.id.btnEnter)
         suggestionContainer = rootView.findViewById(R.id.suggestionContainer)
         chipsInStrip = -1
+        row0 = rootView.findViewById(R.id.row0)
         row1 = rootView.findViewById(R.id.row1)
         row2 = rootView.findViewById(R.id.row2)
         row3 = rootView.findViewById(R.id.row3)
@@ -270,6 +274,10 @@ class BilingualImeService : InputMethodService() {
         spaceAccepts = prefs.getBoolean(KEY_SPACE_ACCEPTS, true)
         haptics = prefs.getBoolean(KEY_HAPTICS, true)
         autoLanguage = prefs.getBoolean(KEY_AUTO_LANG, false)
+        layoutChoice = KeyLayouts.layoutNamed(prefs.getString(KEY_LAYOUT, null))
+        numberRow = prefs.getBoolean(KEY_NUMBER_ROW, false)
+        sizePercent = KeyboardSize.clamp(prefs.getInt(KEY_SIZE, KeyboardSize.DEFAULT_PERCENT))
+        if (::rootView.isInitialized) applyBodyHeight()
         lastAutoAccept = null
         revertedWord = null
 
@@ -444,8 +452,55 @@ class BilingualImeService : InputMethodService() {
         renderQwertyRows()
     }
 
-    /** Letter layout follows the language: AZERTY for French, QWERTY for English. */
-    private fun letterLayout() = if (isFrench) KeyLayouts.AZERTY else KeyLayouts.QWERTY
+    /** The layout picked in Settings (K-19), read when a field starts. */
+    private var layoutChoice = LetterLayout.MATCH_LANGUAGE
+
+    /** Settings: the number row above the letters (K-20) and the keyboard's size (K-21). */
+    private var numberRow = false
+    private var sizePercent = KeyboardSize.DEFAULT_PERCENT
+
+    /** Letter rows: the layout picked in Settings, by default AZERTY for French and QWERTY for English. */
+    private fun letterLayout() = KeyLayouts.letters(layoutChoice, isFrench)
+
+    /** The body's height from the size and number-row settings; fixed while typing (K-3). */
+    private fun applyBodyHeight() {
+        val body = rootView.findViewById<View>(R.id.keyboardBody) ?: return
+        val height = KeyboardSize.bodyHeight(resources.getDimension(R.dimen.kb_body_height), sizePercent, numberRow).toInt()
+        if (body.layoutParams.height != height) {
+            body.layoutParams.height = height
+            body.requestLayout()
+        }
+    }
+
+    /** The digits above the letters, on the letter page only (K-20). */
+    @SuppressLint("ClickableViewAccessibility")
+    private fun renderNumberRow() {
+        val show = numberRow && fullKeyPage == KeyPage.LETTERS
+        row0.visibility = if (show) View.VISIBLE else View.GONE
+        if (!show || row0.childCount > 0) return
+        for (digit in KeyLayouts.NUMBER_ROW) {
+            val btn = KeyButton(this, null, 0, R.style.QwertyKey).apply {
+                insetX = KEY_GAP_X
+                insetY = KEY_GAP_Y
+                text = digit
+                background = keyBackground(0)
+            }
+            btn.layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.MATCH_PARENT, 1f)
+            btn.setOnTouchListener { view, event ->
+                when (event.actionMasked) {
+                    MotionEvent.ACTION_DOWN -> {
+                        view.isPressed = true
+                        tap(view)
+                        logger.log("key") { put("key", "digit") }
+                        commitPunctuation(digit)
+                    }
+                    MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> view.isPressed = false
+                }
+                true
+            }
+            row0.addView(btn)
+        }
+    }
 
     /** Swipe starts after a slide of [TuningConfig.SWIPE_START_KEYS] key widths. */
     private fun updateLetterArea() {
@@ -574,6 +629,7 @@ class BilingualImeService : InputMethodService() {
     private fun renderQwertyRows() {
         val layoutRows = if (fullKeyPage == KeyPage.LETTERS) letterLayout() else KeyLayouts.symbolRows(fullKeyPage)
         val rowViews = listOf(row1, row2, row3)
+        renderNumberRow()
         coordinateTracker.clear()
         letterButtons.clear()
         keyAlternates.clear()
@@ -586,15 +642,16 @@ class BilingualImeService : InputMethodService() {
             // A 9-key row (QWERTY a..l) gets half-key margins so keys keep the top row's width.
             val halfOffset = keys.size == 9 && keys.all { it.length == 1 && it[0].isLetter() }
             if (halfOffset) rowLayout.addView(View(this), LinearLayout.LayoutParams(0, 1, 0.5f))
-            for (rawKey in keys) {
+            val rowWeights = KeyLayouts.keyWeights(keys)
+            for ((keyIndex, rawKey) in keys.withIndex()) {
                 val btn = KeyButton(this, null, 0, R.style.QwertyKey).apply {
                     insetX = KEY_GAP_X
                     insetY = KEY_GAP_Y
                 }
                 val params = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.MATCH_PARENT).apply {
-                    // 1.5 + 7 + 1.5 = 10 keys wide, so the edges line up with the row above and
-                    // with the bottom row (123 1.5, comma 1, Space 5, period 1, Enter 1.5).
-                    weight = if (rawKey in setOf("⇧", "⌫")) 1.5f else 1.0f
+                    // ⇧ and ⌫ fill what the other keys leave of 10 (1.5 beside seven keys), so the
+                    // edges line up with the row above and the bottom row (K-5, K-19).
+                    weight = rowWeights[keyIndex]
                 }
                 // No margins: each key's touch area fills its cell, so a tap in the visible gap
                 // between keys goes to the nearest key instead of nowhere. The gap is drawn by
@@ -666,14 +723,18 @@ class BilingualImeService : InputMethodService() {
                             val loc = IntArray(2)
                             view.getLocationInWindow(loc)
                             val ch = if (shiftState > 0) lowerChar.uppercaseChar() else lowerChar
-                            val x = loc[0] + event.x
-                            val y = loc[1] + event.y
+                            // An accented key (BÉPO's é) counts as its letter's key for corrections (K-19).
+                            val plain = lowerChar in 'a'..'z'
+                            val tapX = loc[0] + event.x
+                            val tapY = loc[1] + event.y
+                            val x = if (plain) tapX else Float.NaN
+                            val y = if (plain) tapY else Float.NaN
                             lengthBeforeTap = composingWord.length
                             shiftBeforeTap = shiftState
                             logger.log("tap") {
                                 put("key", lowerChar.toString())
-                                put("x", x.toDouble())
-                                put("y", y.toDouble())
+                                put("x", tapX.toDouble())
+                                put("y", tapY.toDouble())
                                 put("shift", shiftState)
                                 put("composing", composingWord.toString())
                             }
@@ -2041,6 +2102,9 @@ class BilingualImeService : InputMethodService() {
         private const val CHIP_SPACE_CHARS = 40
         const val KEY_HAPTICS = "haptics"
         const val KEY_AUTO_LANG = "auto_language"
+        const val KEY_LAYOUT = "letter_layout"
+        const val KEY_NUMBER_ROW = "number_row"
+        const val KEY_SIZE = "keyboard_size"
 
         /** Length in chars of the last user-perceived character of [text] (1 for plain text). */
         fun lastGraphemeLength(text: String): Int {

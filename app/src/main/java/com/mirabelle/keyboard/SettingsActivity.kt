@@ -13,6 +13,9 @@ import androidx.appcompat.app.AlertDialog
 import androidx.appcompat.app.AppCompatActivity
 import androidx.appcompat.widget.SwitchCompat
 import androidx.core.content.FileProvider
+import com.mirabelle.keyboard.engine.KeyLayouts
+import com.mirabelle.keyboard.engine.KeyboardSize
+import com.mirabelle.keyboard.engine.LetterLayout
 
 class SettingsActivity : AppCompatActivity() {
 
@@ -77,6 +80,8 @@ class SettingsActivity : AppCompatActivity() {
         }
         bindSwitch(R.id.switchHaptics, BilingualImeService.KEY_HAPTICS)
         bindSwitch(R.id.switchNextLetters, BilingualImeService.KEY_NEXT_LETTERS)
+        bindLayout(prefs)
+        bindSectionToggles(prefs)
 
         txtLogSize = findViewById(R.id.txtLogSize)
         findViewById<TextView>(R.id.txtVersion).text =
@@ -116,25 +121,24 @@ class SettingsActivity : AppCompatActivity() {
         val current = Settings.Secure.getString(contentResolver, Settings.Secure.DEFAULT_INPUT_METHOD).orEmpty()
         val active = current.startsWith("$packageName/")
         findViewById<TextView>(R.id.txtImeStatus).text = when {
-            active -> "Active."
-            enabled -> "Enabled, not selected."
-            else -> "Not enabled."
+            active -> "Mirabelle is your keyboard."
+            enabled -> "Mirabelle is enabled but not selected."
+            else -> "Mirabelle is not enabled."
         }
         findViewById<Button>(R.id.btnEnableIme).visibility = if (enabled) View.GONE else View.VISIBLE
-        findViewById<Button>(R.id.btnSelectIme).text = "Switch keyboard"
         findViewById<Button>(R.id.btnSelectIme).visibility = if (enabled) View.VISIBLE else View.GONE
     }
 
     private fun refreshLogSize() {
         val kb = UsageLogger.totalBytes(this) / 1024
         val crash = UsageLogger.lastCrash(this)
-        txtLogSize.text = (if (kb == 0L) "Empty." else "$kb KB") +
-            (if (crash != null) "\n\nThe keyboard crashed. Copy or export the log to send it:\n$crash" else "")
+        txtLogSize.text = (if (kb == 0L) "Empty" else "$kb KB") +
+            (if (crash != null) "\n\nLast crash:\n$crash" else "")
     }
 
     private fun shareLog() {
         if (UsageLogger.totalBytes(this) == 0L) {
-            Toast.makeText(this, "Empty.", Toast.LENGTH_SHORT).show()
+            Toast.makeText(this, "The log is empty.", Toast.LENGTH_SHORT).show()
             return
         }
         val file = UsageLogger.buildExport(this)
@@ -158,13 +162,13 @@ class SettingsActivity : AppCompatActivity() {
         val file = UsageLogger.buildExport(this)
         runCatching {
             contentResolver.openOutputStream(uri)?.use { out -> file.inputStream().use { it.copyTo(out) } }
-        }.onSuccess { Toast.makeText(this, "Log saved.", Toast.LENGTH_SHORT).show() }
-            .onFailure { Toast.makeText(this, "Couldn't save: ${it.message}", Toast.LENGTH_LONG).show() }
+        }.onSuccess { Toast.makeText(this, "Log saved", Toast.LENGTH_SHORT).show() }
+            .onFailure { Toast.makeText(this, "Could not save the log: ${it.message}", Toast.LENGTH_LONG).show() }
     }
 
     private fun saveLog() {
         if (UsageLogger.totalBytes(this) == 0L) {
-            Toast.makeText(this, "Empty.", Toast.LENGTH_SHORT).show()
+            Toast.makeText(this, "The log is empty.", Toast.LENGTH_SHORT).show()
             return
         }
         saveLogTo.launch(UsageLogger.exportName())
@@ -174,7 +178,7 @@ class SettingsActivity : AppCompatActivity() {
     private fun copyLog() {
         val text = UsageLogger.tail(this, COPY_LIMIT_CHARS)
         if (text.isEmpty()) {
-            Toast.makeText(this, "Empty.", Toast.LENGTH_SHORT).show()
+            Toast.makeText(this, "The log is empty.", Toast.LENGTH_SHORT).show()
             return
         }
         val clip = android.content.ClipData.newPlainText("Mirabelle usage log", text)
@@ -183,7 +187,69 @@ class SettingsActivity : AppCompatActivity() {
             putBoolean("android.content.extra.IS_SENSITIVE", true)
         }
         getSystemService(android.content.ClipboardManager::class.java).setPrimaryClip(clip)
-        Toast.makeText(this, "Copied the last ${text.length / 1024} KB.", Toast.LENGTH_SHORT).show()
+        Toast.makeText(this, "Copied the last ${text.length / 1024} KB", Toast.LENGTH_SHORT).show()
+    }
+
+    /** Layout (K-19), number row (K-20) and keyboard height (K-21). */
+    private fun bindLayout(prefs: android.content.SharedPreferences) {
+        val radios = mapOf(
+            LetterLayout.MATCH_LANGUAGE to R.id.radioMatch,
+            LetterLayout.QWERTY to R.id.radioQwerty,
+            LetterLayout.AZERTY to R.id.radioAzerty,
+            LetterLayout.BEPO to R.id.radioBepo
+        )
+        val group = findViewById<android.widget.RadioGroup>(R.id.groupLayout)
+        group.check(radios.getValue(KeyLayouts.layoutNamed(prefs.getString(BilingualImeService.KEY_LAYOUT, null))))
+        group.setOnCheckedChangeListener { _, id ->
+            val layout = radios.entries.firstOrNull { it.value == id }?.key ?: return@setOnCheckedChangeListener
+            prefs.edit().putString(BilingualImeService.KEY_LAYOUT, layout.name).apply()
+        }
+
+        val numberRow = findViewById<SwitchCompat>(R.id.switchNumberRow)
+        numberRow.isChecked = prefs.getBoolean(BilingualImeService.KEY_NUMBER_ROW, false)
+        numberRow.setOnCheckedChangeListener { _, on -> prefs.edit().putBoolean(BilingualImeService.KEY_NUMBER_ROW, on).apply() }
+
+        val sizes = KeyboardSize.PERCENTS
+        val value = findViewById<TextView>(R.id.txtSizeValue)
+        val seek = findViewById<android.widget.SeekBar>(R.id.seekSize)
+        seek.max = sizes.size - 1
+        val current = KeyboardSize.clamp(prefs.getInt(BilingualImeService.KEY_SIZE, KeyboardSize.DEFAULT_PERCENT))
+        seek.progress = sizes.indexOf(current)
+        value.text = "$current%"
+        seek.setOnSeekBarChangeListener(object : android.widget.SeekBar.OnSeekBarChangeListener {
+            override fun onProgressChanged(bar: android.widget.SeekBar, progress: Int, fromUser: Boolean) {
+                val percent = sizes[progress]
+                value.text = "$percent%"
+                prefs.edit().putInt(BilingualImeService.KEY_SIZE, percent).apply()
+            }
+
+            override fun onStartTrackingTouch(bar: android.widget.SeekBar) = Unit
+
+            override fun onStopTrackingTouch(bar: android.widget.SeekBar) = Unit
+        })
+    }
+
+    /** Each section header opens or closes the card after it; the choice is kept (K-22). */
+    private fun bindSectionToggles(prefs: android.content.SharedPreferences) {
+        val content = findViewById<android.view.ViewGroup>(R.id.settingsContent)
+        for (i in 0 until content.childCount - 1) {
+            val header = content.getChildAt(i) as? TextView ?: continue
+            if (header.tag != "section") continue
+            val card = content.getChildAt(i + 1)
+            val title = header.text.toString()
+            val key = "settings_open_" + resources.getResourceEntryName(header.id)
+            val openByDefault = header.id in setOf(R.id.sectionSetup, R.id.sectionLayout, R.id.sectionTyping)
+            fun show(open: Boolean) {
+                card.visibility = if (open) View.VISIBLE else View.GONE
+                header.text = (if (open) "▾  " else "▸  ") + title
+            }
+            show(prefs.getBoolean(key, openByDefault))
+            header.setOnClickListener {
+                val open = card.visibility != View.VISIBLE
+                prefs.edit().putBoolean(key, open).apply()
+                show(open)
+            }
+        }
     }
 
     companion object {

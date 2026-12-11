@@ -1,3 +1,6 @@
+# 1.28.0
+- Both languages: dont, cest, tres count the same as don't, c'est, très.
+
 # 1.27.0
 - Both languages (∅) has its own layout in Settings (QWERTY until you pick another).
 

@@ -20,7 +20,8 @@ class AutoLanguageTest {
                 WordEntry("pour", 5000),
                 WordEntry("auto", 5000),
                 WordEntry("automatic", 5200),
-                WordEntry("tres", 3000)
+                WordEntry("tres", 3000),
+                WordEntry("don't", 6200)
             )
         )
     }
@@ -41,7 +42,8 @@ class AutoLanguageTest {
                 WordEntry("au", 9000),
                 WordEntry("aux", 8000),
                 WordEntry("hel", 2500),
-                WordEntry("très", 7000)
+                WordEntry("très", 7000),
+                WordEntry("dont", 5900)
             )
         )
     }
@@ -209,5 +211,14 @@ class AutoLanguageTest {
         assertTrue(pick("on", "", base = true).french)
         assertEquals(listOf("le", "temps"), AutoLanguage.earlierWords("le temps. the weather "))
         assertEquals(emptyList<String>(), AutoLanguage.earlierWords("the weather "))
+    }
+
+    @Test
+    fun theLeanCountsWordsTypedWithoutAccentsOrApostrophes() {
+        // Spec: L-2
+        // "tres" is French "très"; "dont" is English "don't" as much as French "dont".
+        assertEquals(1, auto.lean(listOf("tres")))
+        assertEquals(0, auto.lean(listOf("dont")))
+        assertFalse(pick("weathet", "dont ", base = false).french)
     }
 }

@@ -76,6 +76,32 @@ class PredictorRulesTest {
     }
 
     @Test
+    fun theCorrectionLevelSetsTheMargin() {
+        // Spec: W-13
+        fun level(rule: SpaceRule, dat: Int) = dict("gat" to 5000, "dat" to dat).apply { spaceRule = rule }.en("fat")
+        // Gentle: a lead of 1.0 is needed.
+        assertEquals(-1, level(SpaceRule.GENTLE, 4100).spaceIndex)
+        assertEquals("gat", level(SpaceRule.GENTLE, 3900).spaceWord)
+        // Bold: a lead of 0.3 is enough.
+        assertEquals(-1, level(SpaceRule.BOLD, 4800).spaceIndex)
+        assertEquals("gat", level(SpaceRule.BOLD, 4600).spaceWord)
+        // Normal sits between: 0.5 is not enough, 0.7 is.
+        assertEquals(-1, level(SpaceRule.NORMAL, 4500).spaceIndex)
+        assertEquals("gat", level(SpaceRule.NORMAL, 4300).spaceWord)
+    }
+
+    @Test
+    fun theCorrectionLevelSetsTheTapSlack() {
+        // Spec: W-13
+        // "dtslll" is 0.75 key units further from the taps than "stall" but far more common.
+        fun level(rule: SpaceRule) = dict("stall" to 3000, "dtslll" to 9000).apply { spaceRule = rule }.en("stalll")
+        assertEquals(-1, level(SpaceRule.NORMAL).spaceIndex)
+        assertEquals(-1, level(SpaceRule.GENTLE).spaceIndex)
+        assertEquals("dtslll", level(SpaceRule.BOLD).spaceWord)
+        assertEquals(-1, level(SpaceRule(0.6, 0.7)).spaceIndex)
+    }
+
+    @Test
     fun spaceKeepsTheWordWhenTheTapsPointElsewhere() {
         // Spec: W-9
         // "stalll": "stall" is one doubled letter away (0.45); "dtslll" two slips (1.2) but far more common.

@@ -112,6 +112,10 @@ class DeterministicPredictor {
      */
     var isForeignWord: ((String) -> Boolean)? = null
 
+    /** How clear a correction must be for Space to apply it (W-13): the Correction setting. */
+    @Volatile
+    var spaceRule: SpaceRule = SpaceRule.NORMAL
+
     /**
      * Likely next words after [previous] (oldest first; [NextWordModel.START] at the start of a
      * sentence or line), most likely first, in the dictionary's own spelling.
@@ -288,10 +292,10 @@ class DeterministicPredictor {
         val letters = bestKey.length
         if (kotlin.math.abs(letters - typedLetters) > TuningConfig.SPACE_MAX_LENGTH_DIFF) return -1
         val second = corrections.getOrNull(1)?.value
-        if (second != null && second.score - best.value.score < TuningConfig.SPACE_MARGIN) return -1
+        if (second != null && second.score - best.value.score < spaceRule.margin) return -1
         // The taps must not point clearly at another word: frequency alone may not win Space.
         val closest = corrections.minOf { it.value.cost }
-        if (best.value.cost - closest > TuningConfig.SPACE_COST_SLACK) return -1
+        if (best.value.cost - closest > spaceRule.slack) return -1
         return best.index
     }
 

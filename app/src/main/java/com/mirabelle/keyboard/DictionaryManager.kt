@@ -6,6 +6,7 @@ import com.mirabelle.keyboard.engine.AutoLanguage
 import com.mirabelle.keyboard.engine.DeterministicPredictor
 import com.mirabelle.keyboard.engine.NextWordModel
 import com.mirabelle.keyboard.engine.Sequences
+import com.mirabelle.keyboard.engine.SpaceRule
 import com.mirabelle.keyboard.engine.WordEntry
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -39,6 +40,14 @@ class DictionaryManager(private val context: Context) {
         set(on) {
             field = on
             applySeries()
+        }
+
+    /** The Correction setting's Space rule (W-13), for both languages. */
+    var spaceRule: SpaceRule = SpaceRule.NORMAL
+        set(rule) {
+            field = rule
+            enPredictor.spaceRule = rule
+            frPredictor.spaceRule = rule
         }
 
     private fun applySeries() {

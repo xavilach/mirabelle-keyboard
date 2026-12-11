@@ -253,14 +253,130 @@
 
         <LinearLayout style="@style/SettingsCard">
 
-            <androidx.appcompat.widget.SwitchCompat
-                android:id="@+id/switchSpaceAccepts"
-                style="@style/SettingsSwitch"
-                android:text="Autocorrect on Space" />
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="0dp"
+                android:orientation="horizontal">
+
+                <TextView
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:layout_weight="1"
+                    android:text="Correction"
+                    android:textColor="@color/kb_text"
+                    android:textSize="15sp" />
+
+                <TextView
+                    android:id="@+id/txtCorrectionValue"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:textColor="@color/kb_accent"
+                    android:textSize="15sp" />
+            </LinearLayout>
+
+            <SeekBar
+                android:id="@+id/seekCorrection"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="8dp"
+                android:minHeight="32dp" />
 
             <TextView
                 style="@style/SettingsDesc"
-                android:text="Space applies the correction shown on the key." />
+                android:text="How readily Space fixes a word." />
+
+            <LinearLayout
+                android:id="@+id/groupCustomCorrection"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:orientation="vertical"
+                android:visibility="gone">
+
+                <LinearLayout
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="12dp"
+                    android:orientation="horizontal">
+
+                    <TextView
+                        android:layout_width="0dp"
+                        android:layout_height="wrap_content"
+                        android:layout_weight="1"
+                        android:text="Must win by"
+                        android:textColor="@color/kb_text"
+                        android:textSize="15sp" />
+
+                    <TextView
+                        android:id="@+id/txtMarginValue"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:textColor="@color/kb_accent"
+                        android:textSize="15sp" />
+                </LinearLayout>
+
+                <SeekBar
+                    android:id="@+id/seekMargin"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="8dp"
+                    android:minHeight="32dp" />
+
+                <TextView
+                    style="@style/SettingsDesc"
+                    android:text="Higher: Space fixes only when one word is clearly best." />
+
+                <LinearLayout
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="12dp"
+                    android:orientation="horizontal">
+
+                    <TextView
+                        android:layout_width="0dp"
+                        android:layout_height="wrap_content"
+                        android:layout_weight="1"
+                        android:text="Tap leeway"
+                        android:textColor="@color/kb_text"
+                        android:textSize="15sp" />
+
+                    <TextView
+                        android:id="@+id/txtSlackValue"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:textColor="@color/kb_accent"
+                        android:textSize="15sp" />
+                </LinearLayout>
+
+                <SeekBar
+                    android:id="@+id/seekSlack"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="8dp"
+                    android:minHeight="32dp" />
+
+                <TextView
+                    style="@style/SettingsDesc"
+                    android:text="Higher: a common word may win over one closer to your taps." />
+            </LinearLayout>
+
+            <androidx.appcompat.widget.SwitchCompat
+                android:id="@+id/switchContextAccents"
+                style="@style/SettingsSwitch"
+                android:text="French accents from context" />
+
+            <TextView
+                style="@style/SettingsDesc"
+                android:text="Space offers à, dû, où and sûr where the words around call for them." />
+
+            <androidx.appcompat.widget.SwitchCompat
+                android:id="@+id/switchPunctAccepts"
+                style="@style/SettingsSwitch"
+                android:text="Punctuation accepts fixes" />
+
+            <TextView
+                style="@style/SettingsDesc"
+                android:text="A period or comma applies the fix shown on Space." />
 
             <androidx.appcompat.widget.SwitchCompat
                 android:id="@+id/switchSwipe"

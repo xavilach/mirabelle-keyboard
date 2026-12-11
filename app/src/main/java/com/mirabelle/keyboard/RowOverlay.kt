@@ -46,9 +46,10 @@ class RowOverlay(context: Context) : View(context) {
         invalidate()
     }
 
+    private val rowTextSize = TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_SP, 24f, resources.displayMetrics)
     private val rowText = Paint(Paint.ANTI_ALIAS_FLAG).apply {
         textAlign = Paint.Align.CENTER
-        textSize = TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_SP, 24f, resources.displayMetrics)
+        textSize = rowTextSize
     }
     private val rowFill = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = context.getColor(R.color.kb_key_pressed) }
 
@@ -65,6 +66,11 @@ class RowOverlay(context: Context) : View(context) {
                 canvas.drawRoundRect(box, radius, radius, fillOn)
             }
             rowText.color = context.getColor(if (on) R.color.kb_on_accent else R.color.kb_text)
+            // A label wider than its cell ("EN+FR") is drawn smaller so it fits.
+            rowText.textSize = rowTextSize
+            val room = cell - 2 * CELL_PAD * density
+            val w = rowText.measureText(label)
+            if (w > room) rowText.textSize = rowTextSize * room / w
             canvas.drawText(label, x + cell / 2, r.top + r.height / 2 - (rowText.ascent() + rowText.descent()) / 2, rowText)
         }
     }
@@ -72,5 +78,10 @@ class RowOverlay(context: Context) : View(context) {
     override fun onDraw(canvas: Canvas) {
         super.onDraw(canvas)
         row?.let { drawRow(canvas, it) }
+    }
+
+    private companion object {
+        /** Room kept on each side of a label in its cell, in dp. */
+        const val CELL_PAD = 6f
     }
 }

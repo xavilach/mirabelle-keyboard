@@ -14,11 +14,12 @@ English/French Android keyboard with deterministic autocorrect. Target device: P
   alias is read from the keystore. Never put a key, password or alias in the repo.
 
 ## Keyboard
-- One keyboard: `EN` = English, `FR` = French; Space shows which; the mirabelle key's menu
-  switches it. The letter layout follows the language (QWERTY for EN, AZERTY for FR) unless
-  Settings picks QWERTY, AZERTY or BÉPO (`KeyLayouts.letters`). Its `auto` switch keeps the layout and sends each word to
-  the English or French dictionary, chosen per word (`engine/AutoLanguage.kt`); Space then shows
-  `◂ FR+EN ▸`. Tap or swipe on the same keys
+- One keyboard: `EN` = English, `FR` = French, `EN+FR` = both; Space shows `EN`/`FR` (nothing for
+  both). Holding Enter opens a row `EN` `FR` `EN+FR` like an accent row (`engine/LanguageRow.kt`):
+  slide and lift to switch; kept for the next fields. Each language has its own layout in
+  Settings: QWERTY, AZERTY or BÉPO (defaults QWERTY for EN, AZERTY for FR; `KeyLayouts.letters`).
+  `EN+FR` keeps the layout of the language used before and sends each word to the English or
+  French dictionary, chosen per word (`engine/AutoLanguage.kt`). Tap or swipe on the same keys
   (`SwipeFrameLayout`). No other modes, no drawn pads.
 - Every key does one visible thing; no hidden zones. A two-word split is a chip only.
 - The keyboard has one fixed height (`@dimen/kb_body_height` plus the strip; lower on
@@ -29,8 +30,8 @@ English/French Android keyboard with deterministic autocorrect. Target device: P
   accents, selection chips, autofill) or the clipboard history; empty after a space (`‹`
   closes it). No buttons of its own, no digits, and no row is ever inserted between the strip
   and the keys.
-- Gestures live only on keys that never start a swiped word (Space, Backspace, the symbols key),
-  and each is shown on the key or by the menu's bubbles. Letters have tap, swipe and hold only;
+- Gestures live only on keys that never start a swiped word (Space, Backspace, the symbols key,
+  Enter), and each is shown on the key or by a row over the keys. Letters have tap, swipe and hold only;
   Shift (on the letters), comma and period only type.
 - No digits on letter keys; Settings' number row (off by default) puts `1`–`0` above the letters. In French, accented letters show small in the key's top-right corner
   and long press opens a row of keys one key-height above (`engine/AccentRow.kt`): the letter
@@ -44,16 +45,11 @@ English/French Android keyboard with deterministic autocorrect. Target device: P
   faces and the most used emoji (`KeyLayouts.EMOJI`).
   Number, phone and date fields open on `123`; other fields on the page last used in a text
   field (`KeyLayouts.pageForField`).
-- The mirabelle key held: the keyboard greys out and a mirabelle tree (`engine/MenuTree.kt`,
-  drawn by `HoldBubbles`) grows from the key, only upwards and sideways: a tapering trunk up and
-  to the right to a fork in the middle, tapering branches (`kb_branch`, wood) with green leaves
-  (`kb_leaf`; wood and leaves are drawing, not accents) ending in bubbles spread evenly on a
-  symmetric crown: the other language, auto, options › (in the middle), clip, log; options'
-  children (fixes, vibrate, tint, settings) grow up and out from it on an outer crown. Sliding onto a bubble highlights it and opens its children;
-  lifting on a leaf does it, anywhere else nothing. Switches show ✓ while on.
-- Space shows `◂ EN ▸` / `◂ FR ▸` (with `•` when the field is logged), or `␣ ›word` when it will
+- The mirabelle key held opens Settings; there is no menu on the keyboard. While the field is
+  logged the mirabelle key is gold-tinted (`kb_log_key`); nothing else marks it.
+- Space shows `◂ EN ▸` / `◂ FR ▸` (nothing for `EN+FR`), or `␣ ›word` when it will
   correct. Space types on release; sliding left/right moves the cursor one character per step
-  and types nothing. A Space within 150 ms of a Space that typed a space is a bounce and is
+  (`SpaceSlide`) and types nothing; a press that moved no step is a tap and types its space. A Space within 150 ms of a Space that typed a space is a bounce and is
   ignored.
 - Letter and bottom-row keys have no margins (the gap is an inset background): no dead zones.
 - Letters, comma and period act on press. Backspace deletes a whole emoji; held, it repeats,
@@ -62,7 +58,7 @@ English/French Android keyboard with deterministic autocorrect. Target device: P
 - Look: dark only (keyboard and app), neutral greys, one mirabelle-gold accent (`kb_accent`,
   #E9B730), sans-serif, rounded keys without outlines, darker modifier keys, Enter filled with
   the accent. Likely next letters get a key in a shade of the gold accent (darkened towards black, never mixed with grey: `KeyTint`). On the alternate pages only the character keys change colour, to a lighter grey (`kb_alt_key_bg`); Shift, Backspace and the bottom row don't. The usage log
-  is off by default; a `•` after `EN`/`FR` on Space means the field is logged. ⇧ is a drawn
+  is off by default. ⇧ is a drawn
   arrow (`ic_shift_*`).
 - Settings: sections that open and close (Setup, Layout, Typing, Typing test, Test fields,
   Usage log), short labels and at most one plain sentence under a setting. The typing test is

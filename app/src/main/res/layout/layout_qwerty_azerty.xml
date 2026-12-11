@@ -68,9 +68,10 @@
         <com.mirabelle.keyboard.KeyButton
             android:id="@+id/btnSymbols"
             style="@style/QwertyModKey"
+            android:background="@drawable/key_symbols_bg"
             android:layout_weight="1.5"
             android:layout_height="match_parent"
-            android:contentDescription="Next page; hold for the menu" />
+            android:contentDescription="Next page; hold for Settings" />
 
         <Button
             android:id="@+id/btnComma"

@@ -34,10 +34,11 @@ import com.mirabelle.keyboard.engine.KeyPage
 import com.mirabelle.keyboard.engine.KeyTint
 import com.mirabelle.keyboard.engine.KeyTouch
 import com.mirabelle.keyboard.engine.KeyboardSize
+import com.mirabelle.keyboard.engine.Language
+import com.mirabelle.keyboard.engine.LanguageRow
 import com.mirabelle.keyboard.engine.LetterLayout
-import com.mirabelle.keyboard.engine.MenuItem
-import com.mirabelle.keyboard.engine.MenuTracker
 import com.mirabelle.keyboard.engine.NextWordModel
+import com.mirabelle.keyboard.engine.SpaceSlide
 import com.mirabelle.keyboard.engine.Suggestions
 import com.mirabelle.keyboard.engine.TuningConfig
 import kotlinx.coroutines.CoroutineScope
@@ -203,7 +204,7 @@ class BilingualImeService : InputMethodService() {
 
         attachSymbolsKey(btnSymbols)
         attachSpace(btnSpace)
-        btnEnter.setOnClickListener { tap(it); handleEnter() }
+        attachEnter(btnEnter)
         // Comma and period act when pressed, like letters: a thumb that slides off before
         // lifting does not lose the press.
         onPress(rootView.findViewById(R.id.btnComma)) { v -> tap(v); commitPunctuation(",") }
@@ -214,7 +215,7 @@ class BilingualImeService : InputMethodService() {
         updateLetterArea()
         updateLangLabel()
         renderQwertyRows()
-        // Hold menus show as bubbles drawn over the keys, around the finger.
+        // A held letter's accent row is drawn over the keys (K-6).
         val frame = android.widget.FrameLayout(this)
         frame.addView(
             rootView,
@@ -261,6 +262,8 @@ class BilingualImeService : InputMethodService() {
                 )
 
         val incognito = ((info?.imeOptions ?: 0) and EditorInfo.IME_FLAG_NO_PERSONALIZED_LEARNING) != 0
+        // The language is picked in Settings (K-1).
+        isFrench = getSharedPreferences(UsageLogger.PREFS, MODE_PRIVATE).getBoolean(KEY_FRENCH, false)
         logger.beginField(allowed = !isSensitiveField && !incognito)
         logger.log("field_start") {
             put("app", info?.packageName ?: "")
@@ -274,7 +277,8 @@ class BilingualImeService : InputMethodService() {
         spaceAccepts = prefs.getBoolean(KEY_SPACE_ACCEPTS, true)
         haptics = prefs.getBoolean(KEY_HAPTICS, true)
         autoLanguage = prefs.getBoolean(KEY_AUTO_LANG, false)
-        layoutChoice = KeyLayouts.layoutNamed(prefs.getString(KEY_LAYOUT, null))
+        layoutEn = KeyLayouts.layoutNamed(prefs.getString(KEY_LAYOUT_EN, null), french = false)
+        layoutFr = KeyLayouts.layoutNamed(prefs.getString(KEY_LAYOUT_FR, null), french = true)
         numberRow = prefs.getBoolean(KEY_NUMBER_ROW, false)
         sizePercent = KeyboardSize.clamp(prefs.getInt(KEY_SIZE, KeyboardSize.DEFAULT_PERCENT))
         if (::rootView.isInitialized) applyBodyHeight()
@@ -441,26 +445,19 @@ class BilingualImeService : InputMethodService() {
         showSuggestions(results, StripMode.SELECTION)
     }
 
-    private fun setFrench(french: Boolean) {
-        isFrench = french
-        if (!::btnSpace.isInitialized) return
-        updateLangLabel()
-        btnEnter.text = enterLabel(currentInputEditorInfo)
-        fullKeyPage = KeyPage.LETTERS
-        updateSymbolsKey()
-        clearSuggestions()
-        renderQwertyRows()
-    }
-
-    /** The layout picked in Settings (K-19), read when a field starts. */
-    private var layoutChoice = LetterLayout.MATCH_LANGUAGE
+    /** Each language's layout, picked in Settings (K-19) and read when a field starts. */
+    private var layoutEn = LetterLayout.QWERTY
+    private var layoutFr = LetterLayout.AZERTY
 
     /** Settings: the number row above the letters (K-20) and the keyboard's size (K-21). */
     private var numberRow = false
     private var sizePercent = KeyboardSize.DEFAULT_PERCENT
 
     /** Letter rows: the layout picked in Settings, by default AZERTY for French and QWERTY for English. */
-    private fun letterLayout() = KeyLayouts.letters(layoutChoice, isFrench)
+    /** The layout of the language in use; with both languages, of the one picked before (K-16). */
+    private fun currentLayout() = if (isFrench) layoutFr else layoutEn
+
+    private fun letterLayout() = KeyLayouts.letters(currentLayout())
 
     /** The body's height from the size and number-row settings; fixed while typing (K-3). */
     private fun applyBodyHeight() {
@@ -590,10 +587,7 @@ class BilingualImeService : InputMethodService() {
         showSuggestions(shown, StripMode.SWIPE)
     }
 
-    /**
-     * Space names the language when it has no correction to show: "◂ EN ▸", with a grey dot
-     * after EN/FR while this field is being logged, so logging is never hidden.
-     */
+    /** Space names the language when it has no correction to show: "◂ EN ▸"; with auto language, nothing (K-4). */
     private fun updateLangLabel() = refreshSpaceLabel()
 
     private fun refreshSpaceLabel() {
@@ -603,12 +597,11 @@ class BilingualImeService : InputMethodService() {
             btnSpace.text = "␣ ›$correction"
             btnSpace.setTextColor(getColor(R.color.kb_accent))
         } else {
-            val lang = when {
-                autoLanguage -> if (isFrench) "FR+EN" else "EN+FR"
-                isFrench -> "FR"
-                else -> "EN"
+            btnSpace.text = when {
+                autoLanguage -> ""
+                isFrench -> "◂   FR   ▸"
+                else -> "◂   EN   ▸"
             }
-            btnSpace.text = if (logger.active) "◂   $lang •   ▸" else "◂   $lang   ▸"
             btnSpace.setTextColor(getColor(R.color.kb_subtext))
         }
     }
@@ -788,7 +781,7 @@ class BilingualImeService : InputMethodService() {
     private fun logLayout() {
         if (coordinateTracker.rects.isEmpty()) return
         logger.log("layout") {
-            put("layout", if (isFrench) "azerty" else "qwerty")
+            put("layout", currentLayout().name.lowercase())
             put("density", resources.displayMetrics.density.toDouble())
             put("screenW", resources.displayMetrics.widthPixels)
             put("screenH", resources.displayMetrics.heightPixels)
@@ -1201,7 +1194,7 @@ class BilingualImeService : InputMethodService() {
     @SuppressLint("ClickableViewAccessibility")
     private fun attachBackspaceRepeat(btn: Button) {
         val density = resources.displayMetrics.density
-        val slop = SPACE_SLIDE_SLOP_DP * density
+        val slop = SpaceSlide.SLOP_DP * density
         val step = BACKSPACE_SWIPE_STEP_DP * density
         var downX = 0f
         var swiping = false
@@ -1416,12 +1409,13 @@ class BilingualImeService : InputMethodService() {
 
     /**
      * The symbols key always shows the mirabelle, never a page name; the small ⚙ in its corner
-     * says a hold opens the menu (K-5, K-15).
+     * says a hold opens Settings (K-5, K-15). While the field is logged it is gold-tinted (K-4).
      */
     private fun updateSymbolsKey() {
         btnSymbols.text = ""
         btnSymbols.centerIcon = plumIcon
         btnSymbols.cornerHint = "⚙\uFE0E"
+        btnSymbols.isActivated = logger.active
     }
 
     /** The mirabelle key: letters ↔ the alternate pages (Shift cycles those, K-5). */
@@ -1736,116 +1730,28 @@ class BilingualImeService : InputMethodService() {
         pendingLongPress = null
     }
 
-    private fun switchLanguage() {
-        commitActiveComposing("lang_switch")
-        setFrench(!isFrench)
-        logger.log("lang") { put("lang", if (isFrench) "fr" else "en") }
-    }
-
-    /** Usage log on or off. The grey dot under EN/FR shows it is on. */
-    private fun toggleLog() {
-        val on = !logger.enabledInSettings
-        if (!on) logger.log("log_off")
-        logger.setEnabled(on)
-        if (on) logger.log("log_on")
-        updateLangLabel()
-        android.widget.Toast.makeText(this, if (on) "Usage log on" else "Usage log off", android.widget.Toast.LENGTH_SHORT).show()
-    }
-
-    // --- The mirabelle key's menu: a tree of bubbles over the greyed keyboard (K-15) ---
-
-    /** The menu: the other language, clipboard, and switches marked ✓ when on. */
-    private fun menuTree(): List<MenuItem> {
-        fun check(label: String, on: Boolean) = if (on) "✓ $label" else label
-        return listOf(
-            MenuItem("lang", if (isFrench) "EN" else "FR"),
-            MenuItem("auto", check("auto", autoLanguage)),
-            // The node with children in the middle, so they grow up and out from it (K-15).
-            MenuItem(
-                "options",
-                "options ›",
-                listOf(
-                    MenuItem("fixes", check("fixes", spaceAccepts)),
-                    MenuItem("haptics", check("vibrate", haptics)),
-                    MenuItem("tint", check("tint", showNextLetters)),
-                    MenuItem("app", "settings")
-                )
-            ),
-            MenuItem("clip", "clip"),
-            MenuItem("log", check("log", logger.enabledInSettings))
-        )
-    }
-
-    private fun runMenu(item: MenuItem) {
-        logger.log("menu") { put("item", item.id) }
-        val prefs = getSharedPreferences(UsageLogger.PREFS, MODE_PRIVATE)
-        when (item.id) {
-            "lang" -> switchLanguage()
-            "clip" -> {
-                commitActiveComposing("clipboard")
-                showClipboardHistory()
-            }
-            "log" -> toggleLog()
-            "auto" -> {
-                autoLanguage = !autoLanguage
-                prefs.edit().putBoolean(KEY_AUTO_LANG, autoLanguage).apply()
-                renderQwertyRows() // accent hints follow (K-16)
-                updateLangLabel()
-                if (composingWord.isNotEmpty()) refreshWordSuggestions()
-            }
-            "fixes" -> {
-                spaceAccepts = !spaceAccepts
-                prefs.edit().putBoolean(KEY_SPACE_ACCEPTS, spaceAccepts).apply()
-                if (composingWord.isNotEmpty()) refreshWordSuggestions()
-            }
-            "haptics" -> {
-                haptics = !haptics
-                prefs.edit().putBoolean(KEY_HAPTICS, haptics).apply()
-            }
-            "tint" -> {
-                showNextLetters = !showNextLetters
-                prefs.edit().putBoolean(KEY_NEXT_LETTERS, showNextLetters).apply()
-                updateNextLetterHints()
-            }
-            "app" -> startActivity(
-                Intent(this, SettingsActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-            )
-        }
+    /** Opens the app's Settings (the mirabelle key held, K-15). */
+    private fun openSettings() {
+        commitActiveComposing("settings")
+        logger.log("settings_open")
+        startActivity(Intent(this, SettingsActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
     }
 
     /**
-     * The mirabelle key: a tap goes to the next page (K-5); held still, the keyboard greys out
-     * and the menu tree opens round the finger. Sliding onto a bubble highlights it and opens
-     * its children; lifting on a leaf does it, anywhere else does nothing.
+     * The mirabelle key: a tap goes to the next page (K-5); held still, it opens Settings
+     * (K-15). A press that slides off does nothing.
      */
     @SuppressLint("ClickableViewAccessibility")
     private fun attachSymbolsKey(btn: View) {
         val density = resources.displayMetrics.density
-        val slop = SPACE_SLIDE_SLOP_DP * density
+        val slop = SpaceSlide.SLOP_DP * density
         var downX = 0f
         var downY = 0f
-        var tracker: MenuTracker? = null
-        val keyAt = IntArray(2)
-        val overlayAt = IntArray(2)
-        fun overlayPoint(x: Float, y: Float): Pair<Float, Float> =
-            (keyAt[0] - overlayAt[0] + x) to (keyAt[1] - overlayAt[1] + y)
+        var held = false
         val hold = Runnable {
-            val overlay = holdBubbles ?: return@Runnable
-            btn.getLocationInWindow(keyAt)
-            overlay.getLocationInWindow(overlayAt)
-            val (cx, cy) = overlayPoint(downX, downY)
-            val t = MenuTracker(
-                menuTree(),
-                cx = cx,
-                cy = cy,
-                radii = MenuTracker.fit(overlay.height.toFloat(), MENU_INNER_DP * density, MENU_OUTER_DP * density),
-                width = overlay.width.toFloat(),
-                height = overlay.height.toFloat(),
-                hitRadius = MENU_HIT_DP * density
-            )
-            tracker = t
-            overlay.showMenu(t)
+            held = true
             if (haptics) rootView.performHapticFeedback(HapticFeedbackConstants.LONG_PRESS)
+            openSettings()
         }
         btn.setOnTouchListener { view, event ->
             when (event.actionMasked) {
@@ -1853,32 +1759,20 @@ class BilingualImeService : InputMethodService() {
                     view.isPressed = true
                     downX = event.x
                     downY = event.y
-                    tracker = null
+                    held = false
                     tap(view)
                     longPressHandler.postDelayed(hold, TuningConfig.LONG_PRESS_MS)
                 }
                 MotionEvent.ACTION_MOVE -> {
-                    val t = tracker
-                    if (t != null) {
-                        val (x, y) = overlayPoint(event.x, event.y)
-                        if (t.move(x, y)) {
-                            holdBubbles?.invalidate()
-                            if (t.highlighted != null) tap(view)
-                        }
-                    } else if (kotlin.math.hypot(event.x - downX, event.y - downY) > slop) {
+                    if (kotlin.math.hypot(event.x - downX, event.y - downY) > slop) {
                         longPressHandler.removeCallbacks(hold)
                     }
                 }
                 MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> {
                     view.isPressed = false
                     longPressHandler.removeCallbacks(hold)
-                    val t = tracker
-                    tracker = null
                     val up = event.actionMasked == MotionEvent.ACTION_UP
-                    if (t != null) {
-                        holdBubbles?.hideMenu()
-                        if (up) t.release()?.let { runMenu(it) }
-                    } else if (up && kotlin.math.hypot(event.x - downX, event.y - downY) <= slop) {
+                    if (up && !held && kotlin.math.hypot(event.x - downX, event.y - downY) <= slop) {
                         toggleSymbols()
                     }
                 }
@@ -1895,50 +1789,45 @@ class BilingualImeService : InputMethodService() {
     /**
      * Space: a tap types a space when the finger lifts (wherever it lifts, so a thumb that
      * drifts still counts); a slide left or right moves the cursor one character per step
-     * instead, and types nothing. The Space key shows ◂ ▸ to say so.
+     * ([SpaceSlide]) instead, and types nothing. A press that moved the cursor no step is a tap.
      */
     @SuppressLint("ClickableViewAccessibility")
     private fun attachSpace(btn: Button) {
         val density = resources.displayMetrics.density
-        val slop = SPACE_SLIDE_SLOP_DP * density
-        val step = SPACE_SLIDE_STEP_DP * density
         var downX = 0f
         var downY = 0f
-        var sliding = false
         var moved = 0
+        var slid = false
         btn.setOnTouchListener { view, event ->
             when (event.actionMasked) {
                 MotionEvent.ACTION_DOWN -> {
                     view.isPressed = true
                     downX = event.x
                     downY = event.y
-                    sliding = false
                     moved = 0
+                    slid = false
                     tap(view)
                 }
                 MotionEvent.ACTION_MOVE -> {
-                    val dx = event.x - downX
-                    if (!sliding && kotlin.math.abs(dx) > slop) {
-                        sliding = true
+                    val target = SpaceSlide.chars(event.x - downX, density)
+                    if (target != 0 && !slid) {
+                        // The first step: the press is a slide from now on (K-11).
+                        slid = true
                         spaceJustTyped = false
                         chipSpaceText = null
                         commitActiveComposing("cursor")
                         clearSuggestions()
                     }
-                    if (sliding) {
-                        val target = ((kotlin.math.abs(dx) - slop) / step).toInt() * (if (dx < 0) -1 else 1) +
-                            (if (dx < 0) -1 else 1)
-                        while (moved != target) {
-                            val right = target > moved
-                            sendDownUpKeyEvents(if (right) KeyEvent.KEYCODE_DPAD_RIGHT else KeyEvent.KEYCODE_DPAD_LEFT)
-                            moved += if (right) 1 else -1
-                            tap(view)
-                        }
+                    while (moved != target) {
+                        val right = target > moved
+                        sendDownUpKeyEvents(if (right) KeyEvent.KEYCODE_DPAD_RIGHT else KeyEvent.KEYCODE_DPAD_LEFT)
+                        moved += if (right) 1 else -1
+                        tap(view)
                     }
                 }
                 MotionEvent.ACTION_UP -> {
                     view.isPressed = false
-                    if (sliding) {
+                    if (slid) {
                         logger.log("space_slide") { put("chars", moved) }
                     } else {
                         // A thumb that bounces on Space (presses ~0.1 s apart, nothing typed between) types one space.
@@ -1958,6 +1847,90 @@ class BilingualImeService : InputMethodService() {
             }
             true
         }
+    }
+
+    /**
+     * Enter: a tap does the field's action or a new line (K-13) when the finger lifts; held
+     * still, a row of the languages opens over the keys (K-1), the one in use under the
+     * finger: slide sideways and lift to pick one, lift on the first to keep it.
+     */
+    @SuppressLint("ClickableViewAccessibility")
+    private fun attachEnter(btn: Button) {
+        var downX = 0f
+        var row: AccentRow? = null
+        val hold = Runnable {
+            val overlay = holdBubbles ?: return@Runnable
+            val (cx, _) = overlayPoint(btn, downX, 0f)
+            val (_, top) = overlayPoint(btn, 0f, 0f)
+            val r = AccentRow(
+                LanguageRow.items(Language.of(isFrench, autoLanguage)),
+                cx,
+                top,
+                btn.width / ENTER_KEYS,
+                btn.height.toFloat(),
+                overlay.width.toFloat()
+            )
+            row = r
+            overlay.showRow(r)
+            if (haptics) rootView.performHapticFeedback(HapticFeedbackConstants.LONG_PRESS)
+        }
+        btn.setOnTouchListener { view, event ->
+            when (event.actionMasked) {
+                MotionEvent.ACTION_DOWN -> {
+                    view.isPressed = true
+                    downX = event.x
+                    row = null
+                    tap(view)
+                    longPressHandler.postDelayed(hold, TuningConfig.LONG_PRESS_MS)
+                }
+                MotionEvent.ACTION_MOVE -> {
+                    val open = row ?: return@setOnTouchListener true
+                    val (x, y) = overlayPoint(view, event.x, event.y)
+                    val before = open.highlighted
+                    open.move(x, y)
+                    if (open.highlighted != before) {
+                        holdBubbles?.invalidate()
+                        tap(view)
+                    }
+                }
+                MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> {
+                    view.isPressed = false
+                    longPressHandler.removeCallbacks(hold)
+                    val open = row
+                    row = null
+                    val up = event.actionMasked == MotionEvent.ACTION_UP
+                    if (open != null) {
+                        holdBubbles?.hideRow()
+                        if (up) LanguageRow.picked(open.labels.getOrNull(open.highlighted ?: -1))?.let { setLanguage(it) }
+                    } else if (up) {
+                        handleEnter()
+                    }
+                }
+            }
+            true
+        }
+    }
+
+    /**
+     * Switches to [language] (K-1): English or French with that language's layout, or both
+     * languages, chosen per word, on the layout of the language used before (K-16). Kept for
+     * the next fields.
+     */
+    private fun setLanguage(language: Language) {
+        if (language == Language.of(isFrench, autoLanguage)) return
+        commitActiveComposing("lang_switch")
+        autoLanguage = language == Language.BOTH
+        if (language != Language.BOTH) isFrench = language == Language.FR
+        getSharedPreferences(UsageLogger.PREFS, MODE_PRIVATE).edit()
+            .putBoolean(KEY_FRENCH, isFrench)
+            .putBoolean(KEY_AUTO_LANG, autoLanguage)
+            .apply()
+        logger.log("lang") { put("lang", language.name.lowercase()) }
+        btnEnter.text = enterLabel(currentInputEditorInfo)
+        fullKeyPage = KeyPage.LETTERS
+        clearSuggestions()
+        updateLangLabel()
+        renderQwertyRows()
     }
 
     // --- Clipboard history, shown in the strip ---
@@ -2102,7 +2075,9 @@ class BilingualImeService : InputMethodService() {
         private const val CHIP_SPACE_CHARS = 40
         const val KEY_HAPTICS = "haptics"
         const val KEY_AUTO_LANG = "auto_language"
-        const val KEY_LAYOUT = "letter_layout"
+        const val KEY_FRENCH = "french"
+        const val KEY_LAYOUT_EN = "layout_en"
+        const val KEY_LAYOUT_FR = "layout_fr"
         const val KEY_NUMBER_ROW = "number_row"
         const val KEY_SIZE = "keyboard_size"
 
@@ -2128,13 +2103,9 @@ class BilingualImeService : InputMethodService() {
         const val KEY_GAP_X = 3
         const val KEY_GAP_Y = 4
         private const val SPACE_BOUNCE_MS = 150L
-        private const val SPACE_SLIDE_SLOP_DP = 14f
-        private const val SPACE_SLIDE_STEP_DP = 9f
 
-        /** The mirabelle menu: radius of the root arc and of the children's arc, and a bubble's reach. */
-        private const val MENU_INNER_DP = 78f
-        private const val MENU_OUTER_DP = 150f
-        private const val MENU_HIT_DP = 36f
+        /** Enter is this many keys wide; the language row's cells are one key wide. */
+        private const val ENTER_KEYS = 1.5f
 
         /** Backspace slide: finger travel per extra word highlighted. */
         private const val BACKSPACE_SWIPE_STEP_DP = 40f

@@ -46,7 +46,8 @@ EXTRA_EN = [
     "we'd", "they've", "they'll", "they'd", "he's", "she's", "that's", "there's", "what's",
     "who's", "let's", "here's", "where's", "how's",
     # tech vocabulary missing from wordfreq's top list
-    "refactor", "refactoring", "uppercase", "lowercase", "qwerty", "azerty", "apk", "autocorrect",
+    "refactor", "refactoring", "uppercase", "lowercase", "qwerty", "azerty", "bepo", "apk",
+    "autocorrect", "updater", "mirabelle",
 ]
 
 EXTRA_FR = [
@@ -68,7 +69,7 @@ EXTRA_FR = [
     "savez-vous", "allez-vous", "pensez-vous", "dis-moi", "dites-moi", "excusez-moi",
     "laisse-moi", "écoute-moi", "attends-moi",
     # tech vocabulary missing from wordfreq's top list
-    "azerty", "qwerty", "apk",
+    "azerty", "qwerty", "bépo", "apk", "mirabelle",
 ]
 
 

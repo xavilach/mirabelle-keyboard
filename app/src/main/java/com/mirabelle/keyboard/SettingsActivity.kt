@@ -190,20 +190,36 @@ class SettingsActivity : AppCompatActivity() {
         Toast.makeText(this, "Copied the last ${text.length / 1024} KB", Toast.LENGTH_SHORT).show()
     }
 
-    /** Layout (K-19), number row (K-20) and keyboard height (K-21). */
+    /** Each language's layout (K-19), number row (K-20) and keyboard height (K-21). */
     private fun bindLayout(prefs: android.content.SharedPreferences) {
-        val radios = mapOf(
-            LetterLayout.MATCH_LANGUAGE to R.id.radioMatch,
-            LetterLayout.QWERTY to R.id.radioQwerty,
-            LetterLayout.AZERTY to R.id.radioAzerty,
-            LetterLayout.BEPO to R.id.radioBepo
-        )
-        val group = findViewById<android.widget.RadioGroup>(R.id.groupLayout)
-        group.check(radios.getValue(KeyLayouts.layoutNamed(prefs.getString(BilingualImeService.KEY_LAYOUT, null))))
-        group.setOnCheckedChangeListener { _, id ->
-            val layout = radios.entries.firstOrNull { it.value == id }?.key ?: return@setOnCheckedChangeListener
-            prefs.edit().putString(BilingualImeService.KEY_LAYOUT, layout.name).apply()
+        fun bindGroup(group: Int, key: String, french: Boolean, radios: Map<LetterLayout, Int>) {
+            val view = findViewById<android.widget.RadioGroup>(group)
+            view.check(radios.getValue(KeyLayouts.layoutNamed(prefs.getString(key, null), french)))
+            view.setOnCheckedChangeListener { _, id ->
+                val layout = radios.entries.firstOrNull { it.value == id }?.key ?: return@setOnCheckedChangeListener
+                prefs.edit().putString(key, layout.name).apply()
+            }
         }
+        bindGroup(
+            R.id.groupLayoutEn,
+            BilingualImeService.KEY_LAYOUT_EN,
+            french = false,
+            mapOf(
+                LetterLayout.QWERTY to R.id.radioEnQwerty,
+                LetterLayout.AZERTY to R.id.radioEnAzerty,
+                LetterLayout.BEPO to R.id.radioEnBepo
+            )
+        )
+        bindGroup(
+            R.id.groupLayoutFr,
+            BilingualImeService.KEY_LAYOUT_FR,
+            french = true,
+            mapOf(
+                LetterLayout.QWERTY to R.id.radioFrQwerty,
+                LetterLayout.AZERTY to R.id.radioFrAzerty,
+                LetterLayout.BEPO to R.id.radioFrBepo
+            )
+        )
 
         val numberRow = findViewById<SwitchCompat>(R.id.switchNumberRow)
         numberRow.isChecked = prefs.getBoolean(BilingualImeService.KEY_NUMBER_ROW, false)

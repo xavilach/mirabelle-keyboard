@@ -7,11 +7,10 @@
     <color name="kb_mod_bg">#1F2125</color>
     <color name="kb_mod_pressed">#34373D</color>
     <color name="kb_outline">#26282C</color>
-    <color name="kb_accent">#E9B730</color>   <!-- the only accent: highlights, active state, Enter, logging dot -->
+    <color name="kb_accent">#E9B730</color>   <!-- the only accent: highlights, active state, Enter -->
     <color name="kb_on_accent">#2A1D00</color>
     <color name="kb_accent_pressed">#F4CF5E</color>
-    <color name="kb_branch">#6B5844</color>   <!-- the mirabelle menu's tree: wood, not an accent -->
-    <color name="kb_leaf">#6FA84A</color>     <!-- the tree's leaves, the launcher icon's leaf green -->
+    <color name="kb_log_key">#5C4813</color>  <!-- the mirabelle key while the field is logged: the accent darkened towards black -->
     <color name="kb_alt_key_bg">#3A3D44</color>   <!-- alternate pages' character keys: a lighter grey -->
     <color name="kb_alt_key_pressed">#4E525A</color>
     <color name="kb_text">#E3E5E8</color>

@@ -171,7 +171,7 @@ class ImeStartTest {
             it.putString(BilingualImeService.KEY_LAYOUT_FR, "BEPO")
         }
         assertEquals("b", firstKey(french))
-        val (_, english) = started { it.putString(BilingualImeService.KEY_LAYOUT_FR, "BEPO") }
+        val (_, english) = started { it.putBoolean(BilingualImeService.KEY_FRENCH, false) }
         assertEquals("q", firstKey(english))
         val (_, azertyEnglish) = started { it.putString(BilingualImeService.KEY_LAYOUT_EN, "AZERTY") }
         assertEquals("a", firstKey(azertyEnglish))
@@ -191,7 +191,9 @@ class ImeStartTest {
     fun holdingEnterPicksTheLanguage() {
         // Spec: K-1, K-13
         val (service, view) = started { }
-        bodyHeight(view)
+        // In a window, so the row is placed where Enter really is (at the right edge).
+        Robolectric.buildActivity(android.app.Activity::class.java).setup().get().setContentView(view)
+        ShadowLooper.idleMainLooper()
         val enter = view.findViewById<View>(R.id.btnEnter)
         val cell = enter.width / 1.5f
         val x = enter.width / 2f

@@ -222,10 +222,19 @@ class ImeStartTest {
     }
 
     @Test
-    fun autoLanguageLeavesSpaceBlank() {
+    fun autoLanguageShowsOnlyTheSlideOnSpace() {
         // Spec: K-4, K-16
         val (_, view) = started { it.putBoolean(BilingualImeService.KEY_AUTO_LANG, true) }
-        assertEquals("", spaceText(view))
+        assertEquals("◂   ▸", spaceText(view))
+    }
+
+    @Test
+    fun enterNamesTheLanguageItsHoldPicksFrom() {
+        // Spec: K-1
+        val (_, view) = started { it.putBoolean(BilingualImeService.KEY_FRENCH, true).putBoolean(BilingualImeService.KEY_AUTO_LANG, false) }
+        assertEquals("FR", view.findViewById<KeyButton>(R.id.btnEnter).cornerHint)
+        val (_, both) = started { it.putBoolean(BilingualImeService.KEY_AUTO_LANG, true) }
+        assertEquals("∅", both.findViewById<KeyButton>(R.id.btnEnter).cornerHint)
     }
 
     @Test

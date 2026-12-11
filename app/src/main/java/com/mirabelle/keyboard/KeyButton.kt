@@ -30,6 +30,14 @@ class KeyButton @JvmOverloads constructor(
             }
         }
 
+    /** Colour of [cornerHint] (grey by default; Enter's is dark on the gold). */
+    var hintColor: Int
+        get() = hintPaint.color
+        set(value) {
+            hintPaint.color = value
+            invalidate()
+        }
+
     /** Space between the key's cell and its visible background, so the hint stays inside it. */
     var insetX = 0
     var insetY = 0

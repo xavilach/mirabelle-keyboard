@@ -136,7 +136,7 @@ class BilingualImeService : InputMethodService() {
     private lateinit var rootView: View
     private lateinit var btnSymbols: KeyButton
     private lateinit var btnSpace: Button
-    private lateinit var btnEnter: Button
+    private lateinit var btnEnter: KeyButton
     private lateinit var suggestionContainer: LinearLayout
     private lateinit var row0: LinearLayout
     private lateinit var row1: LinearLayout
@@ -176,6 +176,7 @@ class BilingualImeService : InputMethodService() {
         btnSymbols = rootView.findViewById(R.id.btnSymbols)
         btnSpace = rootView.findViewById(R.id.btnSpace)
         btnEnter = rootView.findViewById(R.id.btnEnter)
+        btnEnter.hintColor = getColor(R.color.kb_on_accent)
         suggestionContainer = rootView.findViewById(R.id.suggestionContainer)
         chipsInStrip = -1
         row0 = rootView.findViewById(R.id.row0)
@@ -577,8 +578,14 @@ class BilingualImeService : InputMethodService() {
         showSuggestions(shown, StripMode.SWIPE)
     }
 
-    /** Space names the language when it has no correction to show: "◂ EN ▸"; with auto language, nothing (K-4). */
-    private fun updateLangLabel() = refreshSpaceLabel()
+    /**
+     * Space names the language when it has no correction to show: "◂ EN ▸"; with auto language,
+     * only "◂ ▸" (K-4). Enter's corner names the language its hold picks from (K-1).
+     */
+    private fun updateLangLabel() {
+        if (::btnEnter.isInitialized) btnEnter.cornerHint = Language.of(isFrench, autoLanguage).label
+        refreshSpaceLabel()
+    }
 
     private fun refreshSpaceLabel() {
         if (!::btnSpace.isInitialized) return
@@ -588,7 +595,7 @@ class BilingualImeService : InputMethodService() {
             btnSpace.setTextColor(getColor(R.color.kb_accent))
         } else {
             btnSpace.text = when {
-                autoLanguage -> ""
+                autoLanguage -> "◂   ▸"
                 isFrench -> "◂   FR   ▸"
                 else -> "◂   EN   ▸"
             }

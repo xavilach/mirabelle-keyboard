@@ -109,6 +109,62 @@ class ImeStartTest {
         assertEquals("1", firstKey(view))
     }
 
+    private fun bodyHeight(view: View): Int {
+        val body = view.findViewById<View>(R.id.keyboardBody)
+        val density = view.resources.displayMetrics.density
+        view.measure(
+            View.MeasureSpec.makeMeasureSpec((400 * density).toInt(), View.MeasureSpec.EXACTLY),
+            View.MeasureSpec.makeMeasureSpec((2000 * density).toInt(), View.MeasureSpec.AT_MOST)
+        )
+        view.layout(0, 0, view.measuredWidth, view.measuredHeight)
+        return body.measuredHeight
+    }
+
+    private fun started(setup: (android.content.SharedPreferences.Editor) -> Unit): Pair<BilingualImeService, View> {
+        val service = Robolectric.buildService(BilingualImeService::class.java).create().get()
+        service.getSharedPreferences(UsageLogger.PREFS, android.content.Context.MODE_PRIVATE).edit().also(setup).commit()
+        val view = service.onCreateInputView()
+        val info = EditorInfo().apply {
+            inputType = InputType.TYPE_CLASS_TEXT
+            packageName = "com.example"
+        }
+        service.onStartInput(info, false)
+        service.onStartInputView(info, false)
+        return service to view
+    }
+
+    @Test
+    fun theNumberRowSitsAboveTheLettersAndAddsARow() {
+        // Spec: K-20
+        val (_, plain) = started { it.putBoolean(BilingualImeService.KEY_NUMBER_ROW, false) }
+        val (_, withDigits) = started { it.putBoolean(BilingualImeService.KEY_NUMBER_ROW, true) }
+        assertEquals(View.GONE, plain.findViewById<View>(R.id.row0).visibility)
+        val row0 = withDigits.findViewById<ViewGroup>(R.id.row0)
+        assertEquals(View.VISIBLE, row0.visibility)
+        assertEquals(10, row0.childCount)
+        assertEquals("1", (row0.getChildAt(0) as TextView).text.toString())
+        val shorter = bodyHeight(plain)
+        val taller = bodyHeight(withDigits)
+        assertEquals(shorter * 5.1f / 4.1f, taller.toFloat(), 2f)
+        // The letter keys keep their height.
+        assertEquals(plain.findViewById<View>(R.id.row1).height.toFloat(), withDigits.findViewById<View>(R.id.row1).height.toFloat(), 2f)
+    }
+
+    @Test
+    fun theSizeSettingScalesTheKeyboard() {
+        // Spec: K-21
+        val (_, normal) = started { it.putInt(BilingualImeService.KEY_SIZE, 100) }
+        val (_, big) = started { it.putInt(BilingualImeService.KEY_SIZE, 120) }
+        assertEquals(bodyHeight(normal) * 1.2f, bodyHeight(big).toFloat(), 2f)
+    }
+
+    @Test
+    fun bepoIsPickedWhateverTheLanguage() {
+        // Spec: K-19
+        val (_, view) = started { it.putString(BilingualImeService.KEY_LAYOUT, "BEPO") }
+        assertEquals("b", firstKey(view))
+    }
+
     private fun firstKey(view: View): String {
         var v: View = view.findViewById<ViewGroup>(R.id.row1).getChildAt(0)
         while (v is ViewGroup) v = v.getChildAt(0)

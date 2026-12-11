@@ -3,6 +3,9 @@ package com.mirabelle.keyboard.engine
 /** The keyboard's pages: the letters, then the alternate pages in the order Shift cycles them. */
 enum class KeyPage { LETTERS, SYMBOLS_123, SYMBOLS_MORE, EMOJI }
 
+/** The letter layout picked in Settings (K-19); [MATCH_LANGUAGE] is AZERTY in French, else QWERTY. */
+enum class LetterLayout { MATCH_LANGUAGE, QWERTY, AZERTY, BEPO }
+
 object KeyLayouts {
 
     val QWERTY = listOf(
@@ -16,6 +19,36 @@ object KeyLayouts {
         listOf("q", "s", "d", "f", "g", "h", "j", "k", "l", "m"),
         listOf("⇧", "w", "x", "c", "v", "b", "n", "'", "⌫")
     )
+
+    /** BÉPO's letters on three rows of ten keys (è, à, ç and ê by long press, K-19). */
+    val BEPO = listOf(
+        listOf("b", "é", "p", "o", "v", "d", "l", "j", "z", "w"),
+        listOf("a", "u", "i", "e", "c", "t", "s", "r", "n", "m"),
+        listOf("⇧", "y", "x", "k", "'", "q", "g", "h", "f", "⌫")
+    )
+
+    /** The letter rows for [layout] when the language is French or not (K-1, K-19). */
+    fun letters(layout: LetterLayout, french: Boolean): List<List<String>> = when (layout) {
+        LetterLayout.MATCH_LANGUAGE -> if (french) AZERTY else QWERTY
+        LetterLayout.QWERTY -> QWERTY
+        LetterLayout.AZERTY -> AZERTY
+        LetterLayout.BEPO -> BEPO
+    }
+
+    /** The layout stored under [name] in the preferences; anything unknown matches the language. */
+    fun layoutNamed(name: String?): LetterLayout = LetterLayout.entries.firstOrNull { it.name == name } ?: LetterLayout.MATCH_LANGUAGE
+
+    /**
+     * Key widths of a row, in keys: ⇧ and ⌫ share what the other keys leave of [width], so the
+     * edges line up with a full row (1.5 each beside seven keys, 1 each beside eight).
+     */
+    fun keyWeights(row: List<String>, width: Int = 10): List<Float> {
+        val mods = row.count { it in MODIFIERS }
+        val modWidth = if (mods == 0) 0f else maxOf(1f, (width - (row.size - mods)).toFloat() / mods)
+        return row.map { if (it in MODIFIERS) modWidth else 1f }
+    }
+
+    private val MODIFIERS = setOf("⇧", "⌫")
 
     val SYMBOLS_123 = listOf(
         listOf("1", "2", "3", "4", "5", "6", "7", "8", "9", "0"),
@@ -85,7 +118,8 @@ object KeyLayouts {
 
 /**
  * Key centres in key units (x: key widths, y: rows) for a letter layout, laid out like the
- * keyboard draws it: 9-key letter rows get half a key of margin each side, ⇧ and ⌫ are 1.5 wide.
+ * keyboard draws it: 9-key letter rows get half a key of margin each side, ⇧ and ⌫ fill the
+ * rest of their row ([KeyLayouts.keyWeights]).
  * Used when no real key positions are known yet, and by tests.
  */
 object KeyGeometry {
@@ -93,7 +127,7 @@ object KeyGeometry {
         val out = HashMap<Char, Pair<Float, Float>>()
         val total = rows.first().size.toFloat()
         rows.forEachIndexed { r, keys ->
-            val weights = keys.map { if (it in setOf("⇧", "⌫")) 1.5f else 1f }
+            val weights = KeyLayouts.keyWeights(keys, rows.first().size)
             val halfOffset = keys.size == 9 && keys.all { it.length == 1 && it[0].isLetter() }
             val rowWidth = weights.sum() + if (halfOffset) 1f else 0f
             val scale = total / rowWidth

@@ -41,4 +41,19 @@ class LayoutPagesTest {
         }
         assertEquals("abc", KeyLayouts.pageName(KeyPage.LETTERS))
     }
+
+    @Test
+    fun theLayoutSettingIsIndependentOfTheLanguage() {
+        // Spec: K-19, K-1
+        assertEquals(KeyLayouts.QWERTY, KeyLayouts.letters(LetterLayout.MATCH_LANGUAGE, french = false))
+        assertEquals(KeyLayouts.AZERTY, KeyLayouts.letters(LetterLayout.MATCH_LANGUAGE, french = true))
+        for (french in listOf(true, false)) {
+            assertEquals(KeyLayouts.QWERTY, KeyLayouts.letters(LetterLayout.QWERTY, french))
+            assertEquals(KeyLayouts.AZERTY, KeyLayouts.letters(LetterLayout.AZERTY, french))
+            assertEquals(KeyLayouts.BEPO, KeyLayouts.letters(LetterLayout.BEPO, french))
+        }
+        assertEquals(LetterLayout.BEPO, KeyLayouts.layoutNamed("BEPO"))
+        assertEquals(LetterLayout.MATCH_LANGUAGE, KeyLayouts.layoutNamed(null))
+        assertEquals(LetterLayout.MATCH_LANGUAGE, KeyLayouts.layoutNamed("DVORAK"))
+    }
 }

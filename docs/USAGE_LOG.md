@@ -20,7 +20,7 @@ Every line has `t` (epoch ms) and `e` (event).
 | `field_start` / `field_end` | `app`, `inputType`, `imeOptions`, `lang` | A field gained or lost focus. |
 | `layout` | `layout`, `density`, `screenW`, `screenH`, `keys` {char: [left, top, width, height]} | Letter key rectangles, in the same pixels as `tap`. |
 | `tap` | `key`, `x`, `y`, `shift`, `composing` (before the tap) | A letter key press. |
-| `key` | `key`, `composing` | Another key (⇧, symbols, apostrophe). |
+| `key` | `key`, `composing` | Another key (⇧, symbols, apostrophe); `digit` for a number-row key (which digit is not logged). |
 | `inword_suggest` | `word`, `words` | Cursor placed inside a word: suggestions for the whole word. |
 | `crash` | `stack` | An uncaught exception: types and code lines only, no messages. Written to `crash.jsonl` even when the log is off; Settings shows the newest. |
 | `word_delete` with `swipe` | `swipe` (word count) | Words highlighted by sliding left on Backspace and deleted on release. |

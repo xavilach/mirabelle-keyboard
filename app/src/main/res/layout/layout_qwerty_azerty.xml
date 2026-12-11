@@ -7,6 +7,16 @@
     android:paddingHorizontal="3dp"
     android:paddingTop="4dp">
 
+    <!-- Number row (Settings, K-20): digits above the letters, outside the swipe area. -->
+    <LinearLayout
+        android:id="@+id/row0"
+        android:layout_width="match_parent"
+        android:layout_height="0dp"
+        android:layout_weight="1"
+        android:gravity="center"
+        android:orientation="horizontal"
+        android:visibility="gone" />
+
     <!-- Letter area: the letter rows; tap a key or swipe across them. -->
     <com.mirabelle.keyboard.SwipeFrameLayout
         android:id="@+id/letterArea"

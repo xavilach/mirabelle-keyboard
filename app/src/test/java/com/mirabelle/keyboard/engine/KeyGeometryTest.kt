@@ -55,11 +55,38 @@ class KeyGeometryTest {
         assertAt(0.5f, 0.5f, c['a'])
         assertAt(0.25f, 1.5f, c['c'])
         assertAt(1.75f, 1.5f, c['f'])
-        // A row with a wide key: ⇧ takes 1.5 of 3.5, scaled to 2.
+        // A full row leaves ⇧ nothing: it is one key wide, and the row of 3 is scaled to 2.
         val d = KeyGeometry.centers(listOf(listOf("a", "b"), listOf("⇧", "x", "y")))
-        val scale = 2f / 3.5f
-        assertAt(1.5f * scale + 0.5f * scale, 1.5f, d['x'])
-        assertAt(2.5f * scale + 0.5f * scale, 1.5f, d['y'])
+        val scale = 2f / 3f
+        assertAt(1.5f * scale, 1.5f, d['x'])
+        assertAt(2.5f * scale, 1.5f, d['y'])
         assertTrue(d.keys == setOf('a', 'b', 'x', 'y'))
+    }
+
+    @Test
+    fun bepoFitsAllLettersInTenColumns() {
+        // Spec: K-19
+        val c = KeyGeometry.centers(KeyLayouts.BEPO)
+        assertAt(0.5f, 0.5f, c['b'])
+        assertAt(1.5f, 0.5f, c['é'])
+        assertAt(9.5f, 0.5f, c['w'])
+        assertAt(0.5f, 1.5f, c['a'])
+        assertAt(9.5f, 1.5f, c['m'])
+        // ⇧ and ⌫ are one key wide beside eight keys: y sits in the second column.
+        assertAt(1.5f, 2.5f, c['y'])
+        assertAt(8.5f, 2.5f, c['f'])
+        val letters = c.keys.filter { it in 'a'..'z' }
+        assertEquals(26, letters.size)
+    }
+
+    @Test
+    fun modifiersFillWhatTheRowLeaves() {
+        // Spec: K-19, K-5
+        assertEquals(listOf(1.5f, 1f, 1f, 1f, 1f, 1f, 1f, 1f, 1.5f), KeyLayouts.keyWeights(KeyLayouts.QWERTY[2]))
+        assertEquals(listOf(1f, 1f, 1f, 1f, 1f, 1f, 1f, 1f, 1f, 1f), KeyLayouts.keyWeights(KeyLayouts.BEPO[2]))
+        assertEquals(List(10) { 1f }, KeyLayouts.keyWeights(KeyLayouts.QWERTY[0]))
+        for (rows in listOf(KeyLayouts.QWERTY, KeyLayouts.AZERTY, KeyLayouts.BEPO, KeyLayouts.SYMBOLS_123)) {
+            for (row in rows) assertEquals(10f, KeyLayouts.keyWeights(row).sum() + if (row.size == 9 && "⇧" !in row) 1f else 0f, 1e-4f)
+        }
     }
 }

@@ -14,14 +14,16 @@ English/French Android keyboard with deterministic autocorrect. Target device: P
   alias is read from the keystore. Never put a key, password or alias in the repo.
 
 ## Keyboard
-- One keyboard: `EN` = English + QWERTY, `FR` = French + AZERTY; Space shows which; the
-  mirabelle key's menu switches both. Its `auto` switch keeps the layout and sends each word to
+- One keyboard: `EN` = English, `FR` = French; Space shows which; the mirabelle key's menu
+  switches it. The letter layout follows the language (QWERTY for EN, AZERTY for FR) unless
+  Settings picks QWERTY, AZERTY or BÉPO (`KeyLayouts.letters`). Its `auto` switch keeps the layout and sends each word to
   the English or French dictionary, chosen per word (`engine/AutoLanguage.kt`); Space then shows
   `◂ FR+EN ▸`. Tap or swipe on the same keys
   (`SwipeFrameLayout`). No other modes, no drawn pads.
 - Every key does one visible thing; no hidden zones. A two-word split is a chip only.
 - The keyboard has one fixed height (`@dimen/kb_body_height` plus the strip; lower on
-  short screens and in landscape); nothing changes its size. It must look right on 320–480dp-wide phones, any
+  short screens and in landscape; times Settings' keyboard height, plus a row with the number
+  row, `KeyboardSize`); nothing while typing changes its size. It must look right on 320–480dp-wide phones, any
   density, both orientations (`ScreenSizesTest`, screenshots in the reports' `screens/`).
 - The strip: one row under the keys, 12dp above the system ⌄: suggestions while typing (or
   accents, selection chips, autofill) or the clipboard history; empty after a space (`‹`
@@ -30,7 +32,7 @@ English/French Android keyboard with deterministic autocorrect. Target device: P
 - Gestures live only on keys that never start a swiped word (Space, Backspace, the symbols key),
   and each is shown on the key or by the menu's bubbles. Letters have tap, swipe and hold only;
   Shift (on the letters), comma and period only type.
-- No digits on letter keys. In French, accented letters show small in the key's top-right corner
+- No digits on letter keys; Settings' number row (off by default) puts `1`–`0` above the letters. In French, accented letters show small in the key's top-right corner
   and long press opens a row of keys one key-height above (`engine/AccentRow.kt`): the letter
   under the finger, then its accents; slide sideways and lift. No greying, no tree. French accents only (à â é è ê ë î ï ô œ ù û ç, `ACCENTS_FR`);
   English offers none.
@@ -62,8 +64,9 @@ English/French Android keyboard with deterministic autocorrect. Target device: P
   the accent. Likely next letters get a key in a shade of the gold accent (darkened towards black, never mixed with grey: `KeyTint`). On the alternate pages only the character keys change colour, to a lighter grey (`kb_alt_key_bg`); Shift, Backspace and the bottom row don't. The usage log
   is off by default; a `•` after `EN`/`FR` on Space means the field is logged. ⇧ is a drawn
   arrow (`ic_shift_*`).
-- Settings has a "Try it" card with the typing test (`TypingTest.kt`) and a "Test fields" card
-  with one field per kind of field (`TestFields.kt`).
+- Settings: sections that open and close (Setup, Layout, Typing, Typing test, Test fields,
+  Usage log), short labels and at most one plain sentence under a setting. The typing test is
+  `TypingTest.kt`, the test fields `TestFields.kt`.
 
 ## Corrections
 - Word engine in `engine/` (pure Kotlin, no Android): one weighted edit-distance trie search,

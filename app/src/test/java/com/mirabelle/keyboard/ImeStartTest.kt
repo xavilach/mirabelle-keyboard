@@ -175,6 +175,17 @@ class ImeStartTest {
         assertEquals("q", firstKey(english))
         val (_, azertyEnglish) = started { it.putString(BilingualImeService.KEY_LAYOUT_EN, "AZERTY") }
         assertEquals("a", firstKey(azertyEnglish))
+        // Both languages have their own layout, QWERTY unless picked, whatever language was before.
+        val (_, both) = started {
+            it.putBoolean(BilingualImeService.KEY_FRENCH, true)
+            it.putBoolean(BilingualImeService.KEY_AUTO_LANG, true)
+        }
+        assertEquals("q", firstKey(both))
+        val (_, bepoBoth) = started {
+            it.putBoolean(BilingualImeService.KEY_AUTO_LANG, true)
+            it.putString(BilingualImeService.KEY_LAYOUT_BOTH, "BEPO")
+        }
+        assertEquals("b", firstKey(bepoBoth))
     }
 
     @Test

@@ -270,6 +270,7 @@ class BilingualImeService : InputMethodService() {
         autoLanguage = prefs.getBoolean(KEY_AUTO_LANG, false)
         layoutEn = KeyLayouts.layoutNamed(prefs.getString(KEY_LAYOUT_EN, null), french = false)
         layoutFr = KeyLayouts.layoutNamed(prefs.getString(KEY_LAYOUT_FR, null), french = true)
+        layoutBoth = KeyLayouts.layoutNamed(prefs.getString(KEY_LAYOUT_BOTH, null), french = false)
         numberRow = prefs.getBoolean(KEY_NUMBER_ROW, false)
         sizePercent = KeyboardSize.clamp(prefs.getInt(KEY_SIZE, KeyboardSize.DEFAULT_PERCENT))
         if (::rootView.isInitialized) applyBodyHeight()
@@ -439,6 +440,7 @@ class BilingualImeService : InputMethodService() {
     /** Each language's layout, picked in Settings (K-19) and read when a field starts. */
     private var layoutEn = LetterLayout.QWERTY
     private var layoutFr = LetterLayout.AZERTY
+    private var layoutBoth = LetterLayout.QWERTY
 
     /** Settings: the number row above the letters (K-20) and the keyboard's size (K-21). */
     private var numberRow = false
@@ -446,7 +448,11 @@ class BilingualImeService : InputMethodService() {
 
     /** Letter rows: the layout picked in Settings, by default AZERTY for French and QWERTY for English. */
     /** The layout of the language in use; with both languages, of the one picked before (K-16). */
-    private fun currentLayout() = if (isFrench) layoutFr else layoutEn
+    private fun currentLayout() = when {
+        autoLanguage -> layoutBoth
+        isFrench -> layoutFr
+        else -> layoutEn
+    }
 
     private fun letterLayout() = KeyLayouts.letters(currentLayout())
 
@@ -2010,6 +2016,7 @@ class BilingualImeService : InputMethodService() {
         const val KEY_SERIES = "series"
         const val KEY_LAYOUT_EN = "layout_en"
         const val KEY_LAYOUT_FR = "layout_fr"
+        const val KEY_LAYOUT_BOTH = "layout_both"
         const val KEY_NUMBER_ROW = "number_row"
         const val KEY_SIZE = "keyboard_size"
 

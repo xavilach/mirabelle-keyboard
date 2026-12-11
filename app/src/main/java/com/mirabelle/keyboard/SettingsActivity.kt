@@ -223,6 +223,16 @@ class SettingsActivity : AppCompatActivity() {
                 LetterLayout.BEPO to R.id.radioFrBepo
             )
         )
+        bindGroup(
+            R.id.groupLayoutBoth,
+            BilingualImeService.KEY_LAYOUT_BOTH,
+            french = false,
+            mapOf(
+                LetterLayout.QWERTY to R.id.radioBothQwerty,
+                LetterLayout.AZERTY to R.id.radioBothAzerty,
+                LetterLayout.BEPO to R.id.radioBothBepo
+            )
+        )
 
         val numberRow = findViewById<SwitchCompat>(R.id.switchNumberRow)
         numberRow.isChecked = prefs.getBoolean(BilingualImeService.KEY_NUMBER_ROW, false)

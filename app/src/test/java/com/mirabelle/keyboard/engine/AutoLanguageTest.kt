@@ -19,7 +19,8 @@ class AutoLanguageTest {
                 WordEntry("on", 9300),
                 WordEntry("pour", 5000),
                 WordEntry("auto", 5000),
-                WordEntry("automatic", 5200)
+                WordEntry("automatic", 5200),
+                WordEntry("tres", 3000)
             )
         )
     }
@@ -39,7 +40,8 @@ class AutoLanguageTest {
                 WordEntry("the", 5000),
                 WordEntry("au", 9000),
                 WordEntry("aux", 8000),
-                WordEntry("hel", 2500)
+                WordEntry("hel", 2500),
+                WordEntry("très", 7000)
             )
         )
     }
@@ -171,5 +173,21 @@ class AutoLanguageTest {
         // Equally frequent: the language picked before.
         assertTrue(pick("on", "", base = true).french)
         assertFalse(pick("on", "", base = false).french)
+    }
+
+    @Test
+    fun aWordWithoutItsAccentsIsAWordOfThatLanguage() {
+        // Spec: K-16
+        // "tres" is a rare English word and French "très" without its accent: in a French
+        // sentence it is French, and Space offers the accent.
+        val p = pick("tres", "le temps est ")
+        assertTrue(p.french)
+        assertEquals("très", p.suggestions.spaceWord)
+        assertFalse(pick("tres", "the weather is ").french)
+        // "ecole" spells "école".
+        assertTrue(pick("ecole", "", base = false).french)
+        assertEquals(7000, fr.bareFrequency("tres"))
+        assertEquals(6500, fr.bareFrequency("aujourdhui"))
+        assertEquals(0, fr.bareFrequency("xyz"))
     }
 }

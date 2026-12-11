@@ -3,6 +3,8 @@ package com.mirabelle.keyboard.engine
 /**
  * Auto language (K-16): each word goes to one dictionary, English or French, never a blend.
  * The sentence's lean ([lean]) counts its words that are clearly more frequent in one language.
+ * A typed word counts as a word of a language when it spells one of its words, accents and
+ * apostrophes aside ("tres" is French "très", "dont" English "don't").
  * A typed word of one language only goes there when it is a real word and not a likely start of
  * another ([TuningConfig.AUTO_LANG_SWITCH_LETTERS], [TuningConfig.AUTO_LANG_SWITCH_FREQ]);
  * a word of both languages goes the sentence's way, or, at the start of a sentence, the way it is
@@ -27,8 +29,8 @@ class AutoLanguage(private val en: DeterministicPredictor, private val fr: Deter
         fun inEnglish() = en.suggest(typed, touches, keyCenters, elision = false, previous = previous)
         val l = lean(recent)
         val leanFrench = if (l == 0) baseFrench else l > 0
-        val frFreq = fr.frequencyWithElision(typed, elision = true)
-        val enFreq = en.frequency(typed)
+        val frFreq = maxOf(fr.frequencyWithElision(typed, elision = true), fr.bareFrequency(typed))
+        val enFreq = maxOf(en.frequency(typed), en.bareFrequency(typed))
         if ((frFreq > 0) != (enFreq > 0)) {
             val french = frFreq > 0
             val against = if (french) -l else l

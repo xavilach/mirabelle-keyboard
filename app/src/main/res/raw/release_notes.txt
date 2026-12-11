@@ -1,3 +1,7 @@
+# 1.25.0
+- Both languages: French typed without accents (tres, deja, cafe) stays French and gets its accents.
+- Space no longer takes away an accent you picked (Â stays Â).
+
 # 1.24.0
 - Both languages (∅): the first word of a sentence goes to the language it belongs to.
 - Enter shows the language in use in its corner; hold it to switch.

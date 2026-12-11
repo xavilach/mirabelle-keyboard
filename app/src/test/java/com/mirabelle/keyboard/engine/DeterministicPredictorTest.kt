@@ -227,6 +227,18 @@ class DeterministicPredictorTest {
     }
 
     @Test
+    fun spaceNeverTakesAwayATypedAccent() {
+        // Spec: W-9
+        val words = listOf(WordEntry("a", 7000), WordEntry("été", 6000), WordEntry("après", 6500))
+        val p = DeterministicPredictor().apply { loadDictionary(words) }
+        val centers = KeyGeometry.centers(KeyLayouts.QWERTY)
+        assertEquals(null, p.suggest("â", emptyList(), centers, elision = false).spaceWord)
+        // A slip that keeps the typed accent is still fixed.
+        assertEquals("été", p.suggest("éte", emptyList(), centers, elision = false).spaceWord)
+        assertEquals("après", p.suggest("aprés", emptyList(), centers, elision = false).spaceWord)
+    }
+
+    @Test
     fun spaceNeverDropsTheFirstLetter() {
         // Spec: W-9
         val p = DeterministicPredictor().apply { loadDictionary(listOf(WordEntry("board", 6000), WordEntry("think", 6500))) }

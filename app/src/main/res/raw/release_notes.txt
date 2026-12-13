@@ -1,9 +1,9 @@
 # 1.31.1
-- Words from usage logs are no longer in the app's word lists or tests.
+- Privacy clean-up of the word lists and tests.
 
 # 1.31.0
-- Personal dictionary: undo a fix, or tap "typed", and that word is never corrected again.
-- A word you leave as typed in three different places is learnt too.
+- Personal dictionary: a word you put back after a fix is no longer corrected.
+- Words you often leave as typed are learnt too.
 - Settings → Typing: Learn words, and Personal words to see, delete, add or clear them.
 
 # 1.30.0
@@ -17,7 +17,7 @@
 - French accents from context and punctuation accepting fixes can each be turned off.
 
 # 1.28.0
-- Both languages: dont, cest, tres count the same as don't, c'est, très.
+- Both languages: words typed without accents or apostrophes count like the real word.
 
 # 1.27.0
 - Both languages (∅) has its own layout in Settings (QWERTY until you pick another).
@@ -26,8 +26,8 @@
 - Both languages: a sentence starting with On or A follows the sentences before it.
 
 # 1.25.0
-- Both languages: French typed without accents (tres, deja, cafe) stays French and gets its accents.
-- Space no longer takes away an accent you picked (Â stays Â).
+- Both languages: French typed without accents stays French and gets its accents.
+- Space no longer takes away an accent you picked.
 
 # 1.24.0
 - Both languages (∅): the first word of a sentence goes to the language it belongs to.

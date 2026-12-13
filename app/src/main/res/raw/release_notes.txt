@@ -1,3 +1,6 @@
+# 1.33.0
+- French keeps its space before ? ! : and ;, also when typing in both languages.
+
 # 1.32.0
 - The usage log turns itself off after 10 minutes, and after every update.
 

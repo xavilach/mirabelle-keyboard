@@ -55,7 +55,7 @@ What the keyboard does and where the code is. Paths are under
 | Split chip | `ibtried` → `I tried`, `ofthe` → `of the`. | `bestSplit()` |
 | Merge chip | `aujourd hui` → `aujourd'hui`. | `mergeWith()` |
 | French accents from context | `a côté` → `à côté`, `j'ai du dormir` → `dû`, `là ou` → `où`, `bien sur` → `sûr`. Shown on Space; only changes the word before if it's unchanged. A setting turns them off. | `engine/ContextAccents.kt` |
-| Punctuation | `. , ? ! : ; ) …` accept the fix shown on Space. A setting turns that off. The space Space added is taken back before `. , ) …` (and `? ! : ;` in English). | `commitPunctuation()` |
+| Punctuation | `. , ? ! : ; ) …` accept the fix shown on Space. A setting turns that off. The space Space added is taken back before `. , ) …` (and `? ! : ;` in English; French keeps it, and with both languages the last word's language decides). | `commitPunctuation()`, `engine/PunctuationSpace.kt` |
 | Back into a word | When the cursor lands right after a word, or the keyboard opens with the cursor right after one, it becomes the active word again. | `reopenWordBeforeCursor()`, `onStartInputView()` |
 | Selected word | Select one word to get chips that replace it. | `suggestForSelection()` |
 | Context model | A second-order chain from Tatoeba (the last two words of the sentence or line) that only ranks corrections and completions while a word is typed. Nothing is offered after a space. | `engine/NextWordModel.kt`, `scripts/generate_bigrams.py` |

@@ -112,6 +112,7 @@ English, French or both, picked on Enter's row; a layout for each; with both, a 
 | P-5 | Password, email, URL, number and phone fields: no suggestions, no swipe, no log. Incognito fields: no log. | P |
 | P-6 | No clipboard history: the keyboard never reads the clipboard (Settings may copy the usage log to it). | U, R |
 | P-7 | A crash is recorded on the phone even with the log off (exception types and code lines only) and the newest shows in Settings. | P |
+| P-8 | The usage log stays on for 10 minutes after the Settings switch turns it on, then turns itself off; any update of the app turns it off; Settings shows the switch as it is. | U |
 
 ## Updater
 

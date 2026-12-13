@@ -485,7 +485,7 @@
 
             <TextView
                 style="@style/SettingsDesc"
-                android:text="Records typing on this phone to help tune autocorrect. Never in password, email or number fields." />
+                android:text="Records typing on this phone for 10 minutes to tune autocorrect; off after an update, never in password, email or number fields." />
 
             <TextView
                 android:id="@+id/txtLogSize"

@@ -9,7 +9,8 @@ English/French Android keyboard with deterministic autocorrect. Target device: P
 - Write about what the code is and does, never how it got there: no changelogs, dates, "used
   to", "now", version-by-version notes or stories from testing, in docs, comments or this file.
   The one record of versions is the release notes, `app/src/main/res/raw/release_notes.txt`:
-  each version adds a `# <version>` section on top, a few short `- ` lines in the user's words.
+  each version adds a `# <version>` section on top, a few short `- ` lines in the user's words, saying in general what changed: no
+  example words or specific cases.
   Settings lists them (`WhatsNew`); CI publishes the newest as the GitHub release's notes, which
   the updater shows.
 - Never commit private data: no usage logs (`*.jsonl`, `mirabelle-usage-*`), no sentences
@@ -61,7 +62,7 @@ English/French Android keyboard with deterministic autocorrect. Target device: P
 - Look: dark only (keyboard and app), neutral greys, one mirabelle-gold accent (`kb_accent`,
   #E9B730), sans-serif, rounded keys without outlines, darker modifier keys, Enter filled with
   the accent. Likely next letters get a key in a shade of the gold accent (darkened towards black, never mixed with grey: `KeyTint`). On the alternate pages only the character keys change colour, to a lighter grey (`kb_alt_key_bg`); Shift, Backspace and the bottom row don't. The usage log
-  is off by default. ⇧ is a drawn
+  is off by default, on for 10 minutes from Settings, off after any update. ⇧ is a drawn
   arrow (`ic_shift_*`).
 - Settings: sections that open and close (Setup, Layout, Typing, Usage log, Release notes, Developer), short
   labels and at most one plain sentence under a setting. Developer (closed by default) holds

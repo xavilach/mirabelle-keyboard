@@ -13,7 +13,10 @@ English/French Android keyboard with deterministic autocorrect. Target device: P
   Settings lists them (`WhatsNew`); CI publishes the newest as the GitHub release's notes, which
   the updater shows.
 - Never commit private data: no usage logs (`*.jsonl`, `mirabelle-usage-*`), no sentences
-  someone typed, no signing keys or passwords. A typo test case is a single word.
+  someone typed, no signing keys or passwords. A usage log only shows which corner cases to
+  handle: no word seen in a log, not even one, goes into code, data lists, tests, comments,
+  docs, release notes, commit messages or PR text. Test each case with a made-up example of
+  the same kind (a typo case is a made-up word on its own).
 - Signing: CI decodes `SIGNING_KEYSTORE_B64` and reads `SIGNING_KEYSTORE_PASSWORD`; the key
   alias is read from the keystore. Never put a key, password or alias in the repo.
 

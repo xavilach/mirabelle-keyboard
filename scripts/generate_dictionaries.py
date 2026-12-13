@@ -34,8 +34,8 @@ FRAGMENTS = {
 }
 
 # Listed by wordfreq but not words a person types in English: they only block a fix of the
-# word next to them on the keyboard ("ne" for "me", "nr" for "mr", "wr" for "we").
-NOT_WORDS = {"en": {"ne", "nr", "wr"}, "fr": set()}
+# word next to them on the keyboard ("ne" for "me", "nr" for "mr").
+NOT_WORDS = {"en": {"ne", "nr"}, "fr": set()}
 
 EN_CAPITALIZED = {"i": "I", "i'm": "I'm", "i've": "I've", "i'll": "I'll", "i'd": "I'd"}
 
@@ -47,7 +47,7 @@ EXTRA_EN = [
     "who's", "let's", "here's", "where's", "how's",
     # tech vocabulary missing from wordfreq's top list
     "refactor", "refactoring", "uppercase", "lowercase", "qwerty", "azerty", "bepo", "apk",
-    "autocorrect", "updater", "mirabelle", "orchestrate",
+    "autocorrect", "updater", "mirabelle",
 ]
 
 EXTRA_FR = [

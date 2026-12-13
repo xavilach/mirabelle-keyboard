@@ -1,3 +1,6 @@
+# 1.31.1
+- Words from usage logs are no longer in the app's word lists or tests.
+
 # 1.31.0
 - Personal dictionary: undo a fix, or tap "typed", and that word is never corrected again.
 - A word you leave as typed in three different places is learnt too.
@@ -7,7 +10,7 @@
 - A press that drifts on its key, or a slide in the middle of a word, no longer swipes.
 - Closing the keyboard mid-word: when it opens again, that word is still corrected.
 - Backspace right after a period that fixed a word puts your word back.
-- "wr" is fixed to "we"; "orchestrate" is a word.
+- Two English dictionary fixes.
 
 # 1.29.0
 - Settings → Typing → Correction: Off, Gentle, Normal, Bold, or Custom with your own two values.

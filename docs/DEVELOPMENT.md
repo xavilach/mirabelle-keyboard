@@ -42,8 +42,9 @@ and mutation tables to the run's summary page.
 ## Tests
 - Trust: a pull request is merged once CI is green, so CI checks every requirement marked U or C
   in the spec (`check_spec_trace.py` fails on one with no test) and never skips the corpus tests.
-- A behaviour seen wrong on the phone becomes a corpus case: a typo in `AutocorrectCorpusTest`, a
-  word or sentence typed with both languages in `AutoLanguageCorpusTest`.
+- A behaviour seen wrong on the phone becomes a corpus case made up to be like it, never the
+  words from the log: a typo in `AutocorrectCorpusTest`, a word or sentence typed with both
+  languages in `AutoLanguageCorpusTest`.
 - Coverage (JaCoCo, `enableUnitTestCoverage`): engine ≥ 95% lines, ≥ 85% branches.
 - Mutation testing (Pitest, `gradle mutationTest`): flips comparisons, swaps arithmetic, drops
   calls in the compiled engine and runs the engine tests against each change; at least 80% must
@@ -61,7 +62,7 @@ Spec → test → code.
 1. Check the rules in `CLAUDE.md`.
 2. Spec: add or edit the requirement in `docs/SPEC.md`.
 3. Test: write a test whose first line is `// Spec: <ID>`. Put logic in `engine/` so it can be
-   tested on the JVM. A missed typo goes into `AutocorrectCorpusTest` as a single word.
+   tested on the JVM. A missed typo gets a made-up typo of the same kind in `AutocorrectCorpusTest`.
 4. Code: make the test pass.
 5. Update `docs/FEATURES.md` (and `docs/USAGE_LOG.md` for new events).
 6. Bump `versionCode`/`versionName` in `app/build.gradle.kts`.

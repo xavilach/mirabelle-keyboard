@@ -1,3 +1,6 @@
+# 1.32.0
+- French keeps its space before ? ! : and ;, also when typing in both languages.
+
 # 1.31.0
 - Personal dictionary: undo a fix, or tap "typed", and that word is never corrected again.
 - A word you leave as typed in three different places is learnt too.

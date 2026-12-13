@@ -97,7 +97,7 @@ class PersonalWords {
         /** Longest word kept: anything longer is not a word typed on purpose. */
         const val MAX_LETTERS = 40
 
-        /** French elisions left out in front of a word: "l'agy" -> "agy". */
+        /** French elisions left out in front of a word: "l'aib" -> "zib". */
         private val ELISIONS = setOf("l", "d", "j", "m", "n", "s", "t", "c", "qu", "jusqu", "lorsqu", "puisqu")
 
         /** Reads [serialize]'s text; a line it cannot read is skipped. */
@@ -122,7 +122,7 @@ class PersonalWords {
         /**
          * The word [token] would be learnt as, or null when it cannot be learnt: at least 2
          * letters, no digits, only letters with `'` or `-` inside. Unless [keepCase], a capital
-         * on the first letter only is dropped ("Agy" -> "agy", "iPhone" and "NASA" stay); ’ is
+         * on the first letter only is dropped ("Aib" -> "aib", "iPhone" and "NASA" stay); ’ is
          * spelled '.
          */
         fun learnable(token: String, elision: Boolean, keepCase: Boolean = false): String? {

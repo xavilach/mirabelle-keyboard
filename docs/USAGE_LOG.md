@@ -54,6 +54,6 @@ Every line has `t` (epoch ms) and `e` (event).
 ## Using it
 
 - Compare each `tap` with the key it was meant for to find keys that get missed, and in which direction.
-- `undo_accept`, `keep_typed` and retyped words show bad fixes; add them to `AutocorrectCorpusTest`.
+- `undo_accept`, `keep_typed` and retyped words show bad fixes; test each with a made-up case of the same kind, never the logged word.
 - `scripts/preview_personal_words.py <log>` prints the words the personal dictionary would learn from a log.
 - Two `tap`s far apart in time with a letter missing between them usually mean a press that hit nothing.

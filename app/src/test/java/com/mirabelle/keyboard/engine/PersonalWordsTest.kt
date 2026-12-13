@@ -9,7 +9,7 @@ import org.junit.Test
 /** The personal dictionary: when a word is learnt, what it does, and the file (W-16 to W-19). */
 class PersonalWordsTest {
 
-    private val dictionary = setOf("gay", "the", "école")
+    private val dictionary = setOf("plom", "the", "école")
     private val isWord: (String) -> Boolean = { it.lowercase() in dictionary }
 
     private fun PersonalWords.commit(token: String, how: Commit, field: Long = 1L, elision: Boolean = false) =
@@ -27,10 +27,10 @@ class PersonalWordsTest {
     fun undoingSpacesCorrectionLearnsTheWordAtOnce() {
         // Spec: W-16
         val p = PersonalWords()
-        assertEquals(Learnt("agy", "undo"), p.commit("agy", Commit.UNDONE))
-        assertTrue(p.contains("agy"))
-        assertTrue(p.contains("AGY"))
-        assertEquals(listOf("agy"), p.words)
+        assertEquals(Learnt("aib", "undo"), p.commit("aib", Commit.UNDONE))
+        assertTrue(p.contains("aib"))
+        assertTrue(p.contains("AIB"))
+        assertEquals(listOf("aib"), p.words)
     }
 
     @Test
@@ -45,14 +45,14 @@ class PersonalWordsTest {
     fun aPlainWordIsLearntInTheThirdDifferentField() {
         // Spec: W-16
         val p = PersonalWords()
-        assertNull(p.commit("agy", Commit.PLAIN, field = 10L))
-        assertNull(p.commit("agy", Commit.PLAIN, field = 10L))
-        assertNull(p.commit("agy", Commit.PLAIN, field = 10L))
-        assertNull(p.commit("agy", Commit.PLAIN, field = 20L))
-        assertEquals(listOf("agy"), p.counted)
-        assertFalse(p.contains("agy"))
-        assertEquals(Learnt("agy", "repeat"), p.commit("agy", Commit.PLAIN, field = 30L))
-        assertTrue(p.contains("agy"))
+        assertNull(p.commit("aib", Commit.PLAIN, field = 10L))
+        assertNull(p.commit("aib", Commit.PLAIN, field = 10L))
+        assertNull(p.commit("aib", Commit.PLAIN, field = 10L))
+        assertNull(p.commit("aib", Commit.PLAIN, field = 20L))
+        assertEquals(listOf("aib"), p.counted)
+        assertFalse(p.contains("aib"))
+        assertEquals(Learnt("aib", "repeat"), p.commit("aib", Commit.PLAIN, field = 30L))
+        assertTrue(p.contains("aib"))
         assertEquals(emptyList<String>(), p.counted)
         assertEquals(3, TuningConfig.LEARN_REPEAT_FIELDS)
     }
@@ -61,10 +61,10 @@ class PersonalWordsTest {
     fun aWordAlreadyLearntIsNotLearntAgain() {
         // Spec: W-16
         val p = PersonalWords()
-        p.commit("agy", Commit.UNDONE)
-        assertNull(p.commit("agy", Commit.UNDONE))
-        assertNull(p.commit("Agy", Commit.TYPED_CHIP))
-        assertNull(p.commit("agy", Commit.PLAIN))
+        p.commit("aib", Commit.UNDONE)
+        assertNull(p.commit("aib", Commit.UNDONE))
+        assertNull(p.commit("Aib", Commit.TYPED_CHIP))
+        assertNull(p.commit("aib", Commit.PLAIN))
         assertEquals(emptyList<String>(), p.counted)
     }
 
@@ -72,7 +72,7 @@ class PersonalWordsTest {
     fun aDictionaryWordIsNeverLearnt() {
         // Spec: W-16
         val p = PersonalWords()
-        assertNull(p.commit("gay", Commit.UNDONE))
+        assertNull(p.commit("plom", Commit.UNDONE))
         assertNull(p.commit("The", Commit.TYPED_CHIP))
         assertNull(p.commit("école", Commit.PLAIN))
         assertEquals(emptyList<String>(), p.words)
@@ -97,14 +97,14 @@ class PersonalWordsTest {
     @Test
     fun aFrenchElisionIsLeftOut() {
         // Spec: W-16
-        assertEquals("agy", PersonalWords.learnable("l'agy", elision = true))
-        assertEquals("agy", PersonalWords.learnable("qu’agy", elision = true))
-        assertEquals("agy", PersonalWords.learnable("jusqu'agy", elision = true))
-        assertEquals("l'agy", PersonalWords.learnable("l'agy", elision = false))
+        assertEquals("aib", PersonalWords.learnable("l'aib", elision = true))
+        assertEquals("aib", PersonalWords.learnable("qu’aib", elision = true))
+        assertEquals("aib", PersonalWords.learnable("jusqu'aib", elision = true))
+        assertEquals("l'aib", PersonalWords.learnable("l'aib", elision = false))
         assertEquals("y'all", PersonalWords.learnable("y'all", elision = true))
         assertNull(PersonalWords.learnable("l'a", elision = true))
         val p = PersonalWords()
-        assertEquals(Learnt("agy", "undo"), p.commit("d'agy", Commit.UNDONE, elision = true))
+        assertEquals(Learnt("aib", "undo"), p.commit("d'aib", Commit.UNDONE, elision = true))
         // "l'école": the word after the elision is a dictionary word.
         assertNull(p.commit("l'école", Commit.UNDONE, elision = true))
     }
@@ -112,14 +112,14 @@ class PersonalWordsTest {
     @Test
     fun aCapitalOnTheFirstLetterOnlyIsDropped() {
         // Spec: W-17
-        assertEquals("agy", PersonalWords.learnable("Agy", elision = false))
+        assertEquals("aib", PersonalWords.learnable("Aib", elision = false))
         assertEquals("iPhone", PersonalWords.learnable("iPhone", elision = false))
         assertEquals("NASA", PersonalWords.learnable("NASA", elision = false))
         assertEquals("McDo", PersonalWords.learnable("McDo", elision = false))
-        assertEquals("agy", PersonalWords.learnable(" agy ", elision = false))
+        assertEquals("aib", PersonalWords.learnable(" aib ", elision = false))
         // A word added in Settings keeps the spelling typed there.
-        assertEquals("Xa", PersonalWords.learnable("Xa", elision = false, keepCase = true))
-        assertEquals("Xa", PersonalWords().add("Xa"))
+        assertEquals("Zed", PersonalWords.learnable("Zed", elision = false, keepCase = true))
+        assertEquals("Zed", PersonalWords().add("Zed"))
     }
 
     @Test
@@ -151,15 +151,15 @@ class PersonalWordsTest {
     fun wordsCanBeAddedForgottenAndCleared() {
         // Spec: W-18
         val p = PersonalWords()
-        assertEquals("Xa", p.add("Xa"))
+        assertEquals("Zed", p.add("Zed"))
         assertEquals("mirabelle", p.add("mirabelle"))
         assertNull(p.add("Mirabelle"))
         assertNull(p.add("x"))
-        assertEquals("l'agy", p.add("l'agy"))
-        assertEquals(listOf("l'agy", "mirabelle", "Xa"), p.words)
+        assertEquals("l'aib", p.add("l'aib"))
+        assertEquals(listOf("l'aib", "mirabelle", "Zed"), p.words)
         assertTrue(p.forget("MIRABELLE"))
         assertFalse(p.forget("mirabelle"))
-        assertEquals(listOf("l'agy", "Xa"), p.words)
+        assertEquals(listOf("l'aib", "Zed"), p.words)
         p.commit("zork", Commit.PLAIN)
         p.clear()
         assertEquals(emptyList<String>(), p.words)
@@ -170,25 +170,25 @@ class PersonalWordsTest {
     fun wordsAreListedAToZ() {
         // Spec: W-18
         val p = PersonalWords()
-        for (w in listOf("zork", "Bob", "agy", "bob")) p.add(w)
-        assertEquals(listOf("agy", "Bob", "zork"), p.words)
+        for (w in listOf("zork", "Bob", "aib", "bob")) p.add(w)
+        assertEquals(listOf("aib", "Bob", "zork"), p.words)
         p.add("BOBO")
         p.add("Bobo2")
         p.add("Ab")
-        assertEquals(listOf("Ab", "agy", "Bob", "BOBO", "zork"), p.words)
+        assertEquals(listOf("Ab", "aib", "Bob", "BOBO", "zork"), p.words)
     }
 
     @Test
     fun theFileKeepsWordsAndCounts() {
         // Spec: W-19
         val p = PersonalWords()
-        p.commit("agy", Commit.UNDONE)
+        p.commit("aib", Commit.UNDONE)
         p.add("iPhone")
         p.commit("zork", Commit.PLAIN, field = 5L)
         p.commit("zork", Commit.PLAIN, field = 7L)
         p.commit("blip", Commit.PLAIN, field = 6L)
         val text = p.serialize()
-        assertEquals("learnt\tagy\nlearnt\tiPhone\ntyped\tzork\t5,7\ntyped\tblip\t6\n", text)
+        assertEquals("learnt\taib\nlearnt\tiPhone\ntyped\tzork\t5,7\ntyped\tblip\t6\n", text)
         val q = PersonalWords.parse(text)
         assertEquals(p.words, q.words)
         assertEquals(listOf("zork", "blip"), q.counted)
@@ -201,24 +201,24 @@ class PersonalWordsTest {
     fun aLineThatCannotBeReadIsSkipped() {
         // Spec: W-19
         val text = listOf(
-            "learnt\tagy",
+            "learnt\taib",
             "learnt",
             "learnt\tb2b",
             "learnt\tok\textra",
             "typed\tzork",
             "typed\tzork\tx,y",
             "typed\tblip\t4,x,4",
-            "typed\tagy\t3",
+            "typed\taib\t3",
             "other\tword",
             "",
             "learnt\tZork",
             "learnt\tzork"
         ).joinToString("\n")
         val p = PersonalWords.parse(text)
-        assertEquals(listOf("agy", "zork"), p.words)
-        // "agy" is learnt, so its count is dropped; "blip" keeps its one readable field.
+        assertEquals(listOf("aib", "zork"), p.words)
+        // "aib" is learnt, so its count is dropped; "blip" keeps its one readable field.
         assertEquals(listOf("blip"), p.counted)
-        assertEquals("learnt\tagy\nlearnt\tzork\ntyped\tblip\t4\n", p.serialize())
+        assertEquals("learnt\taib\nlearnt\tzork\ntyped\tblip\t4\n", p.serialize())
         assertEquals(listOf("Zork"), PersonalWords.parse("learnt\tZork").words)
         assertEquals(emptyList<String>(), PersonalWords.parse("").words)
     }
@@ -237,15 +237,15 @@ class PersonalWordsTest {
     @Test
     fun aLearntWordIsAWordSoSpaceNeverChangesIt() {
         // Spec: W-17
-        val p = predictor("gay" to 5000, "guy" to 5200, "the" to 7000)
-        assertEquals("gay", p.suggest("agy", taps("agy"), qwerty, elision = false).spaceWord)
-        p.setPersonal(listOf("agy"))
-        val s = p.suggest("agy", taps("agy"), qwerty, elision = false)
+        val p = predictor("plom" to 5000, "plum" to 5200, "the" to 7000)
+        assertEquals("plom", p.suggest("lpom", taps("lpom"), qwerty, elision = false).spaceWord)
+        p.setPersonal(listOf("lpom"))
+        val s = p.suggest("lpom", taps("lpom"), qwerty, elision = false)
         assertTrue(s.typedIsWord)
         assertNull(s.spaceWord)
-        assertTrue(p.isWord("agy"))
-        assertTrue(p.isPersonal("AGY"))
-        assertEquals(TuningConfig.PERSONAL_FREQ, p.frequency("agy"))
+        assertTrue(p.isWord("lpom"))
+        assertTrue(p.isPersonal("LPOM"))
+        assertEquals(TuningConfig.PERSONAL_FREQ, p.frequency("lpom"))
         assertEquals(4500, TuningConfig.PERSONAL_FREQ)
     }
 
@@ -270,23 +270,23 @@ class PersonalWordsTest {
     @Test
     fun aDictionaryWordKeepsItsOwnFrequency() {
         // Spec: W-17
-        val p = predictor("gay" to 5000)
-        p.setPersonal(listOf("Gay", "agy"))
-        assertEquals(5000, p.frequency("gay"))
-        assertFalse(p.isPersonal("gay"))
-        assertTrue(p.isPersonal("agy"))
-        assertEquals(1, p.suggest("ga", taps("ga"), qwerty, elision = false).words.count { it.equals("gay", ignoreCase = true) })
+        val p = predictor("plom" to 5000)
+        p.setPersonal(listOf("Plom", "aib"))
+        assertEquals(5000, p.frequency("plom"))
+        assertFalse(p.isPersonal("plom"))
+        assertTrue(p.isPersonal("aib"))
+        assertEquals(1, p.suggest("pl", taps("pl"), qwerty, elision = false).words.count { it.equals("plom", ignoreCase = true) })
     }
 
     @Test
     fun newPersonalWordsReplaceTheOldOnesAndSurviveADictionaryLoad() {
         // Spec: W-17
         val p = predictor("the" to 7000)
-        p.setPersonal(listOf("agy"))
-        p.setPersonal(listOf("agy"))
-        assertTrue(p.isWord("agy"))
+        p.setPersonal(listOf("aib"))
+        p.setPersonal(listOf("aib"))
+        assertTrue(p.isWord("aib"))
         p.setPersonal(listOf("zork"))
-        assertFalse(p.isWord("agy"))
+        assertFalse(p.isWord("aib"))
         assertTrue(p.isWord("zork"))
         p.loadDictionary(listOf(WordEntry("hello", 5000)))
         assertTrue(p.isWord("zork"))
@@ -302,10 +302,10 @@ class PersonalWordsTest {
         // Spec: W-17, L-2
         val en = predictor("the" to 7000, "is" to 6800, "good" to 6000)
         val fr = predictor("le" to 7000, "est" to 6800, "bon" to 5800)
-        en.setPersonal(listOf("agy"))
-        fr.setPersonal(listOf("agy"))
+        en.setPersonal(listOf("aib"))
+        fr.setPersonal(listOf("aib"))
         val auto = AutoLanguage(en, fr)
-        assertEquals(0, auto.lean(listOf("agy", "agy", "agy")))
-        assertEquals(auto.lean(listOf("the")), auto.lean(listOf("the", "agy")))
+        assertEquals(0, auto.lean(listOf("aib", "aib", "aib")))
+        assertEquals(auto.lean(listOf("the")), auto.lean(listOf("the", "aib")))
     }
 }

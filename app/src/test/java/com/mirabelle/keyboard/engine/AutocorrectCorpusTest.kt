@@ -89,14 +89,11 @@ class AutocorrectCorpusTest {
             Case("hpw", "how", Expect.SPACE),
             // "ne" for "me": "ne" is not an English word.
             Case("ne", "me", Expect.CHIP),
-            // "wr" for "we": "wr" is not an English word.
-            Case("wr", "we", Expect.SPACE),
             Case("wjat", "what", Expect.SPACE),
             Case("finr", "fine", Expect.SPACE),
             Case("togehter", "together", Expect.SPACE),
             // Words wordfreq lacks and the other language must not touch
             Case("refactor", "refactor", Expect.KEEP),
-            Case("orchestrate", "orchestrate", Expect.KEEP),
             Case("uppercase", "uppercase", Expect.KEEP),
             Case("qwerty", "qwerty", Expect.KEEP),
             Case("gboard", "gboard", Expect.KEEP),

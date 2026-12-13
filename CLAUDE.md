@@ -65,7 +65,7 @@ English/French Android keyboard with deterministic autocorrect. Target device: P
 - Look: dark only (keyboard and app), neutral greys, one mirabelle-gold accent (`kb_accent`,
   #E9B730), sans-serif, rounded keys without outlines, darker modifier keys, Enter filled with
   the accent. Likely next letters get a key in a shade of the gold accent (darkened towards black, never mixed with grey: `KeyTint`). On the alternate pages only the character keys change colour, to a lighter grey (`kb_alt_key_bg`); Shift, Backspace and the bottom row don't. The usage log
-  is off by default. ⇧ is a drawn
+  is off by default, on for 10 minutes from Settings, off after any update. ⇧ is a drawn
   arrow (`ic_shift_*`).
 - Settings: sections that open and close (Setup, Layout, Typing, Usage log, Release notes, Developer), short
   labels and at most one plain sentence under a setting. Developer (closed by default) holds

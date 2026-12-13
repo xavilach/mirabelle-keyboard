@@ -9,7 +9,8 @@ Share (a `.txt` file, one JSON object per line), Save (file picker) or Copy (the
 - No internet permission. The log leaves the phone only when you export it.
 - Not recorded in password, email, URL, number or phone fields, or in incognito fields
   (`IME_FLAG_NO_PERSONALIZED_LEARNING`). Autofill chips and emoji are not logged.
-- Off by default. The Settings switch turns it on or off. A gold-tinted mirabelle key means the field is logged.
+- Off by default. The Settings switch turns it on for 10 minutes; it then turns itself off,
+  and any update of the app turns it off (P-8). A gold-tinted mirabelle key means the field is logged.
 
 ## Events
 

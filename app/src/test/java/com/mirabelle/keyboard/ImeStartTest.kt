@@ -225,7 +225,11 @@ class ImeStartTest {
     fun aLoggedFieldTintsTheMirabelleKeyAndNothingElse() {
         // Spec: K-4
         val (_, plain) = started { it.putBoolean(UsageLogger.KEY_LOG_ENABLED, false) }
-        val (_, logged) = started { it.putBoolean(UsageLogger.KEY_LOG_ENABLED, true) }
+        val (_, logged) = started {
+            it.putBoolean(UsageLogger.KEY_LOG_ENABLED, true)
+                .putLong(UsageLogger.KEY_LOG_ON_AT, System.currentTimeMillis())
+                .putInt(UsageLogger.KEY_LOG_VERSION, BuildConfig.VERSION_CODE)
+        }
         assertFalse(plain.findViewById<View>(R.id.btnSymbols).isActivated)
         assertTrue(logged.findViewById<View>(R.id.btnSymbols).isActivated)
         assertEquals(spaceText(plain), spaceText(logged))

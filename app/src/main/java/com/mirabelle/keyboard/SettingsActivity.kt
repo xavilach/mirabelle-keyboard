@@ -22,6 +22,7 @@ import com.mirabelle.keyboard.engine.SpaceRule
 class SettingsActivity : AppCompatActivity() {
 
     private lateinit var txtLogSize: TextView
+    private lateinit var switchLog: SwitchCompat
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -63,10 +64,10 @@ class SettingsActivity : AppCompatActivity() {
         addTestFields(findViewById(R.id.testFields), scroll)
 
         val prefs = getSharedPreferences(UsageLogger.PREFS, Context.MODE_PRIVATE)
-        val switchLog = findViewById<SwitchCompat>(R.id.switchLog)
+        switchLog = findViewById(R.id.switchLog)
         switchLog.isChecked = UsageLogger.isEnabled(prefs)
         switchLog.setOnCheckedChangeListener { _, checked ->
-            prefs.edit().putBoolean(UsageLogger.KEY_LOG_ENABLED, checked).apply()
+            UsageLogger.setEnabled(prefs, checked)
         }
 
         bindCorrection(prefs)
@@ -109,6 +110,8 @@ class SettingsActivity : AppCompatActivity() {
 
     override fun onResume() {
         super.onResume()
+        // The log turns itself off after a while (P-8): show it.
+        switchLog.isChecked = UsageLogger.isEnabled(getSharedPreferences(UsageLogger.PREFS, Context.MODE_PRIVATE))
         refreshLogSize()
         refreshImeStatus()
     }

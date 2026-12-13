@@ -1,5 +1,8 @@
-# 1.31.1
+# 1.32.1
 - Privacy clean-up of the word lists and tests.
+
+# 1.32.0
+- The usage log turns itself off after 10 minutes, and after every update.
 
 # 1.31.0
 - Personal dictionary: a word you put back after a fix is no longer corrected.

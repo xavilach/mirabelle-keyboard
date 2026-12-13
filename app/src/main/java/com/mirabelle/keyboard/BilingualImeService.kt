@@ -1191,7 +1191,7 @@ class BilingualImeService : InputMethodService() {
 
     private fun commitPunctuation(punct: String) {
         // "château ." -> "château.": the space Space just added goes before . and , (and before
-        // ? ! : ; in English; French keeps its space there).
+        // ? ! : ; in English); French puts a no-break space before ? ! : ; » (W-21).
         // A correction shown on Space ("›dû dormir") is accepted by a word-ending mark too, then
         // the mark takes the place of that space: "J'ai du dormir" + "." -> "J'ai dû dormir."
         var accepted: Accepted? = null
@@ -1204,25 +1204,30 @@ class BilingualImeService : InputMethodService() {
             handleSpace("punct")
             accepted = lastAutoAccept
         }
-        val french = PunctuationSpace.french(autoLanguage, isFrench, lastWordFrench)
-        val takeSpace = spaceJustTyped && PunctuationSpace.takesSpace(punct, french)
+        val french = PunctuationSpace.french(autoLanguage, isFrench, lastWordFrench) && !isSensitiveField
+        val wasSpaceJustTyped = spaceJustTyped
         spaceJustTyped = false
         chipSpaceText = null
         lastAutoAccept = null
         commitActiveComposing("punct")
         clearSuggestions()
         val ic = currentInputConnection
-        var spaceTaken = false
-        if (takeSpace && ic != null && ic.getTextBeforeCursor(1, 0)?.toString() == " ") {
-            ic.deleteSurroundingText(1, 0)
-            spaceTaken = true
+        val prev = ic?.getTextBeforeCursor(1, 0)?.lastOrNull()
+        val fix = PunctuationSpace.before(punct, french, wasSpaceJustTyped, prev)
+        if (fix.delete > 0) ic?.deleteSurroundingText(fix.delete, 0)
+        if (fix.delete > 0 && fix.insert.isEmpty()) {
             logger.log("space_before_punct_removed") { put("punct", punct) }
+        } else if (fix.insert.isNotEmpty()) {
+            logger.log("nobreak_space_before_punct") { put("punct", punct); put("replaced", fix.delete > 0) }
         }
-        ic?.commitText(punct, 1)
+        val text = PunctuationSpace.text(punct, french)
+        ic?.commitText(fix.insert + text, 1)
+        // "« " brings its space: a Space pressed right after it adds none (as after a chip).
+        if (text != punct) chipSpaceText = ic?.getTextBeforeCursor(CHIP_SPACE_CHARS, 0)?.toString()
         // Backspace right after takes back the fix and the mark together (W-4).
         if (accepted != null) {
-            val word = if (spaceTaken) accepted.committed.trimEnd(' ') else accepted.committed
-            lastAutoAccept = accepted.copy(committed = word + punct)
+            val word = accepted.committed.dropLast(fix.delete)
+            lastAutoAccept = accepted.copy(committed = word + fix.insert + text)
         }
         updateAutoCaps()
     }

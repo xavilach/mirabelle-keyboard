@@ -1,3 +1,7 @@
+# 1.34.0
+- In French, the space before ? ! : ; and » is added when missing and never breaks the line.
+- « and » are on the second symbols page.
+
 # 1.33.0
 - French keeps its space before ? ! : and ;, also when typing in both languages.
 

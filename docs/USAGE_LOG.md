@@ -49,6 +49,7 @@ Every line has `t` (epoch ms) and `e` (event).
 | `test_start` / `test_end` | `id`, `lang`, `target`, `typed`, `ms`, `charErrors`, `wpm` | Typing test; `lang` is the set (en, fr, both). Taps in between belong to it. |
 | `lang` | `lang` | Language picked on Enter's row (en, fr, both). |
 | `enter`, `space_before_punct_removed` | | Enter pressed, a space taken back before punctuation. |
+| `nobreak_space_before_punct` | `punct`, `replaced` | French: a no-break space put before a mark; `replaced` when it took the place of a space. |
 
 ## Using it
 

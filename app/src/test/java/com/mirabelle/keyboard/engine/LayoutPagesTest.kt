@@ -32,6 +32,14 @@ class LayoutPagesTest {
     }
 
     @Test
+    fun frenchQuotesAreOnTheSymbolPage() {
+        // Spec: W-21
+        val keys = KeyLayouts.SYMBOLS_MORE.flatten()
+        assertTrue("«" in keys && "»" in keys)
+        assertEquals(keys.indexOf("«") + 1, keys.indexOf("»"))
+    }
+
+    @Test
     fun letterLayoutsHaveNoDigits() {
         // Spec: K-5
         for (layout in listOf(KeyLayouts.QWERTY, KeyLayouts.AZERTY)) {

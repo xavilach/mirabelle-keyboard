@@ -1,3 +1,6 @@
+# 1.32.0
+- The usage log turns itself off after 10 minutes, and after every update.
+
 # 1.31.0
 - Personal dictionary: undo a fix, or tap "typed", and that word is never corrected again.
 - A word you leave as typed in three different places is learnt too.

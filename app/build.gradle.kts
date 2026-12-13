@@ -10,10 +10,14 @@ android {
         applicationId = "com.mirabelle.keyboard"
         minSdk = 26
         targetSdk = 36
-        versionCode = 44
-        versionName = "1.31.0"
+        versionCode = 46
+        versionName = "1.32.0"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
+    }
+
+    buildFeatures {
+        buildConfig = true
     }
 
     // Personal signing key, so every new APK installs as an update over the previous one.

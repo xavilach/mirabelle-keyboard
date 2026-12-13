@@ -20,7 +20,8 @@ import org.json.JSONObject
  *
  * The service never calls the logger while [active] is false, which is the case in password,
  * email, URL, number and phone fields, in fields that ask for no personalised learning
- * (incognito tabs), and whenever logging is switched off in Settings.
+ * (incognito tabs), and whenever logging is off: off by default, on for [ON_MS] once switched
+ * on in Settings, and off again after any update of the app (P-2, P-8).
  */
 class UsageLogger(context: Context) {
 
@@ -51,7 +52,7 @@ class UsageLogger(context: Context) {
     }
 
     fun log(type: String, fill: JSONObject.() -> Unit = {}) {
-        if (!active) return
+        if (!active || !enabledInSettings) return
         write(type, fill)
     }
 
@@ -82,10 +83,42 @@ class UsageLogger(context: Context) {
     companion object {
         const val PREFS = "mirabelle"
         const val KEY_LOG_ENABLED = "usage_log_enabled"
+        const val KEY_LOG_ON_AT = "usage_log_on_at"
+        const val KEY_LOG_VERSION = "usage_log_version"
+
+        /** How long the log stays on after the Settings switch turns it on. */
+        const val ON_MS = 10 * 60 * 1000L
         private const val MAX_BYTES = 50L * 1024 * 1024
         private const val TRIM_EVERY = 500
 
-        fun isEnabled(prefs: android.content.SharedPreferences) = prefs.getBoolean(KEY_LOG_ENABLED, false)
+        /**
+         * On only if switched on in Settings less than [ON_MS] ago, by this version of the app:
+         * an update or the clock running out turns it off.
+         */
+        fun isEnabled(
+            prefs: android.content.SharedPreferences,
+            now: Long = System.currentTimeMillis(),
+            version: Int = BuildConfig.VERSION_CODE
+        ): Boolean {
+            if (!prefs.getBoolean(KEY_LOG_ENABLED, false)) return false
+            if (prefs.getInt(KEY_LOG_VERSION, -1) != version) return false
+            val since = now - prefs.getLong(KEY_LOG_ON_AT, Long.MIN_VALUE / 2)
+            return since in 0 until ON_MS
+        }
+
+        /** The Settings switch: on starts the [ON_MS] window for this version. */
+        fun setEnabled(
+            prefs: android.content.SharedPreferences,
+            on: Boolean,
+            now: Long = System.currentTimeMillis(),
+            version: Int = BuildConfig.VERSION_CODE
+        ) {
+            prefs.edit()
+                .putBoolean(KEY_LOG_ENABLED, on)
+                .putLong(KEY_LOG_ON_AT, now)
+                .putInt(KEY_LOG_VERSION, version)
+                .apply()
+        }
 
         fun logDir(context: Context) = File(context.filesDir, "usage_log")
 

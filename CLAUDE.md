@@ -103,7 +103,11 @@ English/French Android keyboard with deterministic autocorrect. Target device: P
   `CONTEXT_MAX_BONUS_COMPLETION`) and are offered as completions.
 - Series (`engine/Sequences.kt`): counting, ordinals, days, months, seasons continue, when
   Settings → Developer → Series is on (off by default).
-- Nothing is learnt on the phone.
+- The only thing learnt on the phone is the personal dictionary (`engine/PersonalWords.kt`, W-16
+  to W-19): a word in neither dictionary, learnt when Space's fix of it is undone, its `"typed"`
+  chip is tapped, or it is typed as is in 3 fields; it goes into both predictors at
+  `PERSONAL_FREQ`. Stored in `noBackupFilesDir`, never in backups or the log export. Corpus tests
+  run with no personal words.
 
 ## Privacy and platform
 - The keyboard has no `INTERNET` permission, no telemetry. The separate updater app (`updater/`,

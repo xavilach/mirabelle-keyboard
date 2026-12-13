@@ -83,6 +83,16 @@ object TuningConfig {
     /** ...and the typed word, if it has at least this many letters, is not a word of the other language. */
     const val FOREIGN_MIN_LETTERS = 3
 
+    // --- Personal dictionary (W-16, W-17) ---
+    /** A learnt word's frequency in both languages (Zipf × 1000): a fairly common word. */
+    const val PERSONAL_FREQ = 4500
+
+    /** A word committed as typed, with no correction shown, in this many different fields is learnt. */
+    const val LEARN_REPEAT_FIELDS = 3
+
+    /** Words counted towards [LEARN_REPEAT_FIELDS] kept at most (the oldest go first). */
+    const val LEARN_PENDING_MAX = 200
+
     // --- Service side ---
     /** Distance from the tapped key centre within which neighbouring keys are considered (tap search). */
     const val TAP_RADIUS_KEYS = 1.3f

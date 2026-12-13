@@ -31,6 +31,7 @@ Every line has `t` (epoch ms) and `e` (event).
 | `pick` | `via` (chip / keep_typed), `chosen`, `typed`, `shown` | A chip was tapped. |
 | `commit` | `via`, `text`, `typed`, `shown` | A word was committed. `space_accept` / `punct_accept`: the fix shown on Space was applied. |
 | `undo_accept` | `corrected`, `typed` | Backspace undid a Space fix. |
+| `learn` | `word`, `via` (undo, typed_chip, repeat) | A word went into the personal dictionary. |
 | `pair_fix` | `applied` | A French context accent ("du" → "dû") was accepted. |
 | `backspace` | `composing`, `deleted` | One character deleted. |
 | `word_delete` | `composing`, `deleted` | Held ⌫ deleted a word. |
@@ -52,4 +53,5 @@ Every line has `t` (epoch ms) and `e` (event).
 
 - Compare each `tap` with the key it was meant for to find keys that get missed, and in which direction.
 - `undo_accept`, `keep_typed` and retyped words show bad fixes; add them to `AutocorrectCorpusTest`.
+- `scripts/preview_personal_words.py <log>` prints the words the personal dictionary would learn from a log.
 - Two `tap`s far apart in time with a letter missing between them usually mean a press that hit nothing.

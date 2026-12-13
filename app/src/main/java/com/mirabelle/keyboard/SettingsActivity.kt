@@ -82,6 +82,8 @@ class SettingsActivity : AppCompatActivity() {
         bindSwitch(R.id.switchSeries, BilingualImeService.KEY_SERIES, default = false)
         bindSwitch(R.id.switchContextAccents, BilingualImeService.KEY_CONTEXT_ACCENTS)
         bindSwitch(R.id.switchPunctAccepts, BilingualImeService.KEY_PUNCT_ACCEPTS)
+        bindSwitch(R.id.switchLearnWords, BilingualImeService.KEY_LEARN_WORDS)
+        bindPersonalWords()
         bindLayout(prefs)
         showReleaseNotes()
         bindSectionToggles(prefs)
@@ -247,6 +249,99 @@ class SettingsActivity : AppCompatActivity() {
             SpaceRule.SLACK_MAX,
             SpaceRule.NORMAL.slack
         )
+    }
+
+    /**
+     * Settings → Typing → Personal words (W-18): the learnt words A to Z, each with a delete
+     * button, a field to add one, and Clear all. A tap on the title opens or closes the list.
+     */
+    private fun bindPersonalWords() {
+        val title = findViewById<TextView>(R.id.txtPersonalWords)
+        val group = findViewById<View>(R.id.groupPersonalWords)
+        val list = findViewById<android.widget.LinearLayout>(R.id.listPersonalWords)
+        val input = findViewById<android.widget.EditText>(R.id.etPersonalWord)
+        val density = resources.displayMetrics.density
+        fun render() {
+            val words = DictionaryManager.readPersonal(this).words
+            val open = group.visibility == View.VISIBLE
+            title.text = (if (open) "▾  " else "▸  ") + "Personal words" + if (words.isEmpty()) "" else "  ${words.size}"
+            list.removeAllViews()
+            if (!open) return
+            if (words.isEmpty()) {
+                list.addView(
+                    TextView(this).apply {
+                        text = "No words yet."
+                        setTextColor(getColor(R.color.kb_subtext))
+                        textSize = 13f
+                    }
+                )
+            }
+            for (word in words) {
+                val row = android.widget.LinearLayout(this).apply {
+                    orientation = android.widget.LinearLayout.HORIZONTAL
+                    gravity = android.view.Gravity.CENTER_VERTICAL
+                    minimumHeight = (40 * density).toInt()
+                }
+                row.addView(
+                    TextView(this).apply {
+                        text = word
+                        setTextColor(getColor(R.color.kb_text))
+                        textSize = 15f
+                    },
+                    android.widget.LinearLayout.LayoutParams(0, android.view.ViewGroup.LayoutParams.WRAP_CONTENT, 1f)
+                )
+                row.addView(
+                    Button(this, null, 0, R.style.SettingsTextButton).apply {
+                        text = "Delete"
+                        contentDescription = "Delete $word"
+                        setOnClickListener {
+                            val current = DictionaryManager.readPersonal(this@SettingsActivity)
+                            current.forget(word)
+                            DictionaryManager.writePersonal(this@SettingsActivity, current)
+                            render()
+                        }
+                    }
+                )
+                list.addView(row)
+            }
+        }
+        fun add() {
+            val words = DictionaryManager.readPersonal(this)
+            val typed = input.text.toString().trim()
+            if (words.contains(typed)) {
+                Toast.makeText(this, "Already in the list.", Toast.LENGTH_SHORT).show()
+                return
+            }
+            if (words.add(typed) == null) {
+                Toast.makeText(this, "Letters only, at least two.", Toast.LENGTH_SHORT).show()
+                return
+            }
+            DictionaryManager.writePersonal(this, words)
+            input.setText("")
+            render()
+        }
+        title.setOnClickListener {
+            group.visibility = if (group.visibility == View.VISIBLE) View.GONE else View.VISIBLE
+            render()
+        }
+        findViewById<Button>(R.id.btnAddPersonalWord).setOnClickListener { add() }
+        input.setOnEditorActionListener { _, _, _ ->
+            add()
+            true
+        }
+        findViewById<Button>(R.id.btnClearPersonalWords).setOnClickListener {
+            AlertDialog.Builder(this)
+                .setMessage("Forget every personal word?")
+                .setPositiveButton("Clear all") { _, _ ->
+                    val words = DictionaryManager.readPersonal(this)
+                    words.clear()
+                    DictionaryManager.writePersonal(this, words)
+                    render()
+                }
+                .setNegativeButton("Cancel", null)
+                .show()
+        }
+        render()
     }
 
     private fun onSeek(changed: (Int) -> Unit) = object : android.widget.SeekBar.OnSeekBarChangeListener {

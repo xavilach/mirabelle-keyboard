@@ -5,34 +5,8 @@ tests, then code. Nothing here is built.
 
 ## Personal dictionary
 
-Words you keep typing stop being corrected. Changes P-1 ("nothing learnt on the phone").
-
-- [ ] Spec: edit P-1; add W-16 (when a word is learnt), W-17 (what a learnt word does), W-18
-      (Settings and Forget), W-19 (storage).
-- [ ] A word is learnt when:
-  - a Space correction of it is undone with Backspace and it is then committed unchanged;
-  - its `"typed"` chip is tapped and it is in neither dictionary;
-  - it is in neither dictionary and is committed unchanged, with no correction shown, in 3
-    different fields.
-- [ ] Never learnt: in the fields of P-5, fields with no suggestions, incognito fields; tokens
-      with digits or one letter; emoji, autofill, swiped words. Counts of words not yet learnt
-      are capped at 200, oldest dropped.
-- [ ] A learnt word goes into both the English and the French predictor at one fixed frequency
-      (`PERSONAL_FREQ` in `TuningConfig`, about Zipf 4.5): Space never changes it, it is
-      offered as a correction, completion and swiped word, and it counts for neither language
-      in the auto-language lean. Spelled as typed most often, capitals kept.
-- [ ] `engine/PersonalWords.kt` (pure Kotlin): the learning rule and the file format, unit- and
-      mutation-tested. `DeterministicPredictor.setPersonal()` adds the entries to the trie,
-      frequencies and swipe index. Corpus tests run with an empty list.
-- [ ] Stored in `personal_words.tsv` in `noBackupFilesDir` (the app allows Android backup;
-      this folder is never backed up). Never in the usage log export.
-- [ ] Settings → Typing: Learn words (on by default); Personal words: the list, delete, add,
-      clear all.
-- [ ] Usage log: a `learn` event with `via` (undo, typed_chip, repeat).
-- [ ] `scripts/preview_personal_words.py <log>`: prints what the rule would learn from a usage
-      log given on the command line, to check the threshold of 3 fields. The log itself is
-      never committed.
-- [ ] Later: read Android's system personal dictionary (read-only) so words added there count.
+- [ ] Read Android's system personal dictionary (read-only), so words added there count as
+      personal words too (edits W-16 to W-19).
 
 ## Gestures
 

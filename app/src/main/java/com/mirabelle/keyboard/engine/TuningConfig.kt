@@ -87,7 +87,7 @@ object TuningConfig {
     /** Distance from the tapped key centre within which neighbouring keys are considered (tap search). */
     const val TAP_RADIUS_KEYS = 1.3f
 
-    /** A slide this long (in key widths) from the pressed letter turns the press into a swipe. */
+    /** A slide this long (in key widths), once off the pressed letter, turns the press into a swipe (`SwipeStart`). */
     const val SWIPE_START_KEYS = 0.8f
 
     const val LONG_PRESS_MS = 350L

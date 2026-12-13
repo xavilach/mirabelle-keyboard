@@ -42,6 +42,7 @@ import com.mirabelle.keyboard.engine.NextWordModel
 import com.mirabelle.keyboard.engine.SpaceRule
 import com.mirabelle.keyboard.engine.SpaceSlide
 import com.mirabelle.keyboard.engine.Suggestions
+import com.mirabelle.keyboard.engine.SwipeStart
 import com.mirabelle.keyboard.engine.TuningConfig
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -197,6 +198,7 @@ class BilingualImeService : InputMethodService() {
         letterArea = rootView.findViewById(R.id.letterArea)
         // Tap or swipe on the same keys: a slide that starts on a letter becomes a swipe.
         letterArea.canSwipe = { x, y -> canStartSwipe(x, y) }
+        letterArea.startsSwipe = { dx, dy, x, y -> startsSwipe(dx, dy, x, y) }
         letterArea.onSwipeStart = { onSwipeStart() }
         letterArea.onSwipe = { points -> onSwipe(points) }
 
@@ -210,7 +212,6 @@ class BilingualImeService : InputMethodService() {
 
         updateSymbolsKey()
 
-        updateLetterArea()
         updateLangLabel()
         renderQwertyRows()
         // A held letter's accent row is drawn over the keys (K-6).
@@ -263,11 +264,13 @@ class BilingualImeService : InputMethodService() {
         // The language is picked in Settings (K-1).
         isFrench = getSharedPreferences(UsageLogger.PREFS, MODE_PRIVATE).getBoolean(KEY_FRENCH, false)
         logger.beginField(allowed = !isSensitiveField && !incognito)
+        val auto = getSharedPreferences(UsageLogger.PREFS, MODE_PRIVATE).getBoolean(KEY_AUTO_LANG, false)
+        fieldShown = true
         logger.log("field_start") {
             put("app", info?.packageName ?: "")
             put("inputType", Integer.toHexString(info?.inputType ?: 0))
             put("imeOptions", Integer.toHexString(info?.imeOptions ?: 0))
-            put("lang", if (isFrench) "fr" else "en")
+            put("lang", Language.of(isFrench, auto).name.lowercase())
             put("restarting", restarting)
         }
 
@@ -305,6 +308,16 @@ class BilingualImeService : InputMethodService() {
             renderQwertyRows()
             refreshShiftViews()
             clearSuggestions()
+            // Opening with the cursor right after a word (the keyboard was closed mid-word, or
+            // the app restarted the field) takes that word back up, as going back into it does (W-7).
+            val cursor = info?.initialSelStart ?: -1
+            if (cursor > 0 && cursor == info?.initialSelEnd) {
+                reopenWordBeforeCursor(cursor)
+                if (composingWord.isNotEmpty() && shiftState == 1) {
+                    shiftState = 0
+                    refreshShiftViews()
+                }
+            }
         }
     }
 
@@ -514,24 +527,31 @@ class BilingualImeService : InputMethodService() {
         }
     }
 
-    /** Swipe starts after a slide of [TuningConfig.SWIPE_START_KEYS] key widths. */
-    private fun updateLetterArea() {
-        if (!::letterArea.isInitialized) return
-        val keyW = coordinateTracker.averageKeyWidthPx
-        if (keyW > 0f) {
-            letterArea.swipeSlopPx = keyW * TuningConfig.SWIPE_START_KEYS
-        }
-    }
-
     // --- Swipe, on the same keys as tapping ---
 
     /** Letter count and shift before the last letter key went down, so a swipe can undo that tap. */
     private var lengthBeforeTap = -1
     private var shiftBeforeTap = 0
 
+    /** At the press: letters of the word being typed were tapped before it (not a swiped word). */
+    private var typedWordBeforePress = false
+
     private fun canStartSwipe(x: Float, y: Float): Boolean {
+        typedWordBeforePress = composingWord.isNotEmpty() && stripMode != StripMode.SWIPE
         if (!swipeTyping || isSensitiveField || fullKeyPage != KeyPage.LETTERS) return false
         return coordinateTracker.rects.values.any { r -> x >= r.left && x < r.left + r.width && y >= r.top && y < r.top + r.height }
+    }
+
+    /**
+     * A slide becomes a swipe once it has left the pressed key far enough, never in the middle
+     * of a word typed by taps (K-2). Checked before the pressed key's own letter is typed.
+     */
+    private fun startsSwipe(downX: Float, downY: Float, x: Float, y: Float): Boolean {
+        val pressed = coordinateTracker.rects.values
+            .firstOrNull { r -> downX >= r.left && downX < r.left + r.width && downY >= r.top && downY < r.top + r.height }
+            ?.let { SwipeStart.Key(it.left, it.top, it.width, it.height) }
+        val keyWidth = coordinateTracker.averageKeyWidthPx.takeIf { it > 0f } ?: return false
+        return SwipeStart.starts(pressed, downX, downY, x, y, keyWidth, midWord = typedWordBeforePress)
     }
 
     /** The finger slid away from the key it pressed: take back the letter that press typed. */
@@ -627,9 +647,13 @@ class BilingualImeService : InputMethodService() {
         }
     }
 
+    /** The keyboard was shown on the current field: its end is logged once (`field_end`). */
+    private var fieldShown = false
+
     override fun onFinishInput() {
         commitActiveComposingSilently()
-        logger.log("field_end")
+        if (fieldShown) logger.log("field_end")
+        fieldShown = false
         inlineAutofillViews.clear()
         super.onFinishInput()
     }
@@ -792,7 +816,6 @@ class BilingualImeService : InputMethodService() {
             if (halfOffset) rowLayout.addView(View(this), LinearLayout.LayoutParams(0, 1, 0.5f))
         }
         updateNextLetterHints()
-        updateLetterArea()
         if (fullKeyPage == KeyPage.LETTERS) {
             // Runs after every key's own post(), so all rectangles are known.
             row1.post { logLayout() }
@@ -1137,6 +1160,7 @@ class BilingualImeService : InputMethodService() {
         // ? ! : ; in English; French keeps its space there).
         // A correction shown on Space ("›dû dormir") is accepted by a word-ending mark too, then
         // the mark takes the place of that space: "J'ai du dormir" + "." -> "J'ai dû dormir."
+        var accepted: Accepted? = null
         if (punctAccepts &&
             punct in ACCEPT_ON_PUNCT &&
             composingWord.isNotEmpty() &&
@@ -1144,6 +1168,7 @@ class BilingualImeService : InputMethodService() {
             stripWords.getOrNull(autoIndex) != null
         ) {
             handleSpace("punct")
+            accepted = lastAutoAccept
         }
         val takeSpace = spaceJustTyped && (punct in NO_SPACE_BEFORE || (!isFrench && punct in NO_SPACE_BEFORE_EN))
         spaceJustTyped = false
@@ -1152,11 +1177,18 @@ class BilingualImeService : InputMethodService() {
         commitActiveComposing("punct")
         clearSuggestions()
         val ic = currentInputConnection
+        var spaceTaken = false
         if (takeSpace && ic != null && ic.getTextBeforeCursor(1, 0)?.toString() == " ") {
             ic.deleteSurroundingText(1, 0)
+            spaceTaken = true
             logger.log("space_before_punct_removed") { put("punct", punct) }
         }
         ic?.commitText(punct, 1)
+        // Backspace right after takes back the fix and the mark together (W-4).
+        if (accepted != null) {
+            val word = if (spaceTaken) accepted.committed.trimEnd(' ') else accepted.committed
+            lastAutoAccept = accepted.copy(committed = word + punct)
+        }
         updateAutoCaps()
     }
 

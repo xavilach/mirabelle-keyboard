@@ -27,11 +27,11 @@ What the keyboard does and where the code is. Paths are under
 |---|---|---|
 | Taps | Letters, comma and period type on press. Each tap's position goes to the engine in key units. | `onQwertyCharTouch()`, `KeyCoordinateTracker.kt` |
 | Space | Types on release. Slide left or right to move the cursor (one character per 9dp after 14dp; a press that moved no character types its space); it shows `◂ EN ▸` or `◂ FR ▸`, `◂ ▸` with auto language. A second press within 150 ms is ignored. | `attachSpace()`, `engine/SpaceSlide.kt` |
-| Swipe | Slide from a letter to swipe a word. The first match is typed, the rest are chips. Settings → Typing → Swipe typing turns it off. | `SwipeFrameLayout.kt`, `predictSwipe()` |
+| Swipe | Slide from a letter to swipe a word. The slide becomes a swipe once it has left the pressed key by 0.8 key widths; a press that stays on its key, or a slide in the middle of a word typed by taps, types the tapped letter. The first match is typed, the rest are chips. Settings → Typing → Swipe typing turns it off. | `SwipeFrameLayout.kt`, `engine/SwipeStart.kt`, `predictSwipe()` |
 | Mirabelle key | Tap: letters ↔ the alternate pages. Hold: opens Settings. While the field is logged it is gold-tinted (`kb_log_key`, activated state of `key_symbols_bg`). | `attachSymbolsKey()`, `openSettings()`, `updateSymbolsKey()` |
 | Shift | A drawn arrow: outline when off, filled gold for one capital, filled gold with a bar for caps lock. Tap for one capital, again for caps lock, again for off. Capital at sentence start when the field asks for it. No gestures. | `shiftState`, `updateAutoCaps()` |
 | Inside a word | With the cursor inside a word, the strip suggests for the whole word and a tap replaces it. Typing there types plainly (no Space correction on part of a word). | `suggestForWordAroundCursor()`, `letterAfterCursor()` |
-| Long press | Hints sit small in the key's top-right corner; the letter stays centred (`KeyButton`). In French, holding a letter opens a row over the keys, one key-height up: the letter under the finger, then its accents (à â é è ê ë î ï ô œ ù û ç). Slide sideways and lift to type the highlighted one; lifting on the letter, or far above or below, keeps it. English has none. No flicks on letters: a slide from a letter is always a swipe. | `alternatesFor()`, `showAlternates()`, `engine/AccentRow.kt`, `RowOverlay.kt`, `ACCENTS_FR` |
+| Long press | Hints sit small in the key's top-right corner; the letter stays centred (`KeyButton`). In French, holding a letter opens a row over the keys, one key-height up: the letter under the finger, then its accents (à â é è ê ë î ï ô œ ù û ç). Slide sideways and lift to type the highlighted one; lifting on the letter, or far above or below, keeps it. English has none. No flicks on letters: a slide off a letter is a swipe. | `alternatesFor()`, `showAlternates()`, `engine/AccentRow.kt`, `RowOverlay.kt`, `ACCENTS_FR` |
 | Key tint | Likely next letters get a gold key: the accent darkened towards black, from 50% to 80% of full gold, never mixed with grey. Looks only; touch areas don't change. | `updateNextLetterHints()`, `engine/KeyTint.kt` |
 | Backspace | Deletes one character (a whole emoji). Held, it repeats, then deletes whole words (`⌫w`). Slide left: whole words back from the cursor are highlighted, one more every 40dp (fewer when sliding back); lifting deletes them. | `startBackspaceRepeat()`, `attachBackspaceRepeat()` |
 | Haptics | A light tick per key. Can be turned off. | `tap()` |
@@ -47,7 +47,7 @@ What the keyboard does and where the code is. Paths are under
 | Space won't fix | A word from the other language, a word with an apostrophe you typed (or an accent it would take away: `Â`), a word whose first letter it would drop ("gboard"), or when another word is closer to your taps. | `isForeignWord`, `SPACE_COST_SLACK` |
 | `i` → `I` | English only, shown on Space like any fix. | `capitalForm()` |
 | "typed" chip | Keeps what you typed. | `applyEngineResult()` |
-| Undo a fix | Backspace right after a Space fix puts your word back. | `lastAutoAccept`, `revertedWord` |
+| Undo a fix | Backspace right after a Space fix, or right after a mark that accepted one, puts your word back (the space or mark goes too). | `lastAutoAccept`, `revertedWord` |
 | Accents and apostrophes | Not needed when typing: `ecole` → `école`, `jai` → `j'ai`, `dont` → `don't`. | `lettersKey()` |
 | French elision | `l'ecole` keeps `l'` and corrects `ecole`. | `suggest(elision = true)` |
 | Case | `Teh` → `The`, `TEH` → `THE`. | `formatCase()` |
@@ -55,7 +55,7 @@ What the keyboard does and where the code is. Paths are under
 | Merge chip | `aujourd hui` → `aujourd'hui`. | `mergeWith()` |
 | French accents from context | `a côté` → `à côté`, `j'ai du dormir` → `dû`, `là ou` → `où`, `bien sur` → `sûr`. Shown on Space; only changes the word before if it's unchanged. A setting turns them off. | `engine/ContextAccents.kt` |
 | Punctuation | `. , ? ! : ; ) …` accept the fix shown on Space. A setting turns that off. The space Space added is taken back before `. , ) …` (and `? ! : ;` in English). | `commitPunctuation()` |
-| Back into a word | When the cursor lands right after a word, it becomes the active word again. | `reopenWordBeforeCursor()` |
+| Back into a word | When the cursor lands right after a word, or the keyboard opens with the cursor right after one, it becomes the active word again. | `reopenWordBeforeCursor()`, `onStartInputView()` |
 | Selected word | Select one word to get chips that replace it. | `suggestForSelection()` |
 | Context model | A second-order chain from Tatoeba (the last two words of the sentence or line) that only ranks corrections and completions while a word is typed. Nothing is offered after a space. | `engine/NextWordModel.kt`, `scripts/generate_bigrams.py` |
 | Context while typing | A word that often follows the previous one gets a small, capped boost. | `contextBonus()` |

@@ -7,11 +7,10 @@ import android.graphics.Path
 import android.util.AttributeSet
 import android.view.MotionEvent
 import android.widget.FrameLayout
-import kotlin.math.hypot
 
 /**
- * The letter area: taps go to the keys as usual; a slide that starts on a letter and moves
- * more than [swipeSlopPx] becomes a swipe. From then on the keys get no more of that touch
+ * The letter area: taps go to the keys as usual; a slide that starts on a letter becomes a
+ * swipe when [startsSwipe] says so (K-2, `SwipeStart`). From then on the keys get no more of that touch
  * (the pressed key is cancelled, [onSwipeStart] takes its letter back), the finger trail is
  * drawn in green, and the whole path goes to [onSwipe] in window coordinates (the same space
  * as the key rectangles). A second finger (two-thumb typing) never starts a swipe.
@@ -24,7 +23,9 @@ class SwipeFrameLayout @JvmOverloads constructor(
     var canSwipe: (wx: Float, wy: Float) -> Boolean = { _, _ -> false }
     var onSwipeStart: () -> Unit = {}
     var onSwipe: (points: List<Pair<Float, Float>>) -> Unit = {}
-    var swipeSlopPx: Float = 60f
+
+    /** Down point and current point, in window coordinates: does this slide become a swipe? */
+    var startsSwipe: (downWx: Float, downWy: Float, wx: Float, wy: Float) -> Boolean = { _, _, _, _ -> false }
 
     private val points = ArrayList<Pair<Float, Float>>()
     private val trail = Path()
@@ -65,7 +66,7 @@ class SwipeFrameLayout @JvmOverloads constructor(
             MotionEvent.ACTION_MOVE -> if (tracking) {
                 for (h in 0 until ev.historySize) add(loc, ev.getHistoricalX(h), ev.getHistoricalY(h))
                 add(loc, ev.x, ev.y)
-                if (!swiping && hypot(ev.x - downX, ev.y - downY) > swipeSlopPx) {
+                if (!swiping && startsSwipe(loc[0] + downX, loc[1] + downY, loc[0] + ev.x, loc[1] + ev.y)) {
                     swiping = true
                     // The keys stop getting this touch: the pressed key is released without typing more.
                     val cancel = MotionEvent.obtain(ev)

@@ -40,6 +40,7 @@ import com.mirabelle.keyboard.engine.Language
 import com.mirabelle.keyboard.engine.LanguageRow
 import com.mirabelle.keyboard.engine.LetterLayout
 import com.mirabelle.keyboard.engine.NextWordModel
+import com.mirabelle.keyboard.engine.PunctuationSpace
 import com.mirabelle.keyboard.engine.SpaceRule
 import com.mirabelle.keyboard.engine.SpaceSlide
 import com.mirabelle.keyboard.engine.Suggestions
@@ -71,6 +72,9 @@ class BilingualImeService : InputMethodService() {
     private val coordinateTracker = KeyCoordinateTracker()
 
     private var isFrench = false
+
+    /** The language picked for the word typed last (W-20); with one language, that language. */
+    private var lastWordFrench = false
 
     private lateinit var letterArea: SwipeFrameLayout
     private var fullKeyPage = KeyPage.LETTERS
@@ -282,6 +286,7 @@ class BilingualImeService : InputMethodService() {
         if (!restarting) fieldId = System.currentTimeMillis()
         // The language is picked in Settings (K-1).
         isFrench = getSharedPreferences(UsageLogger.PREFS, MODE_PRIVATE).getBoolean(KEY_FRENCH, false)
+        lastWordFrench = isFrench
         logger.beginField(allowed = !isSensitiveField && !incognito)
         val auto = getSharedPreferences(UsageLogger.PREFS, MODE_PRIVATE).getBoolean(KEY_AUTO_LANG, false)
         fieldShown = true
@@ -957,7 +962,7 @@ class BilingualImeService : InputMethodService() {
                 // "aujourd hui" -> "aujourd'hui": joins the word before, as a chip only.
                 val merge = before?.let { mergeChip(it, typed, predictor) }
                 val tints = if (wantTints) letterProbabilities(typed, french, predictor) else emptyMap()
-                EngineResult(typed, result, contextFix, merge, tints)
+                EngineResult(typed, result, contextFix, merge, tints, french)
             }.getOrNull() ?: return@execute
             mainHandler.post {
                 if (generation == engineGeneration && composingWord.toString() == typed) applyEngineResult(work)
@@ -970,12 +975,14 @@ class BilingualImeService : InputMethodService() {
         val result: Suggestions,
         val contextFix: ContextAccents.Fix?,
         val merge: Pair<ContextAccents.Fix, String>?,
-        val tints: Map<Char, Double>
+        val tints: Map<Char, Double>,
+        val french: Boolean
     )
 
     private fun applyEngineResult(r: EngineResult) {
         val typed = r.typed
         val result = r.result
+        lastWordFrench = r.french
         logger.log("engine") {
             put("typed", typed)
             put("space", result.spaceWord ?: "")
@@ -1197,7 +1204,8 @@ class BilingualImeService : InputMethodService() {
             handleSpace("punct")
             accepted = lastAutoAccept
         }
-        val takeSpace = spaceJustTyped && (punct in NO_SPACE_BEFORE || (!isFrench && punct in NO_SPACE_BEFORE_EN))
+        val french = PunctuationSpace.french(autoLanguage, isFrench, lastWordFrench)
+        val takeSpace = spaceJustTyped && PunctuationSpace.takesSpace(punct, french)
         spaceJustTyped = false
         chipSpaceText = null
         lastAutoAccept = null
@@ -2026,6 +2034,7 @@ class BilingualImeService : InputMethodService() {
         commitActiveComposing("lang_switch")
         autoLanguage = language == Language.BOTH
         if (language != Language.BOTH) isFrench = language == Language.FR
+        lastWordFrench = isFrench
         getSharedPreferences(UsageLogger.PREFS, MODE_PRIVATE).edit()
             .putBoolean(KEY_FRENCH, isFrench)
             .putBoolean(KEY_AUTO_LANG, autoLanguage)
@@ -2146,9 +2155,7 @@ class BilingualImeService : InputMethodService() {
         const val KEY_NEXT_LETTERS = "next_letters"
 
         /** Punctuation that takes the place of the space Space just added. */
-        private val NO_SPACE_BEFORE = setOf(".", ",", ")", "…")
         private val ACCEPT_ON_PUNCT = setOf(".", ",", "?", "!", ":", ";", ")", "…")
-        private val NO_SPACE_BEFORE_EN = setOf("?", "!", ":", ";")
 
         /** Keys drawn darker than letters. */
         private val MOD_KEYS = setOf("⇧", "⌫")

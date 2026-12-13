@@ -17,7 +17,7 @@ Every line has `t` (epoch ms) and `e` (event).
 
 | `e` | Fields | Meaning |
 | --- | --- | --- |
-| `field_start` / `field_end` | `app`, `inputType`, `imeOptions`, `lang` | A field gained or lost focus. |
+| `field_start` / `field_end` | `app`, `inputType`, `imeOptions`, `lang` (en, fr, both) | The keyboard opened on a field / that field lost focus (once per `field_start`). |
 | `layout` | `layout`, `density`, `screenW`, `screenH`, `keys` {char: [left, top, width, height]} | Letter key rectangles, in the same pixels as `tap`. |
 | `tap` | `key`, `x`, `y`, `shift`, `composing` (before the tap) | A letter key press. |
 | `key` | `key`, `composing` | Another key (⇧, symbols, apostrophe); `digit` for a number-row key (which digit is not logged). |

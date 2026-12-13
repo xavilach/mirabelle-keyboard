@@ -48,6 +48,7 @@ What the keyboard does and where the code is. Paths are under
 | `i` → `I` | English only, shown on Space like any fix. | `capitalForm()` |
 | "typed" chip | Keeps what you typed. | `applyEngineResult()` |
 | Undo a fix | Backspace right after a Space fix, or right after a mark that accepted one, puts your word back (the space or mark goes too). | `lastAutoAccept`, `revertedWord` |
+| Personal dictionary | A word in neither dictionary is learnt when Space's fix of it is undone and it is then committed as typed, when its "typed" chip is tapped, or when it is committed as typed with no fix shown in 3 different fields (the newest 200 words counted are kept). Never from swipes, emoji, autofill, sensitive, no-suggestion or incognito fields, or with Settings → Typing → Learn words off. A learnt word goes into both dictionaries at Zipf 4.5 (unless one already has it): Space never changes it, it is offered as a fix, a completion and a swiped word, and it tips neither language. Settings → Typing → Personal words lists them (delete, add, clear all). Stored in `personal_words.tsv` in the no-backup folder. | `engine/PersonalWords.kt`, `DeterministicPredictor.setPersonal()`, `DictionaryManager.learn()`, `learnCommitted()`, `bindPersonalWords()`; spec W-16 to W-19 |
 | Accents and apostrophes | Not needed when typing: `ecole` → `école`, `jai` → `j'ai`, `dont` → `don't`. | `lettersKey()` |
 | French elision | `l'ecole` keeps `l'` and corrects `ecole`. | `suggest(elision = true)` |
 | Case | `Teh` → `The`, `TEH` → `THE`. | `formatCase()` |
@@ -68,13 +69,13 @@ What the keyboard does and where the code is. Paths are under
 |---|---|---|
 | Sensitive fields | Password, email, URL, number and phone fields: no suggestions, no swipe, no log. | `isSensitiveField` |
 | Autofill | Password-manager chips (Bitwarden) show in the strip. | `onInlineSuggestionsResponse()` |
-| Offline | The keyboard has no internet permission. Nothing is learnt on the phone. | `AndroidManifest.xml` |
+| Offline | The keyboard has no internet permission. The only thing learnt on the phone is the personal dictionary, which stays there (out of backups and the log export). | `AndroidManifest.xml`, `DictionaryManager.personalFile()` |
 
 ## App
 
 | Feature | Behaviour | Code |
 |---|---|---|
-| Settings | Sections that open and close: Setup (enable and choose the keyboard); Layout (a layout for EN, FR and both, number row, keyboard height); Typing (correction level, French accents from context, punctuation accepting fixes, swipe typing, next-letter highlight, vibration); Usage log; Developer, closed by default (series, typing test, test fields). | `SettingsActivity.kt`, `activity_settings.xml` |
+| Settings | Sections that open and close: Setup (enable and choose the keyboard); Layout (a layout for EN, FR and both, number row, keyboard height); Typing (correction level, French accents from context, punctuation accepting fixes, swipe typing, learn words, personal words, next-letter highlight, vibration); Usage log; Developer, closed by default (series, typing test, test fields). | `SettingsActivity.kt`, `activity_settings.xml` |
 | Release notes | Settings → Release notes: every release, newest first; tap a version to open its notes. Bundled from `res/raw/release_notes.txt`; CI publishes the newest as the GitHub release's notes. | `WhatsNew.kt`, `showReleaseNotes()` |
 | Test fields | Settings → Developer: one field per kind the keyboard treats differently (capitals, multi-line, no suggestions, incognito, email, URL, passwords, PIN, numbers, phone, date, time, Enter actions), each saying what the keyboard should do there. | `TestFields.kt`, `addTestFields()` |
 | Typing test | Settings → Developer: three sets (English, Français, EN+FR with sentences that switch language halfway); type the sentence, tap Done, get speed and errors. Logged. | `TypingTest.kt` |
@@ -112,5 +113,3 @@ languages (English, French and mixed) and the words the usage log showed going w
 ## Ideas not built yet
 
 - A per-key touch offset table computed from the log.
-- A personal word list you edit in Settings.
-- A "don't fix this word" chip after the same fix is undone twice.

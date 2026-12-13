@@ -26,6 +26,7 @@ import androidx.core.view.ViewCompat
 import androidx.core.view.WindowInsetsCompat
 import com.mirabelle.keyboard.engine.AccentRow
 import com.mirabelle.keyboard.engine.AutoLanguage
+import com.mirabelle.keyboard.engine.Commit
 import com.mirabelle.keyboard.engine.ContextAccents
 import com.mirabelle.keyboard.engine.CorrectionLevel
 import com.mirabelle.keyboard.engine.DeterministicPredictor
@@ -142,6 +143,21 @@ class BilingualImeService : InputMethodService() {
 
     /** A word the user reverted to; Space keeps it as typed. */
     private var revertedWord: String? = null
+
+    /**
+     * The word whose suggestions the strip shows (null until they arrive): a word committed as
+     * typed with no correction shown counts towards learning it (W-16).
+     */
+    private var resultTyped: String? = null
+
+    /** The word being typed was swiped: it is never learnt (W-16). */
+    private var swipedWord = false
+
+    /** Words may be learnt in this field (W-16): Learn words is on and the field allows it. */
+    private var learnHere = false
+
+    /** When the current field opened: tells different fields apart for the repeat rule (W-16). */
+    private var fieldId = 0L
 
     private lateinit var rootView: View
     private lateinit var btnSymbols: KeyButton
@@ -261,6 +277,9 @@ class BilingualImeService : InputMethodService() {
                 )
 
         val incognito = ((info?.imeOptions ?: 0) and EditorInfo.IME_FLAG_NO_PERSONALIZED_LEARNING) != 0
+        val noSuggestions = inputClass == InputType.TYPE_CLASS_TEXT &&
+            ((info?.inputType ?: 0) and InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS) != 0
+        if (!restarting) fieldId = System.currentTimeMillis()
         // The language is picked in Settings (K-1).
         isFrench = getSharedPreferences(UsageLogger.PREFS, MODE_PRIVATE).getBoolean(KEY_FRENCH, false)
         logger.beginField(allowed = !isSensitiveField && !incognito)
@@ -297,6 +316,9 @@ class BilingualImeService : InputMethodService() {
         if (::rootView.isInitialized) applyBodyHeight()
         lastAutoAccept = null
         revertedWord = null
+        learnHere = prefs.getBoolean(KEY_LEARN_WORDS, true) && !isSensitiveField && !incognito && !noSuggestions
+        // Settings may have changed the personal words (W-18).
+        if (dictionaryManager.isLoaded) engineExecutor.execute { runCatching { dictionaryManager.refreshPersonal() } }
 
         showNextLetters = prefs.getBoolean(KEY_NEXT_LETTERS, true)
         shiftState = 0
@@ -617,6 +639,7 @@ class BilingualImeService : InputMethodService() {
             refreshShiftViews()
         }
         composingWord.append(shown[0])
+        swipedWord = true
         ic.setComposingText(shown[0], 1)
         activeChipIndex = 0
         showSuggestions(shown, StripMode.SWIPE)
@@ -901,6 +924,7 @@ class BilingualImeService : InputMethodService() {
         autoIndex = -1
         pairFix = null
         pairIndex = -1
+        resultTyped = null
         if (composingWord.isEmpty()) {
             clearSuggestions()
             return
@@ -992,6 +1016,7 @@ class BilingualImeService : InputMethodService() {
             }
             else -> showSuggestions(words, StripMode.WORDS)
         }
+        resultTyped = typed
         applyLetterTints(r.tints)
     }
 
@@ -1082,6 +1107,7 @@ class BilingualImeService : InputMethodService() {
         val typed = composingWord.toString()
         val correction = if (stripMode == StripMode.WORDS) stripWords.getOrNull(autoIndex) else null
         val text = correction ?: typed
+        if (correction == null) learnCommitted(typed)
         logger.log("commit") {
             put("via", if (correction != null) "${via}_accept" else via)
             put("text", text)
@@ -1115,6 +1141,7 @@ class BilingualImeService : InputMethodService() {
         }
         when (stripMode) {
             StripMode.WORDS -> {
+                if (index == rawIndex) learn(word, Commit.TYPED_CHIP)
                 commitStripWord(index, word)
                 afterWordCommitted()
                 spaceJustTyped = true
@@ -1450,7 +1477,35 @@ class BilingualImeService : InputMethodService() {
         }
     }
 
+    /**
+     * [typed] is committed as typed (Space, a word-ending mark or Enter) (W-16): right after
+     * undoing Space's correction of it, it is learnt; with no correction shown, it is counted.
+     */
+    private fun learnCommitted(typed: String) {
+        when {
+            typed == revertedWord -> learn(typed, Commit.UNDONE)
+            typed == resultTyped && stripWords.getOrNull(autoIndex) == null -> learn(typed, Commit.PLAIN)
+        }
+    }
+
+    /** Learns or counts [token] off the main thread (W-16); a word learnt is logged (`learn`). */
+    private fun learn(token: String, how: Commit) {
+        if (!learnHere || swipedWord || token.isEmpty() || !dictionaryManager.isLoaded) return
+        val field = fieldId
+        val elision = isFrench || autoLanguage
+        engineExecutor.execute {
+            val learnt = runCatching { dictionaryManager.learn(token, how, field, elision) }.getOrNull() ?: return@execute
+            mainHandler.post {
+                logger.log("learn") {
+                    put("word", learnt.word)
+                    put("via", learnt.via)
+                }
+            }
+        }
+    }
+
     private fun commitActiveComposing(via: String = "other") {
+        if (composingWord.isNotEmpty() && (via == "punct" || via == "enter")) learnCommitted(composingWord.toString())
         if (composingWord.isNotEmpty()) {
             logger.log("commit") {
                 put("via", via)
@@ -1515,6 +1570,8 @@ class BilingualImeService : InputMethodService() {
 
     private fun resetComposingState() {
         beforeCache = null
+        resultTyped = null
+        swipedWord = false
         composingWord.clear()
         touchHistory.clear()
         activeChipIndex = 0
@@ -2075,6 +2132,7 @@ class BilingualImeService : InputMethodService() {
         const val KEY_LAYOUT_BOTH = "layout_both"
         const val KEY_NUMBER_ROW = "number_row"
         const val KEY_SIZE = "keyboard_size"
+        const val KEY_LEARN_WORDS = "learn_words"
 
         /** Length in chars of the last user-perceived character of [text] (1 for plain text). */
         fun lastGraphemeLength(text: String): Int {

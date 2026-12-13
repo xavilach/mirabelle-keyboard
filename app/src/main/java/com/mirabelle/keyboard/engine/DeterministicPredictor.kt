@@ -38,7 +38,7 @@ fun String.lettersKey(): String {
 
 /**
  * Deterministic word engine for one language: the same taps on the same text always give the
- * same suggestions, and nothing is learned.
+ * same suggestions. The only words it gets on the phone are the personal ones ([setPersonal]).
  *
  * Words are stored in a trie keyed by their bare letters ([lettersKey]), so "ecole" reaches
  * "école" and "jai" reaches "j'ai" for free. Typing is matched against the trie with a
@@ -94,14 +94,28 @@ class DeterministicPredictor {
         }
     }
 
-    private var root = Node()
+    /** The trie, the frequencies and the swipe index, built together and swapped as one. */
+    private class Index(
+        val root: Node,
+        /** Each word (lowercase, accents and apostrophes kept) and its frequency. */
+        val frequencies: HashMap<String, Int>,
+        /** Words by (first letter, last letter) of their bare letters. */
+        val swipeIndex: HashMap<Int, MutableList<WordEntry>>,
+        /** The personal words this index holds (lowercase), W-17. */
+        val personal: Set<String>
+    )
 
-    /** Every dictionary word, lowercased, exactly as spelled (accents and apostrophes kept). */
-    /** Each word (lowercase) and its frequency. */
-    private val frequencies = HashMap<String, Int>()
+    @Volatile
+    private var index = Index(Node(), HashMap(), HashMap(), emptySet())
+    private val root: Node get() = index.root
+    private val frequencies: Map<String, Int> get() = index.frequencies
+    private val swipeIndex: Map<Int, MutableList<WordEntry>> get() = index.swipeIndex
 
-    /** Swipe index: words by (first letter, last letter) of their bare letters. */
-    private val swipeIndex = HashMap<Int, MutableList<WordEntry>>()
+    /** The dictionary as loaded, without the personal words. */
+    private var base: List<WordEntry> = emptyList()
+
+    /** The personal words, as given to [setPersonal]. */
+    private var personalWords: List<String> = emptyList()
 
     /** Next-word chain for this language, if loaded: used by [suggest] and [predictNext]. */
     var nextWords: NextWordModel? = null
@@ -128,22 +142,50 @@ class DeterministicPredictor {
     }
 
     fun loadDictionary(entries: List<WordEntry>) {
+        base = entries
+        index = build()
+    }
+
+    /**
+     * The personal dictionary (W-17): each of [words] becomes a word at
+     * [TuningConfig.PERSONAL_FREQ], unless the dictionary already has it. Replaces the words
+     * given before. The search keeps using the old words until the new ones are ready.
+     */
+    fun setPersonal(words: Collection<String>) {
+        val list = words.toList()
+        if (list == personalWords) return
+        personalWords = list
+        index = build()
+    }
+
+    /** True if [word] is in the dictionary only because it is a personal word. */
+    fun isPersonal(word: String): Boolean = word.lowercase().replace('’', '\'') in index.personal
+
+    private fun build(): Index {
         val newRoot = Node()
-        frequencies.clear()
-        swipeIndex.clear()
-        for (entry in entries) {
+        val freqs = HashMap<String, Int>()
+        val swipes = HashMap<Int, MutableList<WordEntry>>()
+        fun add(entry: WordEntry) {
             val key = entry.word.lettersKey()
-            if (key.isEmpty()) continue
-            frequencies.merge(entry.word.lowercase(), entry.frequency, ::maxOf)
+            if (key.isEmpty()) return
+            freqs.merge(entry.word.lowercase(), entry.frequency, ::maxOf)
             var node = newRoot
             for (c in key) {
                 node = node.childOrCreate(c)
                 node.offerTop(entry)
             }
             node.addExact(entry)
-            if (key.length >= 2) swipeIndex.getOrPut(swipeKey(key.first(), key.last())) { ArrayList(4) }.add(entry)
+            if (key.length >= 2) swipes.getOrPut(swipeKey(key.first(), key.last())) { ArrayList(4) }.add(entry)
         }
-        root = newRoot
+        for (entry in base) add(entry)
+        val personal = HashSet<String>()
+        for (word in personalWords) {
+            val lower = word.lowercase()
+            if (lower in freqs) continue
+            add(WordEntry(word, TuningConfig.PERSONAL_FREQ))
+            personal.add(lower)
+        }
+        return Index(newRoot, freqs, swipes, personal)
     }
 
     /** True if [word] is in the dictionary exactly as typed (case-insensitive, accents count). */

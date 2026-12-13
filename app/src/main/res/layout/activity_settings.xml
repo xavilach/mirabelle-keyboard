@@ -388,6 +388,68 @@
                 android:text="Slide across the letters to type a word." />
 
             <androidx.appcompat.widget.SwitchCompat
+                android:id="@+id/switchLearnWords"
+                style="@style/SettingsSwitch"
+                android:text="Learn words" />
+
+            <TextView
+                style="@style/SettingsDesc"
+                android:text="A word you put back after a fix, or type in three places, stops being corrected." />
+
+            <TextView
+                android:id="@+id/txtPersonalWords"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:gravity="center_vertical"
+                android:minHeight="40dp"
+                android:text="Personal words"
+                android:textColor="@color/kb_text"
+                android:textSize="15sp" />
+
+            <LinearLayout
+                android:id="@+id/groupPersonalWords"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:orientation="vertical"
+                android:visibility="gone">
+
+                <LinearLayout
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:orientation="horizontal">
+
+                    <EditText
+                        android:id="@+id/etPersonalWord"
+                        android:layout_width="0dp"
+                        android:layout_height="wrap_content"
+                        android:layout_weight="1"
+                        android:hint="Add a word"
+                        android:importantForAutofill="no"
+                        android:inputType="text|textNoSuggestions"
+                        android:imeOptions="actionDone"
+                        android:textColor="@color/kb_text"
+                        android:textColorHint="@color/kb_subtext"
+                        android:textSize="15sp" />
+
+                    <Button
+                        android:id="@+id/btnAddPersonalWord"
+                        style="@style/SettingsTextButton"
+                        android:text="Add" />
+                </LinearLayout>
+
+                <LinearLayout
+                    android:id="@+id/listPersonalWords"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:orientation="vertical" />
+
+                <Button
+                    android:id="@+id/btnClearPersonalWords"
+                    style="@style/SettingsTextButton"
+                    android:text="Clear all" />
+            </LinearLayout>
+
+            <androidx.appcompat.widget.SwitchCompat
                 android:id="@+id/switchNextLetters"
                 style="@style/SettingsSwitch"
                 android:text="Next-letter highlight" />

@@ -21,6 +21,7 @@ python3 scripts/check_coverage.py                  # engine coverage thresholds
 gradle mutationTest                                # Pitest on the engine (seed dictionaries)
 python3 scripts/check_mutation.py                  # engine mutation score threshold
 python3 scripts/check_spec_trace.py                # every test names its spec IDs; every U/C rule has a test
+python3 scripts/preview_personal_words.py <log>    # words the personal dictionary would learn from a usage log (never commit the log)
 gradle ktlintCheck      # or ktlintFormat to fix
 gradle lintDebug
 uvx ruff check scripts

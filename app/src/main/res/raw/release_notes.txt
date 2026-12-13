@@ -1,3 +1,8 @@
+# 1.31.0
+- Personal dictionary: put back your word after a fix, or tap "typed", and it is never corrected again.
+- A word you type as is in three different places is learnt too.
+- Settings → Typing → Learn words, and Personal words to see, delete, add or clear them.
+
 # 1.30.0
 - A press that drifts on its key, or a slide in the middle of a word, no longer swipes.
 - Closing the keyboard mid-word: when it opens again, that word is still corrected.

@@ -1,16 +1,20 @@
-# Usage log
+# Typing test log
 
-The keyboard keeps a log on the phone so it can be tuned to how you type. In Settings:
-Share (a `.txt` file, one JSON object per line), Save (file picker) or Copy (the newest ~300 KB).
+The keyboard records typing events on the phone only while a **Typing test** session is running in
+Settings → Typing test. There is no general usage log. In Settings → Typing test: Share (a `.txt`
+file, one JSON object per line), Save (file picker), Copy (the newest ~300 KB) or Delete.
 
 ## Privacy
 
-- Stored in the app's private storage (`files/usage_log/`), up to 50 MB; oldest days go first.
+- Stored in the app's no-backup storage (`no_backup/usage_log/`), excluded from Android backups, up
+  to 50 MB; oldest days go first.
 - No internet permission. The log leaves the phone only when you export it.
-- Not recorded in password, email, URL, number or phone fields, or in incognito fields
-  (`IME_FLAG_NO_PERSONALIZED_LEARNING`). Autofill chips and emoji are not logged.
-- Off by default. The Settings switch turns it on for 10 minutes; it then turns itself off,
-  and any update of the app turns it off (P-8). A gold-tinted mirabelle key means the field is logged.
+- Recorded only inside the typing test field (`com.mirabelle.keyboard.TYPING_GAME`) while a session
+  is actively running. Off by default, kept in memory only, and stops immediately on Pause, Stop,
+  leaving Settings or restarting the app (P-2, P-8).
+- Never recorded in any other app or field (including password, email, URL, number, phone or
+  incognito fields). Autofill chips and emoji are not logged. A gold-tinted mirabelle key means the
+  typing test session is currently recording.
 
 ## Events
 
@@ -23,7 +27,7 @@ Every line has `t` (epoch ms) and `e` (event).
 | `tap` | `key`, `x`, `y`, `shift`, `composing` (before the tap) | A letter key press. |
 | `key` | `key`, `composing` | Another key (⇧, symbols, apostrophe); `digit` for a number-row key (which digit is not logged). |
 | `inword_suggest` | `word`, `words` | Cursor placed inside a word: suggestions for the whole word. |
-| `crash` | `stack` | An uncaught exception: types and code lines only, no messages. Written to `crash.jsonl` even when the log is off; Settings shows the newest. |
+| `crash` | `stack` | An uncaught exception: types and code lines only, no messages. Written to `no_backup/crash.jsonl`; Settings → Developer shows the newest. |
 | `word_delete` with `swipe` | `swipe` (word count) | Words highlighted by sliding left on Backspace and deleted on release. |
 | `space_key` | `x` (0–1 across Space), `y` (0 = top), `bounce` | A Space tap. `bounce` = ignored second press. |
 | `space_slide` | `chars` | Cursor moved by sliding on Space (negative = left). |
@@ -46,7 +50,8 @@ Every line has `t` (epoch ms) and `e` (event).
 | `emoji` | | An emoji was typed (not which one). |
 | `space_after_chip` | | Space right after a chip; no second space typed. |
 | `sel` | `old`, `new`, `cand` | Cursor or selection moved. |
-| `test_start` / `test_end` | `id`, `lang`, `target`, `typed`, `ms`, `charErrors`, `wpm` | Typing test; `lang` is the set (en, fr, both). Taps in between belong to it. |
+| `test_session_start` / `test_session_pause` / `test_session_resume` / `test_session_stop` | `session`, `lang` (start), `completed`, `chars`, `ms`, `wpm` (pause/stop) | Typing test session lifecycle. |
+| `test_start` / `test_end` | `session`, `id`, `lang` (start), `target`, `typed`, `ms`, `wpm` (end) | Typing test sentence; `lang` is the set (`en`, `fr`, `both`). Taps in between belong to it. |
 | `lang` | `lang` | Language picked on Enter's row (en, fr, both). |
 | `enter`, `space_before_punct_removed` | | Enter pressed, a space taken back before punctuation. |
 | `nobreak_space_before_punct` | `punct`, `replaced` | French: a no-break space put before a mark; `replaced` when it took the place of a space. |

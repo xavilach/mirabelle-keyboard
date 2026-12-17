@@ -63,8 +63,8 @@ EXTRA_FR = [
     "peut-être", "est-ce", "qu'est-ce", "c'est-à-dire", "après-midi", "week-end", "rendez-vous",
     "là-bas", "au-dessus", "au-dessous", "vis-à-vis", "grand-mère", "grand-père",
     "moi-même", "toi-même", "lui-même", "elle-même", "nous-mêmes", "vous-même", "eux-mêmes",
-    "celui-ci", "celle-ci", "ceux-ci", "celui-là", "celle-là", "quelques-uns", "c'est-à-dire",
-    "a-t-il", "a-t-elle", "y a-t-il", "va-t-il", "dit-il", "est-il", "est-elle", "peut-on",
+    "celui-ci", "celle-ci", "ceux-ci", "celui-là", "celle-là", "quelques-uns",
+    "a-t-il", "a-t-elle", "va-t-il", "dit-il", "est-il", "est-elle", "peut-on",
     "as-tu", "sais-tu", "veux-tu", "peux-tu", "vas-tu", "voulez-vous", "pouvez-vous",
     "savez-vous", "allez-vous", "pensez-vous", "dis-moi", "dites-moi", "excusez-moi",
     "laisse-moi", "écoute-moi", "attends-moi",
@@ -74,8 +74,9 @@ EXTRA_FR = [
 
 
 def bare(w: str) -> str:
-    """Lowercase, accents and apostrophes/hyphens removed: 'C'était' -> 'cetait'."""
-    nfd = unicodedata.normalize("NFD", w.lower())
+    """Lowercase, accents and apostrophes/hyphens removed, œ/æ expanded: 'C'était' -> 'cetait'."""
+    lower = w.lower().replace("œ", "oe").replace("æ", "ae")
+    nfd = unicodedata.normalize("NFD", lower)
     return "".join(c for c in nfd if "a" <= c <= "z")
 
 
@@ -103,9 +104,9 @@ def drop_rare_misspellings(words: dict[str, int]) -> dict[str, int]:
     so these would block the fix. Drop a rare entry when a much more common word is one cheap
     slip away from it. Scores are zipf*1000: 2000 points = 100x more common."""
     by_lower = {w.lower(): s for w, s in words.items()}
-    by_bare: dict[str, int] = {}
-    for w, s in words.items():
-        by_bare[bare(w)] = max(by_bare.get(bare(w), 0), s)
+    accent_groups: dict[str, list[str]] = {}
+    for w in words:
+        accent_groups.setdefault(bare(w), []).append(w)
 
     def variants(w: str):
         for i in range(len(w) - 1):  # swapped neighbours
@@ -126,7 +127,7 @@ def drop_rare_misspellings(words: dict[str, int]) -> dict[str, int]:
         # Same word with a missing or wrong accent ("déja" for "déjà", "aprés" for "après"),
         # 30x rarer. Not when this one adds an accent the other lacks ("pressé", "dés").
         accent = score < 4100 and any(
-            o != w and words[o] >= score + 1500 and only_accents_differ(w, o) for o in accent_group(w)
+            o != w and words[o] >= score + 1500 and only_accents_differ(w, o) for o in accent_groups.get(bare(w), [])
         )
         if slip or accent:
             dropped.append((w, "slip" if slip else "accent"))
@@ -140,9 +141,11 @@ def drop_rare_misspellings(words: dict[str, int]) -> dict[str, int]:
 
 def only_accents_differ(w: str, o: str) -> bool:
     """Same letters; wherever w has an accent, o has one too (just maybe a different one)."""
-    if len(w) != len(o) or w.lower() == o.lower():
+    w = unicodedata.normalize("NFC", w).lower()
+    o = unicodedata.normalize("NFC", o).lower()
+    if len(w) != len(o) or w == o:
         return False
-    for a, b in zip(w.lower(), o.lower()):
+    for a, b in zip(w, o):
         if a == b:
             continue
         if bare(a) != bare(b):
@@ -152,13 +155,6 @@ def only_accents_differ(w: str, o: str) -> bool:
         if bare(b) == b:  # w accented, o plain: w is a different word
             return False
     return True
-
-
-_ACCENT_GROUPS: dict[str, list[str]] = {}
-
-
-def accent_group(w: str) -> list[str]:
-    return _ACCENT_GROUPS.get(bare(w), [])
 
 
 def build_lexicon(lang: str, extras: list[str], out_file: Path) -> None:
@@ -183,9 +179,6 @@ def build_lexicon(lang: str, extras: list[str], out_file: Path) -> None:
         words[w] = max(words.get(w, 0), score, 3500)
 
     words = drop_unaccented_misspellings(words)
-    _ACCENT_GROUPS.clear()
-    for w in words:
-        _ACCENT_GROUPS.setdefault(bare(w), []).append(w)
     words = drop_rare_misspellings(words)
     sorted_items = sorted(words.items(), key=lambda kv: kv[1], reverse=True)
     with out_file.open("w", encoding="utf-8") as f:

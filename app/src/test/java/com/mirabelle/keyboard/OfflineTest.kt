@@ -11,21 +11,30 @@ class OfflineTest {
 
     private fun main(): File = listOf("src/main", "app/src/main").map(::File).first { it.isDirectory }
 
-    private fun sources(): Map<String, String> =
-        main().resolve("java").walkTopDown().filter { it.extension == "kt" }.associate { it.name to it.readText() }
+    private fun sources(): Map<String, String> {
+        val root = main().resolve("java")
+        return root.walkTopDown()
+            .filter { it.extension == "kt" || it.extension == "java" }
+            .associate { it.relativeTo(root).path to it.readText() }
+    }
 
     @Test
     fun theKeyboardHasNoInternetPermission() {
         // Spec: P-1
         val manifest = main().resolve("AndroidManifest.xml").readText()
-        val permissions = Regex("<uses-permission[^>]*android:name=\"([^\"]+)\"").findAll(manifest).map { it.groupValues[1] }.toList()
+        val permissions = Regex("<uses-permission(?:-sdk-23)?[^>]*android:name=\"([^\"]+)\"")
+            .findAll(manifest).map { it.groupValues[1] }.toList()
         assertEquals(listOf("android.permission.VIBRATE"), permissions)
     }
 
     @Test
     fun theKeyboardHasNoNetworkCode() {
         // Spec: P-1
-        val network = Regex("""\b(HttpURLConnection|URLConnection|java\.net\.URL|Socket|okhttp3|openConnection)\b""")
+        val network = Regex(
+            """\b(HttpsURLConnection|HttpURLConnection|URLConnection|java\.net\.URL|""" +
+                """DatagramSocket|ServerSocket|SocketChannel|Socket|InetAddress|""" +
+                """okhttp3|openConnection|WebView|DownloadManager|ConnectivityManager)\b"""
+        )
         val found = sources().filter { (_, text) -> network.containsMatchIn(text) }.keys
         assertTrue("network code in $found", found.isEmpty())
         assertFalse(sources().isEmpty())
@@ -34,10 +43,10 @@ class OfflineTest {
     @Test
     fun theKeyboardNeverReadsTheClipboard() {
         // Spec: P-6
-        val read =
-            Regex(
-                """\b(getPrimaryClip|hasPrimaryClip|getPrimaryClipDescription|addPrimaryClipChangedListener)\b|[.?]primaryClip\b(?!\s*=)"""
-            )
+        val read = Regex(
+            """\b(getPrimaryClip|hasPrimaryClip|getPrimaryClipDescription|""" +
+                """addPrimaryClipChangedListener)\b|[.?]primaryClipDescription\b|[.?]primaryClip\b(?!\s*=(?!=))"""
+        )
         val found = sources().filter { (_, text) -> read.containsMatchIn(text) }.keys
         assertTrue("clipboard read in $found", found.isEmpty())
     }

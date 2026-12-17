@@ -1,5 +1,7 @@
 package com.mirabelle.keyboard.engine
 
+import java.util.Locale
+
 /**
  * French accent fixes that need the word before: "a" and "à", "du" and "dû" are all real
  * words, so the dictionary alone cannot tell which was meant. Only pairs that are never
@@ -27,10 +29,11 @@ object ContextAccents {
      */
     fun pairFix(before: String, typed: String, isWord: (String) -> Boolean): Fix? {
         if (!before.endsWith(" ") || before.endsWith("  ")) return null
-        val words = before.trimEnd().split(' ').filter { it.isNotEmpty() }
+        val line = before.substring(before.lastIndexOf('\n') + 1)
+        val words = line.trimEnd().split(Regex("\\s+")).filter { it.isNotEmpty() }
         val prev = words.lastOrNull() ?: return null
-        val prevPrev = words.getOrNull(words.size - 2)?.let { afterElision(it.lowercase()) }
-        val next = typed.lowercase()
+        val prevPrev = words.getOrNull(words.size - 2)?.let { afterElision(it.lowercase(Locale.ROOT)) }
+        val next = typed.lowercase(Locale.ROOT).replace('’', '\'')
 
         if (prev == "a" || prev == "A") {
             if (prevPrev != null && prevPrev in SUBJECTS) return null
@@ -43,9 +46,9 @@ object ContextAccents {
             prevPrev in AVOIR &&
             isInfinitive(next, isWord)
         ) {
-            return Fix("$prev ", if (prev[0].isUpperCase()) "Dû " else "dû ")
+            return Fix("$prev ", accentLast(prev, 'û') + " ")
         }
-        val prevLower = prev.lowercase()
+        val prevLower = prev.lowercase(Locale.ROOT).replace('’', '\'')
         if (prevLower == "ou" && prevPrev != null && prevPrev in OU_PLACE) {
             return Fix("$prev ", accentLast(prev, 'ù') + " ")
         }
@@ -80,7 +83,7 @@ object ContextAccents {
     fun isInfinitive(w: String, isWord: (String) -> Boolean): Boolean =
         w.length >= 4 && INFINITIVE_ENDINGS.any { w.endsWith(it) } && w !in NOT_INFINITIVES && isWord(w)
 
-    private val INFINITIVE_ENDINGS = listOf("er", "ir", "re", "oir")
+    private val INFINITIVE_ENDINGS = listOf("er", "ir", "re")
 
     /** Words after which "a" is the verb ("il a ..."). */
     private val SUBJECTS = setOf("il", "elle", "on", "qui", "ça", "ca", "cela", "ce", "y", "tout", "personne", "rien")
@@ -97,7 +100,8 @@ object ContextAccents {
     private val ETRE =
         setOf(
             "suis", "es", "est", "sommes", "êtes", "sont", "étais", "était", "étions", "étiez", "étaient",
-            "serai", "sera", "serais", "serait", "être", "soit", "sois"
+            "serai", "seras", "sera", "serons", "serez", "seront",
+            "serais", "serait", "serions", "seriez", "seraient", "être", "soit", "sois"
         )
 
     /** After "bien sur", these mean the preposition "sur" ("bien sur la table"). */
@@ -113,28 +117,25 @@ object ContextAccents {
         "condition", "propos", "moins", "pied", "temps", "mesure", "priori", "posteriori",
         "jamais", "demain", "bientôt", "toi", "moi", "lui", "eux", "elles", "nous", "vous",
         "chaque", "chacun", "plusieurs", "quel", "quelle", "quels", "quelles", "partir",
-        "vélo", "cheval", "midi", "minuit", "Paris", "paris", "la", "l'", "ma", "ta", "sa",
-        "mon", "ton", "son", "notre", "votre", "leur", "leurs", "ces", "cette", "cet", "ce"
+        "vélo", "cheval", "midi", "minuit", "paris"
     )
 
     /** Common words with an infinitive ending that are not verbs. */
     private val NOT_INFINITIVES = setOf(
-        "hier", "cher", "fier", "mer", "fer", "hiver", "premier", "dernier", "entier", "léger",
+        "hier", "cher", "fier", "hiver", "premier", "dernier", "entier", "léger",
         "plaisir", "désir", "avenir", "souvenir", "loisir", "soir", "noir", "espoir", "miroir",
         "couloir", "trottoir", "frère", "père", "mère", "autre", "notre", "votre", "lettre",
         "livre", "libre", "centre", "contre", "entre", "ordre", "nombre", "membre", "titre",
         "prière", "manière", "matière", "lumière", "guerre", "terre", "pierre", "verre", "genre",
         "quatre", "propre", "chambre", "ombre", "rivière", "carrière", "frontière", "première",
         "dernière", "chaire", "affaire", "salaire", "histoire", "gloire", "mémoire", "victoire",
-        "foire", "poire", "boire_", "dossier", "papier", "métier", "quartier", "chantier",
-        "panier", "escalier", "janvier", "février", "monsieur", "messieurs", "acier", "bouclier",
-        "pire", "sire", "empire", "navire", "cire", "lire_", "rire_", "sourire", "désert",
+        "foire", "poire", "dossier", "papier", "métier", "quartier", "chantier",
+        "panier", "escalier", "janvier", "février", "acier", "bouclier",
+        "pire", "sire", "empire", "navire", "cire", "sourire",
         "super", "laser", "poker", "user", "power", "timer", "hacker", "leader", "manager",
         "never", "over", "ever", "other", "water", "after", "under", "paper", "letter",
         "nature", "culture", "voiture", "aventure", "structure", "lecture", "écriture", "ouverture",
         "heure", "beurre", "meilleure", "intérieure", "extérieure", "supérieure", "mesure",
-        "année", "barre", "tour", "jour", "amour", "retour", "pour", "four", "cour", "sur",
-        "leur", "fleur", "peur", "coeur", "cœur", "soeur", "sœur", "valeur", "couleur",
-        "ailleurs", "plusieurs"
+        "barre"
     )
 }

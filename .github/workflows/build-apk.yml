@@ -51,8 +51,9 @@ jobs:
 
   build:
     runs-on: ubuntu-latest
-    permissions:
-      contents: write # the release of each main build
+    outputs:
+      version: ${{ steps.name_apks.outputs.version }}
+      apk_name: ${{ steps.name_apks.outputs.apk_name }}
 
     steps:
       - name: Checkout repository
@@ -119,7 +120,7 @@ jobs:
             updater/build/reports/
           if-no-files-found: ignore
 
-      - name: Decode personal signing key
+      - name: Build debug and release APKs
         env:
           KEYSTORE_B64: ${{ secrets.SIGNING_KEYSTORE_B64 }}
           KEYSTORE_PASSWORD: ${{ secrets.SIGNING_KEYSTORE_PASSWORD }}
@@ -129,27 +130,31 @@ jobs:
             exit 1
           fi
           if [ -n "$KEYSTORE_B64" ]; then
-            echo "MIRABELLE_KEYSTORE_PASSWORD=$KEYSTORE_PASSWORD" >> "$GITHUB_ENV"
             echo "$KEYSTORE_B64" | base64 -d > "$RUNNER_TEMP/personal.p12"
-            ALIAS=$(keytool -list -storetype pkcs12 -keystore "$RUNNER_TEMP/personal.p12" -storepass "$KEYSTORE_PASSWORD" \
+            trap 'rm -f "$RUNNER_TEMP/personal.p12"' EXIT
+            ALIAS=$(keytool -list -storetype pkcs12 -keystore "$RUNNER_TEMP/personal.p12" -storepass:env KEYSTORE_PASSWORD \
               | awk -F, '/PrivateKeyEntry/ { print $1; exit }')
             if [ -z "$ALIAS" ]; then
               echo "::error::No private key found in SIGNING_KEYSTORE_B64 with SIGNING_KEYSTORE_PASSWORD."
               exit 1
             fi
-            echo "MIRABELLE_KEY_ALIAS=$ALIAS" >> "$GITHUB_ENV"
-            echo "MIRABELLE_KEYSTORE=$RUNNER_TEMP/personal.p12" >> "$GITHUB_ENV"
             echo "Signing with the personal key."
+            MIRABELLE_KEYSTORE="$RUNNER_TEMP/personal.p12" \
+              MIRABELLE_KEYSTORE_PASSWORD="$KEYSTORE_PASSWORD" \
+              MIRABELLE_KEY_ALIAS="$ALIAS" \
+              gradle assembleDebug assembleRelease
+          elif [ "${{ github.event_name }}" = "push" ] && [ "${{ github.ref }}" = "refs/heads/main" ]; then
+            echo "::error::SIGNING_KEYSTORE_B64 secret is required to release from main."
+            exit 1
           else
             echo "::warning::SIGNING_KEYSTORE_B64 secret not set; the APK is signed with a throwaway debug key."
+            gradle assembleDebug assembleRelease
           fi
-
-      - name: Build debug and release APKs
-        run: gradle assembleDebug assembleRelease
 
       # The release builds carry the plain names the updater installs; the keyboard's debug
       # build is released as mirabelle-<version>-debug.apk, which the updater never offers.
       - name: Name the APKs after the app and version
+        id: name_apks
         run: |
           VERSION=$(sed -n 's/.*versionName = "\(.*\)".*/\1/p' app/build.gradle.kts)
           UPDATER_VERSION=$(sed -n 's/.*versionName = "\(.*\)".*/\1/p' updater/build.gradle.kts)
@@ -158,7 +163,8 @@ jobs:
           cp app/build/outputs/apk/debug/app-debug.apk "dist/mirabelle-$VERSION-debug.apk"
           cp updater/build/outputs/apk/release/updater-release.apk "dist/mirabelle-updater-$UPDATER_VERSION.apk"
           echo "APK_NAME=mirabelle-$VERSION" >> "$GITHUB_ENV"
-          echo "VERSION=$VERSION" >> "$GITHUB_ENV"
+          echo "version=$VERSION" >> "$GITHUB_OUTPUT"
+          echo "apk_name=mirabelle-$VERSION" >> "$GITHUB_OUTPUT"
           ls -l dist
 
       - name: Upload the APKs
@@ -167,13 +173,28 @@ jobs:
           name: ${{ env.APK_NAME }}
           path: dist/*.apk
 
-      # Each version built on main gets a tag (v<version>) and a release with the keyboard's and
-      # the updater's APKs (dist/): a stable download link, and what the updater installs. A
-      # version already released is left as it is.
+  # Each version built on main gets a tag (v<version>) and a release only after both build and
+  # mutation testing succeed. Scoped contents:write keeps the build/test job read-only.
+  release:
+    needs: [build, mutation]
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Download built APKs
+        uses: actions/download-artifact@v4
+        with:
+          name: ${{ needs.build.outputs.apk_name }}
+          path: dist
+
       - name: Release the version built on main
-        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
         env:
           GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ needs.build.outputs.version }}
         run: |
           if gh release view "v$VERSION" > /dev/null 2>&1; then
             echo "v$VERSION is already released."

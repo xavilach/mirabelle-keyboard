@@ -3,17 +3,20 @@ package com.mirabelle.updater
 import org.json.JSONArray
 import org.json.JSONObject
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class ReleasesTest {
 
+    private val base = "https://github.com/xavilach/mirabelle-keyboard/releases/download/v1.18.0"
+
     private val json = """
         {"tag_name": "v1.18.0", "assets": [
-          {"name": "mirabelle-1.18.0.apk", "browser_download_url": "https://example.org/k.apk"},
-          {"name": "mirabelle-updater-1.2.0.apk", "browser_download_url": "https://example.org/u.apk"},
-          {"name": "notes.txt", "browser_download_url": "https://example.org/n.txt"}
+          {"name": "mirabelle-1.18.0.apk", "browser_download_url": "$base/mirabelle-1.18.0.apk"},
+          {"name": "mirabelle-updater-1.2.0.apk", "browser_download_url": "$base/mirabelle-updater-1.2.0.apk"},
+          {"name": "notes.txt", "browser_download_url": "$base/notes.txt"}
         ]}
     """.trimIndent()
 
@@ -22,9 +25,33 @@ class ReleasesTest {
         // Spec: D-2
         val release = Releases.parse(json)
         assertEquals("1.18.0", release.keyboard?.version)
-        assertEquals("https://example.org/k.apk", release.keyboard?.url)
+        assertEquals("$base/mirabelle-1.18.0.apk", release.keyboard?.url)
         assertEquals("1.2.0", release.updater?.version)
-        assertEquals("https://example.org/u.apk", release.updater?.url)
+        assertEquals("$base/mirabelle-updater-1.2.0.apk", release.updater?.url)
+    }
+
+    @Test
+    fun rejectsNonHttpsWrongHostAndNullAssets() {
+        // Spec: D-1, D-2
+        assertFalse(Releases.isAllowedAssetUrl("http://github.com/xavilach/mirabelle-keyboard/releases/download/v1/a.apk"))
+        assertFalse(Releases.isAllowedAssetUrl("https://example.org/mirabelle-1.18.0.apk"))
+        assertFalse(Releases.isAllowedAssetUrl("https://github.com/other/repo/releases/download/v1/a.apk"))
+        assertFalse(Releases.isAllowedDownloadUrl("http://objects.githubusercontent.com/a.apk"))
+        assertFalse(Releases.isAllowedDownloadUrl("https://evil.example/a.apk"))
+        assertTrue(Releases.isAllowedDownloadUrl("https://objects.githubusercontent.com/a.apk"))
+        assertTrue(Releases.isAllowedDownloadUrl("https://release-assets.githubusercontent.com/a.apk"))
+
+        val bad = """
+            {"body": null, "assets": [
+              "not-an-object",
+              {"name": "mirabelle-2.0.0.apk", "browser_download_url": null},
+              {"name": "mirabelle-2.0.0.apk", "browser_download_url": "https://example.org/k.apk"}
+            ]}
+        """.trimIndent()
+        val parsed = Releases.parse(bad)
+        assertNull(parsed.keyboard)
+        assertNull(parsed.updater)
+        assertEquals("", parsed.notes)
     }
 
     @Test
@@ -44,7 +71,7 @@ class ReleasesTest {
         assertTrue(Releases.compare("1.9.2", "1.10.0") < 0)
         assertEquals(0, Releases.compare("1.17.0", "1.17"))
         assertTrue(Releases.compare("2", "1.99.99") > 0)
-        // A suffix after the numbers does not count.
+        assertTrue(Releases.compare("99999999999999999999.0", "1.0") > 0)
         assertEquals(0, Releases.compare("1.17.0-debug", "1.17.0"))
     }
 
@@ -66,7 +93,6 @@ class ReleasesTest {
         assertEquals("1.2.0", Releases.versionOf("mirabelle-updater-1.2.0.apk", Releases.UPDATER_PREFIX))
         assertNull(Releases.versionOf("mirabelle-1.18.0.apk", Releases.UPDATER_PREFIX))
         assertNull(Releases.versionOf("mirabelle-1.18.0.zip", Releases.KEYBOARD_PREFIX))
-        // The debug build is released too, but never installed by the updater.
         assertNull(Releases.versionOf("mirabelle-1.18.0-debug.apk", Releases.KEYBOARD_PREFIX))
     }
 

@@ -77,7 +77,7 @@ object TuningConfig {
     /** ...and its letter count is within this many letters of what was typed. */
     const val SPACE_MAX_LENGTH_DIFF = 1
 
-    /** ...and no other correction is closer to the taps by more than this many key units. */
+    /** ...and no other correction is closer to the taps by more than this many edit units. */
     const val SPACE_COST_SLACK = 0.5
 
     /** ...and the typed word, if it has at least this many letters, is not a word of the other language. */
@@ -94,9 +94,6 @@ object TuningConfig {
     const val LEARN_PENDING_MAX = 200
 
     // --- Service side ---
-    /** Distance from the tapped key centre within which neighbouring keys are considered (tap search). */
-    const val TAP_RADIUS_KEYS = 1.3f
-
     /** A slide this long (in key widths), once off the pressed letter, turns the press into a swipe (`SwipeStart`). */
     const val SWIPE_START_KEYS = 0.8f
 
@@ -105,8 +102,6 @@ object TuningConfig {
     const val BACKSPACE_LETTER_INTERVAL_MS = 60L
     const val BACKSPACE_LETTER_REPEATS = 8
     const val BACKSPACE_WORD_INTERVAL_MS = 120L
-    const val CLIP_HISTORY_SIZE = 10
-    const val CLIP_TTL_MS = 60 * 60 * 1000L
 
     /** Suggestions shown in the strip. */
     const val MAX_CHIPS = 4

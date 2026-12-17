@@ -1,5 +1,7 @@
 package com.mirabelle.keyboard.engine
 
+import java.util.Locale
+
 /** How a word was committed, as far as learning it goes (W-16). */
 enum class Commit {
     /** Committed unchanged right after Backspace undid Space's correction of it. */
@@ -30,12 +32,12 @@ class PersonalWords {
     private class Pending(val spelling: String, val fields: List<Long>)
 
     /** The learnt words, A to Z. */
-    val words: List<String> get() = learnt.values.sortedWith(compareBy({ it.lowercase() }, { it }))
+    val words: List<String> get() = learnt.values.sortedWith(compareBy({ it.lowercase(Locale.ROOT) }, { it }))
 
     /** The words counted towards the repeat rule, oldest first (for tests and the file). */
     val counted: List<String> get() = pending.values.map { it.spelling }
 
-    fun contains(word: String): Boolean = word.lowercase() in learnt
+    fun contains(word: String): Boolean = keyOf(word) in learnt
 
     /**
      * [token] was committed [how], in the field that opened at [field]. [isWord]: the word is in
@@ -44,7 +46,7 @@ class PersonalWords {
      */
     fun committed(token: String, how: Commit, field: Long, elision: Boolean, isWord: (String) -> Boolean): Learnt? {
         val word = learnable(token, elision) ?: return null
-        val key = word.lowercase()
+        val key = word.lowercase(Locale.ROOT)
         if (key in learnt || isWord(word)) return null
         when (how) {
             Commit.UNDONE -> return learn(word, "undo")
@@ -62,12 +64,12 @@ class PersonalWords {
     /** Adds [token] as typed in Settings (W-18); the word added, or null when it cannot be one. */
     fun add(token: String): String? {
         val word = learnable(token, elision = false, keepCase = true) ?: return null
-        if (word.lowercase() in learnt) return null
+        if (word.lowercase(Locale.ROOT) in learnt) return null
         return learn(word, "added").word
     }
 
     /** Forgets [word]; true when it was learnt. */
-    fun forget(word: String): Boolean = learnt.remove(word.lowercase()) != null
+    fun forget(word: String): Boolean = learnt.remove(keyOf(word)) != null
 
     /** Forgets every word and every count. */
     fun clear() {
@@ -76,7 +78,7 @@ class PersonalWords {
     }
 
     private fun learn(word: String, via: String): Learnt {
-        val key = word.lowercase()
+        val key = word.lowercase(Locale.ROOT)
         pending.remove(key)
         learnt[key] = word
         return Learnt(word, via)
@@ -97,8 +99,10 @@ class PersonalWords {
         /** Longest word kept: anything longer is not a word typed on purpose. */
         const val MAX_LETTERS = 40
 
-        /** French elisions left out in front of a word: "l'aib" -> "zib". */
-        private val ELISIONS = setOf("l", "d", "j", "m", "n", "s", "t", "c", "qu", "jusqu", "lorsqu", "puisqu")
+        /** French elisions left out in front of a word: "l'aib" -> "aib". */
+        internal val ELISIONS = setOf("l", "d", "j", "m", "n", "s", "t", "c", "qu", "jusqu", "lorsqu", "puisqu")
+
+        private fun keyOf(word: String): String = word.trim().replace('’', '\'').lowercase(Locale.ROOT)
 
         /** Reads [serialize]'s text; a line it cannot read is skipped. */
         fun parse(text: String): PersonalWords {
@@ -107,10 +111,10 @@ class PersonalWords {
                 val parts = line.split('\t')
                 val word = parts.getOrNull(1)?.let { learnable(it, elision = false, keepCase = true) } ?: continue
                 when {
-                    parts[0] == LEARNT && parts.size == 2 -> p.learnt[word.lowercase()] = word
+                    parts[0] == LEARNT && parts.size == 2 -> p.learnt[word.lowercase(Locale.ROOT)] = word
                     parts[0] == TYPED && parts.size == 3 -> {
                         val fields = parts[2].split(',').mapNotNull { it.toLongOrNull() }.distinct()
-                        if (fields.isNotEmpty()) p.pending[word.lowercase()] = Pending(word, fields)
+                        if (fields.isNotEmpty()) p.pending[word.lowercase(Locale.ROOT)] = Pending(word, fields)
                     }
                 }
             }
@@ -129,13 +133,17 @@ class PersonalWords {
             var word = token.trim().replace('’', '\'')
             if (elision) {
                 val i = word.indexOf('\'')
-                if (i > 0 && word.substring(0, i).lowercase() in ELISIONS) word = word.substring(i + 1)
+                if (i > 0 && word.substring(0, i).lowercase(Locale.ROOT) in ELISIONS) word = word.substring(i + 1)
             }
             if (word.length > MAX_LETTERS || word.count { it.isLetter() } < 2) return null
             if (!word.first().isLetter() || !word.last().isLetter()) return null
             if (word.any { !it.isLetter() && it != '\'' && it != '-' }) return null
             val rest = word.substring(1)
-            return if (!keepCase && word.first().isUpperCase() && rest == rest.lowercase()) word.lowercase() else word
+            return if (!keepCase && word.first().isUpperCase() && rest == rest.lowercase(Locale.ROOT)) {
+                word.lowercase(Locale.ROOT)
+            } else {
+                word
+            }
         }
     }
 }

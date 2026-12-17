@@ -32,6 +32,7 @@ class ContextAccentsTest {
     fun aBeforeOrdinaryNounIsLeftAlone() {
         // Spec: W-6
         assertNull(fix("Paul a ", "maison"))
+        assertNull(fix("Paul a ", "la"))
         assertNull(fix("a ", "frère"))
         assertNull(fix("a ", "hier"))
     }
@@ -41,6 +42,7 @@ class ContextAccentsTest {
         // Spec: W-6
         assertEquals(ContextAccents.Fix("du ", "dû "), fix("j'ai du ", "dormir"))
         assertEquals(ContextAccents.Fix("du ", "dû "), fix("il aurait du ", "prendre"))
+        assertEquals(ContextAccents.Fix("DU ", "DÛ "), fix("J'AI DU ", "DORMIR"))
     }
 
     @Test
@@ -64,6 +66,9 @@ class ContextAccentsTest {
         assertEquals(ContextAccents.Fix("ou ", "où "), fix("n'importe ou ", "dans"))
         assertEquals(ContextAccents.Fix("d'ou ", "d'où "), fix("d'ou ", "vient"))
         assertEquals(ContextAccents.Fix("D'ou ", "D'où "), fix("D'ou ", "vient"))
+        assertEquals(ContextAccents.Fix("d’ou ", "d’où "), fix("d’ou ", "vient"))
+        assertEquals(ContextAccents.Fix("A ", "À "), fix("Bonjour.\nA ", "faire"))
+        assertNull(fix("Bonjour\nil a ", "faire"))
     }
 
     @Test

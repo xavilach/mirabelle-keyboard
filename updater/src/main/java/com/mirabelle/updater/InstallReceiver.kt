@@ -22,9 +22,11 @@ class InstallReceiver : BroadcastReceiver() {
                 val confirm = confirmation(intent) ?: return
                 confirm.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
                 if (UpdaterActivity.isShown) {
-                    context.startActivity(confirm)
+                    runCatching { context.startActivity(confirm) }.onFailure {
+                        notify(context, name, context.getString(R.string.confirm_title), context.getString(R.string.confirm_text), confirm)
+                    }
                 } else {
-                    notify(context, context.getString(R.string.confirm_title), context.getString(R.string.confirm_text), confirm)
+                    notify(context, name, context.getString(R.string.confirm_title), context.getString(R.string.confirm_text), confirm)
                 }
             }
             PackageInstaller.STATUS_SUCCESS -> {
@@ -48,14 +50,13 @@ class InstallReceiver : BroadcastReceiver() {
     }
 
     companion object {
-        private const val NOTIFICATION_ID = 1
-
-        /** Posts the updater's one notification; tapping it opens [target]. */
-        fun notify(context: Context, title: String, text: String, target: Intent) {
+        /** Posts a notification keyed by [packageName]; tapping it opens [target]. */
+        fun notify(context: Context, packageName: String?, title: String, text: String, target: Intent) {
             Updater.ensureChannel(context)
+            val id = if (packageName == context.packageName) 2 else 1
             val tap = PendingIntent.getActivity(
                 context,
-                0,
+                id,
                 target,
                 PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
             )
@@ -67,7 +68,7 @@ class InstallReceiver : BroadcastReceiver() {
                 .setAutoCancel(true)
                 .build()
             val manager = context.getSystemService(NotificationManager::class.java)
-            if (manager.areNotificationsEnabled()) manager.notify(NOTIFICATION_ID, notification)
+            if (manager.areNotificationsEnabled()) manager.notify(id, notification)
         }
     }
 }

@@ -5,6 +5,9 @@
 .DS_Store
 /build/
 /app/build/
+/updater/build/
+/dist/
+__pycache__/
 /captures/
 .externalNativeBuild/
 .cxx/

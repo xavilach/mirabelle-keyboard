@@ -9,7 +9,7 @@ import org.junit.Test
  * Space applying what it shows, as on the phone. CI generates the dictionaries
  * (MIRABELLE_FULL_DATA=1 makes them required); with the seed files in the repo this is skipped.
  *
- * Add every auto-language mistake the usage log shows: a sentence that must come out as typed
+ * Add a made-up sentence of the same kind for each auto-language mistake: a sentence that must come out as typed
  * ([SENTENCES]), or a word with what Space must make of it ([WORDS]).
  */
 class AutoLanguageCorpusTest {
@@ -56,7 +56,7 @@ class AutoLanguageCorpusTest {
             "Peut-être next week, I'm really busy."
         )
 
-        /** What Space makes of a word: the regressions seen in usage logs, and their neighbours. */
+        /** What Space makes of a word: made-up regressions and their neighbours. */
         val WORDS = listOf(
             // "the" is a French word too ("thé"): Space never makes it "thé".
             Word("", "the", "the", false),

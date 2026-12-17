@@ -86,6 +86,7 @@ class BilingualImeService : InputMethodService() {
     private var textPage = KeyPage.LETTERS
     private var shiftState = 1 // 0 = lower, 1 = shift once, 2 = caps lock
     private var isSensitiveField = false
+    private var suppressSuggestions = false
 
     private val composingWord = StringBuilder()
     private val touchHistory = ArrayList<KeyTouch>()
@@ -123,7 +124,8 @@ class BilingualImeService : InputMethodService() {
     /** Suggestions are computed here, off the main thread; results apply only if still current. */
     private lateinit var engineExecutor: java.util.concurrent.ExecutorService
     private val mainHandler = android.os.Handler(android.os.Looper.getMainLooper())
-    private var engineGeneration = 0
+    private val engineGeneration = java.util.concurrent.atomic.AtomicInteger(0)
+    private var autofillGeneration = 0
 
     private val longPressHandler = android.os.Handler(android.os.Looper.getMainLooper())
     private var pendingLongPress: Runnable? = null
@@ -174,32 +176,40 @@ class BilingualImeService : InputMethodService() {
     private lateinit var row3: LinearLayout
 
     private lateinit var logger: UsageLogger
+    private val recordingListener: (Boolean) -> Unit = {
+        mainHandler.post { if (::btnSymbols.isInitialized) updateSymbolsKey() }
+    }
 
     /** Autofill chips from a password manager (e.g. Bitwarden), shown when the strip is empty. */
     private val inlineAutofillViews = ArrayList<View>()
 
     override fun onCreate() {
         super.onCreate()
-        val previous = Thread.getDefaultUncaughtExceptionHandler()
-        Thread.setDefaultUncaughtExceptionHandler { thread, error ->
-            UsageLogger.recordCrash(applicationContext, error)
-            previous?.uncaughtException(thread, error)
-        }
         engineExecutor = java.util.concurrent.Executors.newSingleThreadExecutor { r ->
             Thread(r, "mirabelle-engine").apply { priority = Thread.NORM_PRIORITY + 1 }
         }
         logger = UsageLogger(this)
+        UsageLogger.addRecordingListener(recordingListener)
         dictionaryManager = DictionaryManager(this)
-        serviceScope.launch { dictionaryManager.preload() }
+        serviceScope.launch {
+            dictionaryManager.preload()
+            if (::btnSymbols.isInitialized) {
+                if (composingWord.isNotEmpty()) refreshWordSuggestions() else syncWordAtCursor()
+            }
+        }
     }
 
     override fun onCreateInputView(): View {
+        chipPool.clear()
+        separatorPool.clear()
         rootView = layoutInflater.inflate(R.layout.keyboard_root, null)
 
-        // Apply Android edge-to-edge bottom navigation bar insets
+        // Apply Android edge-to-edge system bar and display cutout insets.
         ViewCompat.setOnApplyWindowInsetsListener(rootView) { view, insets ->
-            val navBar = insets.getInsets(WindowInsetsCompat.Type.navigationBars())
-            view.setPadding(view.paddingLeft, view.paddingTop, view.paddingRight, navBar.bottom)
+            val bars = insets.getInsets(
+                WindowInsetsCompat.Type.navigationBars() or WindowInsetsCompat.Type.displayCutout()
+            )
+            view.setPadding(bars.left, view.paddingTop, bars.right, bars.bottom)
             insets
         }
 
@@ -253,42 +263,29 @@ class BilingualImeService : InputMethodService() {
 
     override fun onStartInputView(info: EditorInfo?, restarting: Boolean) {
         super.onStartInputView(info, restarting)
+        cursorGesture = false
+        accentTracker = null
+        rowOverlay?.hideRow()
         resetComposingState()
 
-        val inputClass = (info?.inputType ?: 0) and InputType.TYPE_MASK_CLASS
-        val variation = (info?.inputType ?: 0) and InputType.TYPE_MASK_VARIATION
+        val policy = FieldPolicy.of(packageName, info)
         // A new field opens on 123 if it takes numbers, else on the last text page (K-5);
         // a restart of the same field keeps the page shown.
         if (!restarting) {
             if (!numericField) textPage = fullKeyPage
-            numericField = inputClass == InputType.TYPE_CLASS_NUMBER ||
-                inputClass == InputType.TYPE_CLASS_PHONE ||
-                inputClass == InputType.TYPE_CLASS_DATETIME
+            numericField = policy.numeric
             fullKeyPage = KeyLayouts.pageForField(numericField, textPage)
         }
-        isSensitiveField = inputClass == InputType.TYPE_CLASS_NUMBER ||
-            inputClass == InputType.TYPE_CLASS_PHONE ||
-            (
-                inputClass == InputType.TYPE_CLASS_TEXT &&
-                    variation in setOf(
-                        InputType.TYPE_TEXT_VARIATION_PASSWORD,
-                        InputType.TYPE_TEXT_VARIATION_WEB_PASSWORD,
-                        InputType.TYPE_TEXT_VARIATION_VISIBLE_PASSWORD,
-                        InputType.TYPE_TEXT_VARIATION_EMAIL_ADDRESS,
-                        InputType.TYPE_TEXT_VARIATION_WEB_EMAIL_ADDRESS,
-                        InputType.TYPE_TEXT_VARIATION_URI
-                    )
-                )
-
-        val incognito = ((info?.imeOptions ?: 0) and EditorInfo.IME_FLAG_NO_PERSONALIZED_LEARNING) != 0
-        val noSuggestions = inputClass == InputType.TYPE_CLASS_TEXT &&
-            ((info?.inputType ?: 0) and InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS) != 0
+        isSensitiveField = policy.isSensitive
+        suppressSuggestions = policy.suppressSuggestions
+        val incognito = policy.incognito
+        val noSuggestions = policy.noSuggestions
         if (!restarting) fieldId = System.currentTimeMillis()
-        // The language is picked in Settings (K-1).
-        isFrench = getSharedPreferences(UsageLogger.PREFS, MODE_PRIVATE).getBoolean(KEY_FRENCH, false)
+        val prefs = getSharedPreferences(UsageLogger.PREFS, MODE_PRIVATE)
+        isFrench = prefs.getBoolean(KEY_FRENCH, false)
         lastWordFrench = isFrench
-        logger.beginField(allowed = !isSensitiveField && !incognito)
-        val auto = getSharedPreferences(UsageLogger.PREFS, MODE_PRIVATE).getBoolean(KEY_AUTO_LANG, false)
+        logger.beginField(allowed = policy.isTypingGame && !isSensitiveField && !incognito)
+        val auto = prefs.getBoolean(KEY_AUTO_LANG, false)
         fieldShown = true
         logger.log("field_start") {
             put("app", info?.packageName ?: "")
@@ -298,7 +295,6 @@ class BilingualImeService : InputMethodService() {
             put("restarting", restarting)
         }
 
-        val prefs = getSharedPreferences(UsageLogger.PREFS, MODE_PRIVATE)
         val level = CorrectionLevel.of(prefs.getString(KEY_CORRECTION, null), prefs.getBoolean(KEY_SPACE_ACCEPTS, true))
         val custom = SpaceRule(
             prefs.getFloat(KEY_CUSTOM_MARGIN, SpaceRule.NORMAL.margin.toFloat()).toDouble(),
@@ -335,22 +331,16 @@ class BilingualImeService : InputMethodService() {
             renderQwertyRows()
             refreshShiftViews()
             clearSuggestions()
-            // Opening with the cursor right after a word (the keyboard was closed mid-word, or
-            // the app restarted the field) takes that word back up, as going back into it does (W-7).
-            val cursor = info?.initialSelStart ?: -1
-            if (cursor > 0 && cursor == info?.initialSelEnd) {
-                reopenWordBeforeCursor(cursor)
-                if (composingWord.isNotEmpty() && shiftState == 1) {
-                    shiftState = 0
-                    refreshShiftViews()
-                }
-            }
+            // Opening or reopening the keyboard with the cursor after, inside or selecting a word
+            // restores suggestions (W-7), even when EditorInfo omits initialSelStart/End.
+            syncWordAtCursor(info)
         }
     }
 
     /** Auto-capitalise only when the text field itself asks for it (visible on the Shift key). */
     private fun wantsAutoCaps(info: EditorInfo?): Boolean {
         val type = info?.inputType ?: return false
+        if ((type and InputType.TYPE_MASK_CLASS) != InputType.TYPE_CLASS_TEXT) return false
         return type and (
             InputType.TYPE_TEXT_FLAG_CAP_SENTENCES or
                 InputType.TYPE_TEXT_FLAG_CAP_WORDS or
@@ -391,25 +381,59 @@ class BilingualImeService : InputMethodService() {
             put("cand", JSONArray(listOf(candidatesStart, candidatesEnd)))
         }
         if (cursorGesture) return
-        if (composingWord.isNotEmpty() && (newSelStart != candidatesEnd || newSelEnd != candidatesEnd)) {
+        if (composingWord.isNotEmpty() && candidatesEnd != -1 && (newSelStart != candidatesEnd || newSelEnd != candidatesEnd)) {
             currentInputConnection?.finishComposingText()
             resetComposingState()
             clearSuggestions()
         }
+        if (newSelStart < 0 || newSelEnd < 0) return
         val moved = newSelStart != oldSelStart || oldSelStart != oldSelEnd
         if (composingWord.isEmpty() && newSelStart == newSelEnd && moved) {
             // Recompute the capital from the real text before the cursor.
             updateAutoCaps()
             if (stripMode == StripMode.NONE) clearSuggestions()
         }
-        if (composingWord.isNotEmpty() || isSensitiveField) return
+        if (composingWord.isNotEmpty() || suppressSuggestions) return
         if (newSelStart != newSelEnd) {
-            suggestForSelection()
+            suggestForSelection(minOf(newSelStart, newSelEnd), maxOf(newSelStart, newSelEnd))
         } else if (moved) {
-            // The cursor was moved (tap, Space slide): going back to the end of a word reopens it.
+            // The cursor was moved (tap, Space slide): going back to or inside a word restores suggestions.
             if (stripMode == StripMode.SELECTION) clearSuggestions()
-            reopenWordBeforeCursor(newSelStart)
-            if (composingWord.isEmpty()) suggestForWordAroundCursor(newSelStart)
+            syncWordAtCursor(newSelStart, newSelEnd)
+        }
+    }
+
+    // --- Going back into a word turns correction back on ---
+
+    /** Current (start, end) selection offsets, reading the editor directly when [info] omits them. */
+    private fun currentSelection(info: EditorInfo? = currentInputEditorInfo): Pair<Int, Int>? {
+        val extracted = currentInputConnection?.getExtractedText(android.view.inputmethod.ExtractedTextRequest(), 0)
+        if (extracted != null && extracted.selectionStart >= 0 && extracted.selectionEnd >= 0) {
+            val a = extracted.startOffset + extracted.selectionStart
+            val b = extracted.startOffset + extracted.selectionEnd
+            return minOf(a, b) to maxOf(a, b)
+        }
+        val s = info?.initialSelStart ?: -1
+        val e = info?.initialSelEnd ?: -1
+        return if (s >= 0 && e >= 0) minOf(s, e) to maxOf(s, e) else null
+    }
+
+    /** Reopens or suggests for whatever word sits at the current cursor or selection (W-7). */
+    private fun syncWordAtCursor(info: EditorInfo? = currentInputEditorInfo) {
+        if (suppressSuggestions || composingWord.isNotEmpty()) return
+        val (start, end) = currentSelection(info) ?: return
+        syncWordAtCursor(start, end)
+    }
+
+    private fun syncWordAtCursor(selStart: Int, selEnd: Int) {
+        if (suppressSuggestions || composingWord.isNotEmpty()) return
+        if (selStart != selEnd) {
+            suggestForSelection(minOf(selStart, selEnd), maxOf(selStart, selEnd))
+            return
+        }
+        if (selStart > 0) {
+            reopenWordBeforeCursor(selStart)
+            if (composingWord.isEmpty()) suggestForWordAroundCursor(selStart)
             if (composingWord.isNotEmpty() && shiftState == 1) {
                 shiftState = 0
                 refreshShiftViews()
@@ -417,23 +441,21 @@ class BilingualImeService : InputMethodService() {
         }
     }
 
-    // --- Going back into a word turns correction back on ---
-
     /**
-     * Called whenever the cursor moves with nothing being composed: after Backspace, a tap in
-     * the text or the arrow keys.
+     * Called whenever the cursor moves or typing resumes with nothing being composed: after
+     * Backspace, a tap in the text, Space slide, keyboard reopen or returning from another page.
      * If the cursor sits right after a word (no letter after it), make that word the active
      * composing word again so suggestions and Space-correction apply to it.
      */
-    private fun reopenWordBeforeCursor(cursor: Int) {
-        if (isSensitiveField || composingWord.isNotEmpty()) return
+    private fun reopenWordBeforeCursor(cursor: Int, refresh: Boolean = true) {
+        if (suppressSuggestions || composingWord.isNotEmpty() || cursor <= 0) return
         val ic = currentInputConnection ?: return
         val after = ic.getTextAfterCursor(1, 0)?.toString() ?: ""
         if (after.isNotEmpty() && isWordChar(after[0])) return
         val before = ic.getTextBeforeCursor(48, 0)?.toString() ?: return
         var i = before.length
         while (i > 0 && isWordChar(before[i - 1])) i--
-        val word = before.substring(i).trimStart('\'')
+        val word = before.substring(i).trimStart('\'', '’', '-')
         if (word.isEmpty() || !word[0].isLetter()) return
         if (cursor < word.length) return
         ic.setComposingRegion(cursor - word.length, cursor)
@@ -442,7 +464,7 @@ class BilingualImeService : InputMethodService() {
         // Not typed just now: no tap positions, the engine uses the key centres.
         for (c in word) touchHistory.add(KeyTouch(Float.NaN, Float.NaN, c))
         logger.log("reopen") { put("word", word) }
-        refreshWordSuggestions()
+        if (refresh) refreshWordSuggestions()
     }
 
     /** Text range of the word the cursor sits inside, while its suggestions are shown. */
@@ -454,6 +476,7 @@ class BilingualImeService : InputMethodService() {
      */
     private fun suggestForWordAroundCursor(cursor: Int) {
         selectionWordRange = null
+        if (cursor <= 0) return
         val ic = currentInputConnection ?: return
         val before = ic.getTextBeforeCursor(48, 0)?.toString() ?: return
         val after = ic.getTextAfterCursor(48, 0)?.toString() ?: return
@@ -463,15 +486,12 @@ class BilingualImeService : InputMethodService() {
         var j = 0
         while (j < after.length && isWordChar(after[j])) j++
         val head = before.substring(i)
-        val lead = head.length - head.trimStart('\'').length
-        val word = head.substring(lead) + after.substring(0, j)
+        val lead = head.length - head.trimStart('\'', '’', '-').length
+        val word = (head.substring(lead) + after.substring(0, j)).trimEnd('\'', '’', '-')
         if (word.length !in 2..40 || !word[0].isLetter()) return
         val start = cursor - head.length + lead
-        val results = suggest(word, emptyList()).words.filter { it != word }
-        logger.log("inword_suggest") { put("word", word); put("words", JSONArray(results)) }
-        if (results.isEmpty()) return
-        showSuggestions(results, StripMode.SELECTION)
-        selectionWordRange = start until start + word.length
+        if (start < 0) return
+        suggestSelectionAsync(word, start until start + word.length, "inword_suggest")
     }
 
     private fun letterAfterCursor(): Boolean =
@@ -479,17 +499,61 @@ class BilingualImeService : InputMethodService() {
 
     private fun isWordChar(c: Char) = c.isLetter() || c == '\'' || c == '’' || c == '-'
 
-    /** A selected word gets suggestions; tapping one replaces the selection. */
-    private fun suggestForSelection() {
+    /** A selected word gets suggestions; tapping one replaces the selection (or just the trimmed word). */
+    private fun suggestForSelection(selStart: Int = -1, selEnd: Int = -1) {
         selectionWordRange = null
-        val selected = currentInputConnection?.getSelectedText(0)?.toString() ?: return
+        val raw = currentInputConnection?.getSelectedText(0)?.toString() ?: return
+        var lead = 0
+        while (lead < raw.length && !raw[lead].isLetter()) lead++
+        var trail = raw.length
+        while (trail > lead && !isWordChar(raw[trail - 1])) trail--
+        val selected = raw.substring(lead, trail).trimEnd('\'', '’', '-')
         if (selected.length !in 2..40 || !selected.all { isWordChar(it) } || !selected[0].isLetter()) {
             if (stripMode == StripMode.SELECTION) clearSuggestions()
             return
         }
-        val results = suggest(selected, emptyList()).words.filter { it != selected }
-        logger.log("selection_suggest") { put("word", selected); put("words", JSONArray(results)) }
-        showSuggestions(results, StripMode.SELECTION)
+        val trimmed = lead > 0 || lead + selected.length < raw.length
+        val range = if (!trimmed) {
+            null
+        } else if (selStart >= 0 && selEnd > selStart) {
+            (selStart + lead) until (selStart + lead + selected.length)
+        } else {
+            if (stripMode == StripMode.SELECTION) clearSuggestions()
+            return
+        }
+        suggestSelectionAsync(selected, range, "selection_suggest")
+    }
+
+    private fun suggestSelectionAsync(word: String, range: IntRange?, event: String) {
+        val generation = engineGeneration.incrementAndGet()
+        val centers = coordinateTracker.unitCenters() ?: KeyGeometry.centers(letterLayout())
+        val before = if (suppressSuggestions) null else textBeforeWord(word)
+        val previous = before?.let { NextWordModel.contextOf(it, complete = it.length < 60) }
+        val auto = autoLanguage
+        val french = isFrench
+        engineExecutor.execute {
+            if (generation != engineGeneration.get()) return@execute
+            val suggestions = runCatching {
+                if (auto) {
+                    val recent = before?.let { AutoLanguage.recentWords(it) } ?: emptyList()
+                    val earlier = before?.let { AutoLanguage.earlierWords(it) } ?: emptyList()
+                    dictionaryManager.auto.suggest(word, emptyList(), centers, recent, previous, french, earlier).suggestions
+                } else {
+                    dictionaryManager.predictor(french).suggest(word, emptyList(), centers, elision = french, previous = previous)
+                }
+            }.getOrNull() ?: return@execute
+            val results = suggestions.words.filter { it != word }
+            mainHandler.post {
+                if (generation != engineGeneration.get() || composingWord.isNotEmpty()) return@post
+                logger.log(event) { put("word", word); put("words", JSONArray(results)) }
+                if (results.isEmpty()) {
+                    if (stripMode == StripMode.SELECTION) clearSuggestions()
+                    return@post
+                }
+                showSuggestions(results, StripMode.SELECTION)
+                selectionWordRange = range
+            }
+        }
     }
 
     /** Settings: swipe typing (K-2). */
@@ -565,7 +629,7 @@ class BilingualImeService : InputMethodService() {
 
     private fun canStartSwipe(x: Float, y: Float): Boolean {
         typedWordBeforePress = composingWord.isNotEmpty() && stripMode != StripMode.SWIPE
-        if (!swipeTyping || isSensitiveField || fullKeyPage != KeyPage.LETTERS) return false
+        if (!swipeTyping || suppressSuggestions || fullKeyPage != KeyPage.LETTERS) return false
         return coordinateTracker.rects.values.any { r -> x >= r.left && x < r.left + r.width && y >= r.top && y < r.top + r.height }
     }
 
@@ -599,9 +663,31 @@ class BilingualImeService : InputMethodService() {
     private fun onSwipe(points: List<Pair<Float, Float>>) {
         spaceJustTyped = false
         chipSpaceText = null
-        val words = dictionaryManager.predictor(
-            isFrench
-        ).predictSwipe(points, coordinateTracker.centers, coordinateTracker.averageKeyWidthPx)
+        val generation = engineGeneration.incrementAndGet()
+        val centers = HashMap(coordinateTracker.centers)
+        val keyWidth = coordinateTracker.averageKeyWidthPx
+        val useFrench = if (autoLanguage) lastWordFrench else isFrench
+        val composingSnapshot = composingWord.toString()
+        val shiftSnapshot = shiftState
+        engineExecutor.execute {
+            if (generation != engineGeneration.get()) return@execute
+            val words = runCatching {
+                dictionaryManager.predictor(useFrench).predictSwipe(points, centers, keyWidth)
+            }.getOrElse { emptyList() }
+            mainHandler.post {
+                if (generation != engineGeneration.get()) return@post
+                applySwipeResult(points, words, useFrench, composingSnapshot, shiftSnapshot)
+            }
+        }
+    }
+
+    private fun applySwipeResult(
+        points: List<Pair<Float, Float>>,
+        words: List<String>,
+        useFrench: Boolean,
+        composingSnapshot: String,
+        shiftSnapshot: Int
+    ) {
         val step = maxOf(1, points.size / 32)
         logger.log("swipe") {
             put(
@@ -613,41 +699,45 @@ class BilingualImeService : InputMethodService() {
                 )
             )
             put("words", JSONArray(words))
-            put("composing", composingWord.toString())
+            put("composing", composingSnapshot)
         }
         if (words.isEmpty()) {
             refreshWordSuggestions()
             return
         }
         val ic = currentInputConnection ?: return
-        // A swipe after a word: that word is done, separate with a space.
-        if (composingWord.isNotEmpty()) {
-            ic.commitText("$composingWord ", 1)
-            resetComposingState()
-        } else {
-            val before = ic.getTextBeforeCursor(1, 0)?.toString() ?: ""
-            if (before.isNotEmpty() && before[0].isLetterOrDigit()) ic.commitText(" ", 1)
-        }
-        val caps = shiftState > 0
-        // Caps lock: whole word in capitals; one-shot shift: first letter only.
-        val shown = words.map { w ->
-            if (shiftState == 2) {
-                w.uppercase()
-            } else if (caps) {
-                w.replaceFirstChar { it.uppercase() }
+        ic.beginBatchEdit()
+        try {
+            if (composingWord.isNotEmpty()) {
+                ic.commitText("$composingWord ", 1)
+                resetComposingState()
             } else {
-                w
+                val before = ic.getTextBeforeCursor(1, 0)?.toString() ?: ""
+                if (before.isNotEmpty() && before[0].isLetterOrDigit()) ic.commitText(" ", 1)
             }
+            val caps = shiftSnapshot > 0
+            val shown = words.map { w ->
+                if (shiftSnapshot == 2) {
+                    w.uppercase(java.util.Locale.ROOT)
+                } else if (caps) {
+                    w.replaceFirstChar { it.uppercaseChar().toString() }
+                } else {
+                    w
+                }
+            }
+            if (shiftState == 1) {
+                shiftState = 0
+                refreshShiftViews()
+            }
+            lastWordFrench = useFrench
+            composingWord.append(shown[0])
+            swipedWord = true
+            ic.setComposingText(shown[0], 1)
+            activeChipIndex = 0
+            showSuggestions(shown, StripMode.SWIPE)
+        } finally {
+            ic.endBatchEdit()
         }
-        if (shiftState == 1) {
-            shiftState = 0
-            refreshShiftViews()
-        }
-        composingWord.append(shown[0])
-        swipedWord = true
-        ic.setComposingText(shown[0], 1)
-        activeChipIndex = 0
-        showSuggestions(shown, StripMode.SWIPE)
     }
 
     /**
@@ -678,10 +768,25 @@ class BilingualImeService : InputMethodService() {
     /** The keyboard was shown on the current field: its end is logged once (`field_end`). */
     private var fieldShown = false
 
+    override fun onFinishInputView(finishingInput: Boolean) {
+        if (composingWord.isNotEmpty()) currentInputConnection?.finishComposingText()
+        resetComposingState()
+        clearSuggestions()
+        cursorGesture = false
+        accentTracker = null
+        rowOverlay?.hideRow()
+        super.onFinishInputView(finishingInput)
+    }
+
     override fun onFinishInput() {
         commitActiveComposingSilently()
         if (fieldShown) logger.log("field_end")
         fieldShown = false
+        cursorGesture = false
+        accentTracker = null
+        rowOverlay?.hideRow()
+        autofillGeneration++
+        logger.beginField(allowed = false)
         inlineAutofillViews.clear()
         super.onFinishInput()
     }
@@ -693,6 +798,8 @@ class BilingualImeService : InputMethodService() {
 
     @SuppressLint("ClickableViewAccessibility")
     private fun renderQwertyRows() {
+        accentTracker = null
+        rowOverlay?.hideRow()
         val layoutRows = if (fullKeyPage == KeyPage.LETTERS) letterLayout() else KeyLayouts.symbolRows(fullKeyPage)
         val rowViews = listOf(row1, row2, row3)
         renderNumberRow()
@@ -897,15 +1004,20 @@ class BilingualImeService : InputMethodService() {
         spaceJustTyped = false
         chipSpaceText = null
         lastAutoAccept = null
-        if (isSensitiveField || (composingWord.isEmpty() && letterAfterCursor())) {
+        if (suppressSuggestions || (composingWord.isEmpty() && letterAfterCursor())) {
             // Typing inside a word (a letter right after the cursor) types the letter plainly:
             // suggestions and Space-correction only ever apply at the end of a word.
+            selectionWordRange = null
+            if (stripMode == StripMode.SELECTION) clearSuggestions()
             currentInputConnection?.commitText(ch.toString(), 1)
             if (shiftState == 1) {
                 shiftState = 0
                 refreshShiftViews()
             }
             return
+        }
+        if (composingWord.isEmpty() && currentInputConnection?.getTextBeforeCursor(1, 0)?.firstOrNull()?.let(::isWordChar) == true) {
+            currentSelection()?.takeIf { it.first == it.second }?.let { reopenWordBeforeCursor(it.first, refresh = false) }
         }
         composingWord.append(ch)
         touchHistory.add(KeyTouch(x, y, ch))
@@ -924,25 +1036,26 @@ class BilingualImeService : InputMethodService() {
      * Until then Space applies no correction: it only applies one shown for the word as typed.
      */
     private fun refreshWordSuggestions() {
-        val generation = ++engineGeneration
+        val generation = engineGeneration.incrementAndGet()
         // The strip on screen is for the word before this keystroke: Space must not apply it.
         autoIndex = -1
         pairFix = null
         pairIndex = -1
         resultTyped = null
-        if (composingWord.isEmpty()) {
+        if (composingWord.isEmpty() || suppressSuggestions) {
             clearSuggestions()
             return
         }
         val typed = composingWord.toString()
         val baseFrench = isFrench
         val auto = autoLanguage
-        val before = if (isSensitiveField) null else cachedTextBeforeWord(typed)
+        val before = if (suppressSuggestions) null else cachedTextBeforeWord(typed)
         val centers = coordinateTracker.unitCenters() ?: KeyGeometry.centers(letterLayout())
         val units = if (touchHistory.size == typed.length) touchHistory.map { coordinateTracker.toUnits(it) } else emptyList()
         val previous = before?.let { NextWordModel.contextOf(it, complete = it.length < 60) }
-        val wantTints = showNextLetters && !isSensitiveField && fullKeyPage == KeyPage.LETTERS
+        val wantTints = showNextLetters && !suppressSuggestions && fullKeyPage == KeyPage.LETTERS
         engineExecutor.execute {
+            if (generation != engineGeneration.get()) return@execute
             val work = runCatching {
                 val pick = if (auto) {
                     val recent = before?.let { AutoLanguage.recentWords(it) } ?: emptyList()
@@ -965,7 +1078,7 @@ class BilingualImeService : InputMethodService() {
                 EngineResult(typed, result, contextFix, merge, tints, french)
             }.getOrNull() ?: return@execute
             mainHandler.post {
-                if (generation == engineGeneration && composingWord.toString() == typed) applyEngineResult(work)
+                if (generation == engineGeneration.get() && composingWord.toString() == typed) applyEngineResult(work)
             }
         }
     }
@@ -1025,19 +1138,6 @@ class BilingualImeService : InputMethodService() {
         }
         resultTyped = typed
         applyLetterTints(r.tints)
-    }
-
-    /** Engine suggestions for [typed] (used for a selected word), with its taps converted to key units. */
-    private fun suggest(typed: String, touches: List<KeyTouch>): Suggestions {
-        val centers = coordinateTracker.unitCenters() ?: KeyGeometry.centers(letterLayout())
-        val units = if (touches.size == typed.length) touches.map { coordinateTracker.toUnits(it) } else emptyList()
-        val before = if (isSensitiveField) null else textBeforeWord(typed)
-        val previous = before?.let { NextWordModel.contextOf(it, complete = it.length < 60) }
-        if (autoLanguage) {
-            val recent = before?.let { AutoLanguage.recentWords(it) } ?: emptyList()
-            return dictionaryManager.auto.suggest(typed, units, centers, recent, previous, isFrench).suggestions
-        }
-        return dictionaryManager.predictor(isFrench).suggest(typed, units, centers, elision = isFrench, previous = previous)
     }
 
     /**
@@ -1169,9 +1269,14 @@ class BilingualImeService : InputMethodService() {
             }
             StripMode.SELECTION -> {
                 // Inside a word: replace the whole word; a selection: replace the selection.
-                selectionWordRange?.let { ic.setComposingRegion(it.first, it.last + 1) }
-                selectionWordRange = null
-                ic.commitText(word, 1)
+                ic.beginBatchEdit()
+                try {
+                    selectionWordRange?.let { ic.setComposingRegion(it.first, it.last + 1) }
+                    selectionWordRange = null
+                    ic.commitText(word, 1)
+                } finally {
+                    ic.endBatchEdit()
+                }
                 clearSuggestions()
             }
             StripMode.NONE -> Unit
@@ -1214,14 +1319,21 @@ class BilingualImeService : InputMethodService() {
         val ic = currentInputConnection
         val prev = ic?.getTextBeforeCursor(1, 0)?.lastOrNull()
         val fix = PunctuationSpace.before(punct, french, wasSpaceJustTyped, prev)
-        if (fix.delete > 0) ic?.deleteSurroundingText(fix.delete, 0)
         if (fix.delete > 0 && fix.insert.isEmpty()) {
             logger.log("space_before_punct_removed") { put("punct", punct) }
         } else if (fix.insert.isNotEmpty()) {
             logger.log("nobreak_space_before_punct") { put("punct", punct); put("replaced", fix.delete > 0) }
         }
         val text = PunctuationSpace.text(punct, french)
-        ic?.commitText(fix.insert + text, 1)
+        if (ic != null) {
+            ic.beginBatchEdit()
+            try {
+                if (fix.delete > 0) ic.deleteSurroundingText(fix.delete, 0)
+                ic.commitText(fix.insert + text, 1)
+            } finally {
+                ic.endBatchEdit()
+            }
+        }
         // "« " brings its space: a Space pressed right after it adds none (as after a chip).
         if (text != punct) chipSpaceText = ic?.getTextBeforeCursor(CHIP_SPACE_CHARS, 0)?.toString()
         // Backspace right after takes back the fix and the mark together (W-4).
@@ -1311,7 +1423,11 @@ class BilingualImeService : InputMethodService() {
                     if (!swiping && dx > slop) {
                         val ic = currentInputConnection
                         val extracted = ic?.getExtractedText(android.view.inputmethod.ExtractedTextRequest(), 0)
-                        if (ic != null && extracted != null && extracted.selectionStart == extracted.selectionEnd) {
+                        if (ic != null &&
+                            extracted != null &&
+                            extracted.selectionStart >= 0 &&
+                            extracted.selectionStart == extracted.selectionEnd
+                        ) {
                             stopBackspaceRepeat()
                             commitActiveComposing("backspace_swipe")
                             swiping = true
@@ -1325,7 +1441,7 @@ class BilingualImeService : InputMethodService() {
                         if (n != selected) {
                             selected = n
                             val back = if (n == 0) 0 else starts[n - 1]
-                            currentInputConnection?.setSelection(cursor - back, cursor)
+                            currentInputConnection?.setSelection((cursor - back).coerceAtLeast(0), cursor)
                             tap(view)
                         }
                     }
@@ -1344,6 +1460,7 @@ class BilingualImeService : InputMethodService() {
                             ic?.setSelection(cursor, cursor)
                         }
                         clearSuggestions()
+                        syncWordAtCursor()
                     }
                 }
             }
@@ -1413,7 +1530,11 @@ class BilingualImeService : InputMethodService() {
         while (i > 0 && before[i - 1].isWhitespace()) i--
         while (i > 0 && !before[i - 1].isWhitespace()) i--
         val count = before.length - i
-        logger.log("word_delete") { put("composing", ""); put("deleted", before.substring(i)) }
+        val deleted = before.substring(i)
+        logger.log("word_delete") {
+            put("composing", "")
+            put("deleted", if (deleted.any { Character.isSurrogate(it) }) "" else deleted)
+        }
         ic.deleteSurroundingText(count, 0)
         clearSuggestions()
     }
@@ -1429,19 +1550,25 @@ class BilingualImeService : InputMethodService() {
             if (ic != null && ic.getTextBeforeCursor(committed.length, 0)?.toString() == committed) {
                 // Undo the correction Space just made: put back exactly what was typed.
                 logger.log("undo_accept") { put("corrected", committed.trim()); put("typed", restorePrefix + typed) }
-                ic.deleteSurroundingText(committed.length, 0)
-                if (restorePrefix.isNotEmpty()) ic.commitText(restorePrefix, 1)
-                composingWord.append(typed)
-                touchHistory.clear()
-                revertedWord = typed
-                ic.setComposingText(typed, 1)
+                ic.beginBatchEdit()
+                try {
+                    ic.deleteSurroundingText(committed.length, 0)
+                    if (restorePrefix.isNotEmpty()) ic.commitText(restorePrefix, 1)
+                    composingWord.append(typed)
+                    touchHistory.clear()
+                    revertedWord = typed
+                    ic.setComposingText(typed, 1)
+                } finally {
+                    ic.endBatchEdit()
+                }
                 refreshWordSuggestions()
                 return
             }
         }
         if (logger.active) {
             val before = if (composingWord.isEmpty()) {
-                currentInputConnection?.getTextBeforeCursor(1, 0)?.toString() ?: ""
+                currentInputConnection?.getTextBeforeCursor(1, 0)?.toString().orEmpty()
+                    .takeUnless { s -> s.any { Character.isSurrogate(it) } } ?: ""
             } else {
                 ""
             }
@@ -1582,8 +1709,11 @@ class BilingualImeService : InputMethodService() {
     }
 
     private fun resetComposingState() {
+        engineGeneration.incrementAndGet()
         beforeCache = null
         resultTyped = null
+        revertedWord = null
+        selectionWordRange = null
         swipedWord = false
         composingWord.clear()
         touchHistory.clear()
@@ -1627,13 +1757,14 @@ class BilingualImeService : InputMethodService() {
      */
     private fun updateNextLetterHints() {
         val probs = if (!showNextLetters ||
-            isSensitiveField ||
+            suppressSuggestions ||
             fullKeyPage != KeyPage.LETTERS ||
             composingWord.isEmpty()
         ) {
             emptyMap()
         } else {
-            letterProbabilities(composingWord.toString(), isFrench, dictionaryManager.predictor(isFrench))
+            val langFrench = if (autoLanguage) lastWordFrench else isFrench
+            letterProbabilities(composingWord.toString(), langFrench, dictionaryManager.predictor(langFrench))
         }
         applyLetterTints(probs)
     }
@@ -1809,7 +1940,12 @@ class BilingualImeService : InputMethodService() {
      * beside it, one key-height above the key.
      */
     private fun showAlternates(typed: Char, alternates: String, key: View, x: Float, y: Float) {
-        if (composingWord.isEmpty() || composingWord.last() != typed) return
+        val matchesLast = if (composingWord.isNotEmpty()) {
+            composingWord.last() == typed
+        } else {
+            currentInputConnection?.getTextBeforeCursor(1, 0)?.lastOrNull() == typed
+        }
+        if (!matchesLast) return
         val overlay = rowOverlay ?: return
         val upper = typed.isUpperCase()
         val items = listOf(typed.toString()) + alternates.map { if (upper) it.uppercaseChar().toString() else it.toString() }
@@ -1836,8 +1972,13 @@ class BilingualImeService : InputMethodService() {
             ic.setComposingText(composingWord.toString(), 1)
             refreshWordSuggestions()
         } else {
-            ic.deleteSurroundingText(1, 0)
-            ic.commitText(accent, 1)
+            ic.beginBatchEdit()
+            try {
+                ic.deleteSurroundingText(1, 0)
+                ic.commitText(accent, 1)
+            } finally {
+                ic.endBatchEdit()
+            }
         }
         logger.log("accent") { put("key", accent) }
     }
@@ -2110,6 +2251,7 @@ class BilingualImeService : InputMethodService() {
 
     @TargetApi(Build.VERSION_CODES.R)
     override fun onInlineSuggestionsResponse(response: InlineSuggestionsResponse): Boolean {
+        val generation = ++autofillGeneration
         inlineAutofillViews.clear()
         val suggestions = response.inlineSuggestions
         if (suggestions.isEmpty()) {
@@ -2119,7 +2261,7 @@ class BilingualImeService : InputMethodService() {
         val height = (36 * resources.displayMetrics.density).toInt()
         for (suggestion in suggestions) {
             suggestion.inflate(this, Size(ViewGroup.LayoutParams.WRAP_CONTENT, height), mainExecutor) { view ->
-                if (view != null) {
+                if (generation == autofillGeneration && view != null) {
                     inlineAutofillViews.add(view)
                     renderChips()
                 }
@@ -2178,9 +2320,13 @@ class BilingualImeService : InputMethodService() {
     }
 
     override fun onDestroy() {
+        UsageLogger.removeRecordingListener(recordingListener)
         stopBackspaceRepeat()
         cancelLongPress()
-        engineExecutor.shutdownNow()
+        mainHandler.removeCallbacksAndMessages(null)
+        longPressHandler.removeCallbacksAndMessages(null)
+        repeatHandler.removeCallbacksAndMessages(null)
+        engineExecutor.shutdown()
         serviceScope.cancel()
         super.onDestroy()
     }

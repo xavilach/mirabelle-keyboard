@@ -220,5 +220,17 @@ class AutoLanguageTest {
         assertEquals(1, auto.lean(listOf("tres")))
         assertEquals(0, auto.lean(listOf("dont")))
         assertFalse(pick("weathet", "dont ", base = false).french)
+        // Unaccented French elision ("l'ecole") counts for French.
+        assertEquals(1, auto.lean(listOf("l'ecole")))
+    }
+
+    @Test
+    fun emptyCandidatesKeepLeanAndTieAtSentenceStartKeepsBase() {
+        // Spec: L-6, W-20
+        assertTrue(pick("zzzzz", "le temps est ").french)
+        assertFalse(pick("zzzzz", "the weather is ").french)
+        // At sentence start (no current-sentence lean), a tie keeps baseFrench, not earlier sentences.
+        assertFalse(pick("messagr", "le temps est beau. ", base = false).french)
+        assertTrue(pick("messagr", "the weather is nice. ", base = true).french)
     }
 }

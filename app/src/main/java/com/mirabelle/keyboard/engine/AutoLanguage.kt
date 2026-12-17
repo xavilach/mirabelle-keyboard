@@ -37,7 +37,7 @@ class AutoLanguage(private val en: DeterministicPredictor, private val fr: Deter
         if ((frFreq > 0) != (enFreq > 0)) {
             val french = frFreq > 0
             val against = if (french) -l else l
-            val strong = typed.length >= TuningConfig.AUTO_LANG_SWITCH_LETTERS ||
+            val strong = typed.count { it.isLetter() } >= TuningConfig.AUTO_LANG_SWITCH_LETTERS ||
                 (maxOf(frFreq, enFreq) >= TuningConfig.AUTO_LANG_SWITCH_FREQ && against < TuningConfig.AUTO_LANG_STICK)
             if (strong) return if (french) Pick(true, inFrench()) else Pick(false, inEnglish())
         } else if (frFreq > 0) {
@@ -47,12 +47,15 @@ class AutoLanguage(private val en: DeterministicPredictor, private val fr: Deter
         }
         val f = inFrench()
         val e = inEnglish()
-        val fs = f.candidates.firstOrNull()?.score ?: return Pick(false, e)
-        val es = e.candidates.firstOrNull()?.score ?: return Pick(true, f)
+        val fs = f.candidates.firstOrNull()?.score
+        val es = e.candidates.firstOrNull()?.score
+        if (fs == null && es == null) return if (leanFrench) Pick(true, f) else Pick(false, e)
+        if (fs == null) return Pick(false, e)
+        if (es == null) return Pick(true, f)
         val bonus = TuningConfig.AUTO_LANG_LEAN * kotlin.math.abs(l).coerceAtMost(TuningConfig.AUTO_LANG_LEAN_WORDS)
         val frScore = fs - if (leanFrench) bonus else 0.0
         val enScore = es - if (leanFrench) 0.0 else bonus
-        val french = if (frScore == enScore) leanFrench else frScore < enScore
+        val french = if (frScore == enScore) (if (l != 0) l > 0 else baseFrench) else frScore < enScore
         return if (french) Pick(true, f) else Pick(false, e)
     }
 
@@ -68,7 +71,10 @@ class AutoLanguage(private val en: DeterministicPredictor, private val fr: Deter
     }
 
     /** [word]'s French frequency: as typed, as an elision, or spelled without its accents. */
-    private fun frFrequency(word: String) = maxOf(fr.frequencyWithElision(word, elision = true), fr.bareFrequency(word))
+    private fun frFrequency(word: String) = maxOf(
+        fr.frequencyWithElision(word, elision = true),
+        fr.bareFrequencyWithElision(word, elision = true)
+    )
 
     /** [word]'s English frequency: as typed or without its apostrophe ("dont" as "don't"). */
     private fun enFrequency(word: String) = maxOf(en.frequency(word), en.bareFrequency(word))

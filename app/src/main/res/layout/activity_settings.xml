@@ -470,22 +470,112 @@
         </LinearLayout>
 
         <TextView
-            android:id="@+id/sectionLog"
+            android:id="@+id/sectionTypingTest"
             style="@style/SettingsSection"
             android:layout_marginTop="16dp"
             android:tag="section"
-            android:text="Usage log" />
+            android:text="Typing test" />
 
         <LinearLayout style="@style/SettingsCard">
 
-            <androidx.appcompat.widget.SwitchCompat
-                android:id="@+id/switchLog"
-                style="@style/SettingsSwitch"
-                android:text="Usage log" />
-
             <TextView
                 style="@style/SettingsDesc"
-                android:text="Records typing on this phone for 10 minutes to tune autocorrect; off after an update, never in password, email or number fields." />
+                android:text="Type each sentence until it matches. Input is logged on this phone only while a session is running." />
+
+            <RadioGroup
+                android:id="@+id/groupTestLang"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="4dp"
+                android:orientation="horizontal">
+
+                <RadioButton
+                    android:id="@+id/radioTestEn"
+                    style="@style/SettingsRadio"
+                    android:layout_width="0dp"
+                    android:layout_weight="1"
+                    android:text="English" />
+
+                <RadioButton
+                    android:id="@+id/radioTestFr"
+                    style="@style/SettingsRadio"
+                    android:layout_width="0dp"
+                    android:layout_weight="1"
+                    android:text="Français" />
+
+                <RadioButton
+                    android:id="@+id/radioTestBoth"
+                    style="@style/SettingsRadio"
+                    android:layout_width="0dp"
+                    android:layout_weight="1"
+                    android:text="EN+FR" />
+            </RadioGroup>
+
+            <TextView
+                android:id="@+id/txtTestStats"
+                style="@style/SettingsDesc"
+                android:layout_marginTop="8dp"
+                android:text="Not recording." />
+
+            <TextView
+                android:id="@+id/txtTarget"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="4dp"
+                android:textColor="@color/kb_subtext"
+                android:textSize="18sp"
+                android:textStyle="bold" />
+
+            <EditText
+                android:id="@+id/etTestArea"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="8dp"
+                android:gravity="top|start"
+                android:hint="Type the sentence"
+                android:importantForAutofill="no"
+                android:inputType="textMultiLine|textCapSentences"
+                android:minLines="2"
+                android:padding="12dp" />
+
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="8dp"
+                android:layout_marginHorizontal="-3dp"
+                android:orientation="horizontal">
+
+                <Button
+                    android:id="@+id/btnTestStart"
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:layout_weight="1"
+                    android:layout_marginHorizontal="3dp"
+                    android:text="Start" />
+
+                <Button
+                    android:id="@+id/btnTestPause"
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:layout_weight="1"
+                    android:layout_marginHorizontal="3dp"
+                    android:text="Pause" />
+
+                <Button
+                    android:id="@+id/btnTestStop"
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:layout_weight="1"
+                    android:layout_marginHorizontal="3dp"
+                    android:text="Stop" />
+            </LinearLayout>
+
+            <TextView
+                android:id="@+id/txtResult"
+                style="@style/SettingsDesc"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="8dp" />
 
             <TextView
                 android:id="@+id/txtLogSize"
@@ -495,7 +585,7 @@
             <LinearLayout
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:layout_marginTop="8dp"
+                android:layout_marginTop="4dp"
                 android:layout_marginHorizontal="-3dp"
                 android:orientation="horizontal">
 
@@ -563,67 +653,10 @@
                 android:text="Suggests the next number, day or month: “five six” → seven." />
 
             <TextView
-                android:id="@+id/txtTrySection"
-                style="@style/SettingsSubhead"
-                android:text="Typing test" />
-
-
-            <TextView
-                android:id="@+id/txtTarget"
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:textIsSelectable="true"
-                android:textSize="18sp"
-                android:textStyle="bold" />
-
-            <EditText
-                android:id="@+id/etTestArea"
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:layout_marginTop="8dp"
-                android:gravity="top|start"
-                android:hint="Type the sentence"
-                android:inputType="textMultiLine|textCapSentences"
-                android:minLines="2"
-                android:padding="12dp" />
-
-            <LinearLayout
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:layout_marginTop="8dp"
-                android:orientation="horizontal">
-
-                <Button
-                    android:id="@+id/btnTestLang"
-                    style="@style/SettingsTextButton"
-                    android:layout_width="0dp"
-                    android:layout_height="wrap_content"
-                    android:layout_weight="1"
-                    android:text="English" />
-
-                <Button
-                    android:id="@+id/btnTestNext"
-                    style="@style/SettingsTextButton"
-                    android:layout_width="0dp"
-                    android:layout_height="wrap_content"
-                    android:layout_weight="1"
-                    android:text="New sentence" />
-
-                <Button
-                    android:id="@+id/btnTestDone"
-                    style="@style/SettingsTextButton"
-                    android:layout_width="0dp"
-                    android:layout_height="wrap_content"
-                    android:layout_weight="1"
-                    android:text="Done" />
-            </LinearLayout>
-
-            <TextView
-                android:id="@+id/txtResult"
+                android:id="@+id/txtLastCrash"
                 style="@style/SettingsDesc"
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content" />
-
+                android:layout_marginTop="10dp"
+                android:visibility="gone" />
 
             <TextView
                 style="@style/SettingsSubhead"

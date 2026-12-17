@@ -125,14 +125,16 @@ class ImeStartTest {
         return body.measuredHeight
     }
 
-    private fun started(setup: (android.content.SharedPreferences.Editor) -> Unit): Pair<BilingualImeService, View> {
+    private fun started(
+        info: EditorInfo = EditorInfo().apply {
+            inputType = InputType.TYPE_CLASS_TEXT
+            packageName = "com.example"
+        },
+        setup: (android.content.SharedPreferences.Editor) -> Unit = {}
+    ): Pair<BilingualImeService, View> {
         val service = Robolectric.buildService(BilingualImeService::class.java).create().get()
         service.getSharedPreferences(UsageLogger.PREFS, android.content.Context.MODE_PRIVATE).edit().also(setup).commit()
         val view = service.onCreateInputView()
-        val info = EditorInfo().apply {
-            inputType = InputType.TYPE_CLASS_TEXT
-            packageName = "com.example"
-        }
         service.onStartInput(info, false)
         service.onStartInputView(info, false)
         return service to view
@@ -223,17 +225,28 @@ class ImeStartTest {
 
     @Test
     fun aLoggedFieldTintsTheMirabelleKeyAndNothingElse() {
-        // Spec: K-4
-        val (_, plain) = started { it.putBoolean(UsageLogger.KEY_LOG_ENABLED, false) }
-        val (_, logged) = started {
-            it.putBoolean(UsageLogger.KEY_LOG_ENABLED, true)
-                .putLong(UsageLogger.KEY_LOG_ON_AT, System.currentTimeMillis())
-                .putInt(UsageLogger.KEY_LOG_VERSION, BuildConfig.VERSION_CODE)
+        // Spec: K-4, P-2
+        val gameInfo = EditorInfo().apply {
+            inputType = InputType.TYPE_CLASS_TEXT
+            packageName = "com.mirabelle.keyboard"
+            privateImeOptions = UsageLogger.TYPING_GAME_IME_OPTION
         }
-        assertFalse(plain.findViewById<View>(R.id.btnSymbols).isActivated)
-        assertTrue(logged.findViewById<View>(R.id.btnSymbols).isActivated)
-        assertEquals(spaceText(plain), spaceText(logged))
-        assertEquals("◂   EN   ▸", spaceText(logged))
+        try {
+            UsageLogger.setRecording(false)
+            val (_, plain) = started(info = gameInfo)
+            assertFalse(plain.findViewById<View>(R.id.btnSymbols).isActivated)
+
+            UsageLogger.setRecording(true)
+            val (_, otherApp) = started()
+            assertFalse(otherApp.findViewById<View>(R.id.btnSymbols).isActivated)
+
+            val (_, logged) = started(info = gameInfo)
+            assertTrue(logged.findViewById<View>(R.id.btnSymbols).isActivated)
+            assertEquals(spaceText(plain), spaceText(logged))
+            assertEquals("◂   EN   ▸", spaceText(logged))
+        } finally {
+            UsageLogger.setRecording(false)
+        }
     }
 
     @Test

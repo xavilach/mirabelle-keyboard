@@ -52,8 +52,8 @@ English/French Android keyboard with deterministic autocorrect. Target device: P
   faces and the most used emoji (`KeyLayouts.EMOJI`).
   Number, phone and date fields open on `123`; other fields on the page last used in a text
   field (`KeyLayouts.pageForField`).
-- The mirabelle key held opens Settings; there is no menu on the keyboard. While the field is
-  logged the mirabelle key is gold-tinted (`kb_log_key`); nothing else marks it.
+- The mirabelle key held opens Settings; there is no menu on the keyboard. While a typing test
+  session is running in its field the mirabelle key is gold-tinted (`kb_log_key`); nothing else marks it.
 - Space shows `◂ EN ▸` / `◂ FR ▸` (`◂ ▸` for both), or `␣ ›word` when it will
   correct. Space types on release; sliding left/right moves the cursor one character per step
   (`SpaceSlide`) and types nothing; a press that moved no step is a tap and types its space. A Space within 150 ms of a Space that typed a space is a bounce and is
@@ -64,12 +64,14 @@ English/French Android keyboard with deterministic autocorrect. Target device: P
   when sliding back) and deletes them on release.
 - Look: dark only (keyboard and app), neutral greys, one mirabelle-gold accent (`kb_accent`,
   #E9B730), sans-serif, rounded keys without outlines, darker modifier keys, Enter filled with
-  the accent. Likely next letters get a key in a shade of the gold accent (darkened towards black, never mixed with grey: `KeyTint`). On the alternate pages only the character keys change colour, to a lighter grey (`kb_alt_key_bg`); Shift, Backspace and the bottom row don't. The usage log
-  is off by default, on for 10 minutes from Settings, off after any update. ⇧ is a drawn
+  the accent. Likely next letters get a key in a shade of the gold accent (darkened towards black, never mixed with grey: `KeyTint`). On the alternate pages only the character keys change colour, to a lighter grey (`kb_alt_key_bg`); Shift, Backspace and the bottom row don't. There is no general usage log: input is logged only during an active
+  Settings → Typing test session, kept in memory only so it stops on pause, stop, leaving Settings
+  or app restart. ⇧ is a drawn
   arrow (`ic_shift_*`).
-- Settings: sections that open and close (Setup, Layout, Typing, Usage log, Release notes, Developer), short
-  labels and at most one plain sentence under a setting. Developer (closed by default) holds
-  the series switch, the typing test (`TypingTest.kt`) and the test fields (`TestFields.kt`).
+- Settings: sections that open and close (Setup, Layout, Typing, Typing test, Release notes, Developer), short
+  labels and at most one plain sentence under a setting. Typing test (`TypingTest.kt`) is the
+  continuous mini-game and holds Share/Save/Copy/Delete for its session log. Developer (closed by
+  default) holds the series switch, the latest crash and the test fields (`TestFields.kt`).
 
 ## Corrections
 - Word engine in `engine/` (pure Kotlin, no Android): one weighted edit-distance trie search,
@@ -117,11 +119,12 @@ English/French Android keyboard with deterministic autocorrect. Target device: P
 - The keyboard has no `INTERNET` permission, no telemetry. The separate updater app (`updater/`,
   `com.mirabelle.updater`) is the only part online: it reads this repo's latest GitHub release and
   installs `mirabelle-<version>.apk` / `mirabelle-updater-<version>.apk` when newer, nothing else.
-- A crash is recorded in `crash.jsonl` on the phone even with the log off (exception types and
-  code lines only, no messages); Settings shows the newest.
-- Usage log on the phone only; never in password, email, URL, number, phone or incognito fields;
-  emoji and autofill content never logged. No clipboard history: the keyboard never reads the
-  clipboard.
+- A crash is recorded in `crash.jsonl` in `noBackupFilesDir` (exception types and code lines only,
+  no messages); Settings → Developer shows the newest.
+- Typing-test log on the phone only (in `noBackupFilesDir`, excluded from Android backups);
+  recorded only inside the typing test field while a session is running, never in password, email,
+  URL, number, phone or incognito fields; emoji and autofill content never logged. No clipboard
+  history: the keyboard never reads the clipboard.
 - Password-manager inline autofill (Bitwarden) must keep working.
 - English and French dictionaries stay separate; auto language picks one per word, never a blend.
 - Prediction under 2 ms per keystroke.

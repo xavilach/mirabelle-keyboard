@@ -204,6 +204,10 @@ class NextWordModelTest {
         val fr = NextWordModel(Sequences.FR)
         assertEquals("mercredi", fr.next(listOf("lundi", "mardi"), 3).first())
         assertEquals("dix-sept", fr.next(listOf("quinze", "seize"), 3).first())
+        assertEquals(listOf("seize", "dix-sept"), NextWordModel.contextOf("seize dix-sept ", complete = true))
+        assertEquals("dix-huit", fr.next(NextWordModel.contextOf("seize dix-sept ", complete = true), 3).first())
+        val hyp = NextWordModel().apply { load(sequenceOf("sept\t4\tjours 4")) }
+        assertEquals(1.0, hyp.probability(listOf("dix-sept"), "jours"), 1e-3)
         // While typing: "five six s" -> seven first.
         val p = DeterministicPredictor().apply {
             loadDictionary(

@@ -1,3 +1,10 @@
+# 1.35.0
+- Removed the general usage log; input is now logged only inside a running Typing test session.
+- Added a dedicated Typing test section in Settings with English, French and EN+FR sets, Start/Pause/Stop controls, live match highlighting and expanded sentences that advance once completed.
+- Kept Share, Save, Copy and Delete for the typing test log, and moved the latest crash report to Developer.
+- Fixed autocorrect, auto-language, French context-accent and personal-dictionary rebuild bugs, restored suggestions after closing/reopening the keyboard or changing selection, and moved swipe and selection lookups off the main thread.
+- Hardened the updater (1.2.0) with strict HTTPS/host/redirect checks, signature verification, size limits and release shrinking.
+
 # 1.34.0
 - In French, the space before ? ! : ; and » is added when missing and never breaks the line.
 - « and » are on the second symbols page.

@@ -88,7 +88,7 @@ class TypingTestTest {
         assertEquals(TypingTest.Match(matchedPrefix = 4, hasMismatch = false, extraChars = 0, complete = false), partial)
 
         val typo = TypingTest.evaluate("Bonjoru", "Bonjour")
-        assertEquals(TypingTest.Match(matchedPrefix = 4, hasMismatch = true, extraChars = 0, complete = false), typo)
+        assertEquals(TypingTest.Match(matchedPrefix = 5, hasMismatch = true, extraChars = 0, complete = false), typo)
 
         val extra = TypingTest.evaluate("Bonjour!!", "Bonjour")
         assertEquals(TypingTest.Match(matchedPrefix = 7, hasMismatch = true, extraChars = 2, complete = false), extra)

@@ -40,7 +40,19 @@ class KeyButton @JvmOverloads constructor(
 
     /** Space between the key's cell and its visible background, so the hint stays inside it. */
     var insetX = 0
+        set(value) {
+            if (field != value) {
+                field = value
+                invalidate()
+            }
+        }
     var insetY = 0
+        set(value) {
+            if (field != value) {
+                field = value
+                invalidate()
+            }
+        }
 
     /** Drawn in the middle of the key in place of a text label (the 123 key's mirabelle). */
     var centerIcon: Drawable? = null

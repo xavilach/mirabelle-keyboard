@@ -130,4 +130,23 @@ class UsageLoggerTest {
         assertTrue(crash!!.contains("IllegalStateException"))
         assertFalse(crash.contains("secret typed text"))
     }
+
+    @Test
+    fun tailReturnsNewestWholeLinesAndCrashLogIsCapped() {
+        // Spec: P-2, P-7
+        val dir = UsageLogger.logDir(app).apply { mkdirs() }
+        val file = File(dir, "log-2026-01-01.jsonl")
+        file.writeText((1..200).joinToString("\n", postfix = "\n") { "line-$it-${"x".repeat(40)}" })
+        val tail = UsageLogger.tail(app, 120)
+        assertTrue(tail.length <= 120)
+        assertTrue(tail.endsWith("line-200-${"x".repeat(40)}"))
+        assertFalse(tail.contains("line-1-"))
+
+        val crashFile = UsageLogger.crashFile(app)
+        crashFile.parentFile?.mkdirs()
+        crashFile.writeText((1..3000).joinToString("\n", postfix = "\n") { """{"t":$it,"e":"crash","stack":["E","${"a".repeat(100)}"]}""" })
+        UsageLogger.recordCrash(app, RuntimeException("boom"))
+        assertTrue(crashFile.readLines().count { it.isNotBlank() } <= 100)
+        assertTrue(UsageLogger.lastCrash(app)!!.contains("RuntimeException"))
+    }
 }

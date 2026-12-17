@@ -338,69 +338,87 @@ class SettingsActivity : AppCompatActivity() {
         val input = findViewById<android.widget.EditText>(R.id.etPersonalWord)
         val density = resources.displayMetrics.density
         fun render() {
-            val words = DictionaryManager.readPersonal(this).words
-            val open = group.visibility == View.VISIBLE
-            title.text = (if (open) "▾  " else "▸  ") + "Personal words" + if (words.isEmpty()) "" else "  ${words.size}"
-            list.removeAllViews()
-            if (!open) return
-            if (words.isEmpty()) {
-                list.addView(
-                    TextView(this).apply {
-                        text = "No words yet."
-                        setTextColor(getColor(R.color.kb_subtext))
-                        textSize = 13f
-                    }
-                )
-            }
-            for (word in words) {
-                val row = android.widget.LinearLayout(this).apply {
-                    orientation = android.widget.LinearLayout.HORIZONTAL
-                    gravity = android.view.Gravity.CENTER_VERTICAL
-                    minimumHeight = (40 * density).toInt()
-                }
-                row.addView(
-                    TextView(this).apply {
-                        text = word
-                        setTextColor(getColor(R.color.kb_text))
-                        textSize = 15f
-                    },
-                    android.widget.LinearLayout.LayoutParams(0, android.view.ViewGroup.LayoutParams.WRAP_CONTENT, 1f)
-                )
-                row.addView(
-                    Button(this, null, 0, R.style.SettingsTextButton).apply {
-                        text = "Delete"
-                        contentDescription = "Delete $word"
-                        setOnClickListener {
-                            val current = DictionaryManager.readPersonal(this@SettingsActivity)
-                            current.forget(word)
-                            DictionaryManager.writePersonal(this@SettingsActivity, current)
-                            render()
+            scope.launch {
+                val words = withContext(Dispatchers.IO) { DictionaryManager.readPersonal(this@SettingsActivity).words }
+                if (isDestroyed) return@launch
+                val open = group.visibility == View.VISIBLE
+                title.text = (if (open) "▾  " else "▸  ") + "Personal words" + if (words.isEmpty()) "" else "  ${words.size}"
+                list.removeAllViews()
+                if (!open) return@launch
+                if (words.isEmpty()) {
+                    list.addView(
+                        TextView(this@SettingsActivity).apply {
+                            text = "No words yet."
+                            setTextColor(getColor(R.color.kb_subtext))
+                            textSize = 13f
                         }
+                    )
+                }
+                for (word in words) {
+                    val row = android.widget.LinearLayout(this@SettingsActivity).apply {
+                        orientation = android.widget.LinearLayout.HORIZONTAL
+                        gravity = android.view.Gravity.CENTER_VERTICAL
+                        minimumHeight = (40 * density).toInt()
                     }
-                )
-                list.addView(row)
+                    row.addView(
+                        TextView(this@SettingsActivity).apply {
+                            text = word
+                            setTextColor(getColor(R.color.kb_text))
+                            textSize = 15f
+                        },
+                        android.widget.LinearLayout.LayoutParams(0, android.view.ViewGroup.LayoutParams.WRAP_CONTENT, 1f)
+                    )
+                    row.addView(
+                        Button(this@SettingsActivity, null, 0, R.style.SettingsTextButton).apply {
+                            text = "Delete"
+                            contentDescription = "Delete $word"
+                            setOnClickListener {
+                                scope.launch {
+                                    withContext(Dispatchers.IO) {
+                                        val current = DictionaryManager.readPersonal(this@SettingsActivity)
+                                        current.forget(word)
+                                        DictionaryManager.writePersonal(this@SettingsActivity, current)
+                                    }
+                                    if (!isDestroyed) render()
+                                }
+                            }
+                        }
+                    )
+                    list.addView(row)
+                }
             }
         }
+        val btnAdd = findViewById<Button>(R.id.btnAddPersonalWord)
         fun add() {
-            val words = DictionaryManager.readPersonal(this)
             val typed = input.text.toString().trim()
-            if (words.contains(typed)) {
-                Toast.makeText(this, "Already in the list.", Toast.LENGTH_SHORT).show()
-                return
+            btnAdd.isEnabled = false
+            scope.launch {
+                val status = withContext(Dispatchers.IO) {
+                    val words = DictionaryManager.readPersonal(this@SettingsActivity)
+                    when {
+                        words.contains(typed) -> "Already in the list."
+                        words.add(typed) == null -> "Letters only, at least two."
+                        else -> {
+                            DictionaryManager.writePersonal(this@SettingsActivity, words)
+                            null
+                        }
+                    }
+                }
+                if (isDestroyed) return@launch
+                btnAdd.isEnabled = true
+                if (status != null) {
+                    Toast.makeText(this@SettingsActivity, status, Toast.LENGTH_SHORT).show()
+                } else {
+                    input.setText("")
+                    render()
+                }
             }
-            if (words.add(typed) == null) {
-                Toast.makeText(this, "Letters only, at least two.", Toast.LENGTH_SHORT).show()
-                return
-            }
-            DictionaryManager.writePersonal(this, words)
-            input.setText("")
-            render()
         }
         title.setOnClickListener {
             group.visibility = if (group.visibility == View.VISIBLE) View.GONE else View.VISIBLE
             render()
         }
-        findViewById<Button>(R.id.btnAddPersonalWord).setOnClickListener { add() }
+        btnAdd.setOnClickListener { add() }
         input.setOnEditorActionListener { _, _, event ->
             if (event != null && event.action != KeyEvent.ACTION_DOWN) return@setOnEditorActionListener true
             add()
@@ -410,10 +428,14 @@ class SettingsActivity : AppCompatActivity() {
             AlertDialog.Builder(this)
                 .setMessage("Forget every personal word?")
                 .setPositiveButton("Clear all") { _, _ ->
-                    val words = DictionaryManager.readPersonal(this)
-                    words.clear()
-                    DictionaryManager.writePersonal(this, words)
-                    render()
+                    scope.launch {
+                        withContext(Dispatchers.IO) {
+                            val words = DictionaryManager.readPersonal(this@SettingsActivity)
+                            words.clear()
+                            DictionaryManager.writePersonal(this@SettingsActivity, words)
+                        }
+                        if (!isDestroyed) render()
+                    }
                 }
                 .setNegativeButton("Cancel", null)
                 .show()

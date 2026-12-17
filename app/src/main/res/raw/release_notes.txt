@@ -40,7 +40,7 @@
 - Both languages (∅) has its own layout in Settings (QWERTY until you pick another).
 
 # 1.26.0
-- Both languages: a sentence starting with On or A follows the sentences before it.
+- Both languages: a sentence starting with a shared word follows the sentences before it.
 
 # 1.25.0
 - Both languages: French typed without accents stays French and gets its accents.

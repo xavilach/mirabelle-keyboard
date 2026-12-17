@@ -28,7 +28,6 @@ import com.mirabelle.keyboard.engine.AccentRow
 import com.mirabelle.keyboard.engine.AutoLanguage
 import com.mirabelle.keyboard.engine.Commit
 import com.mirabelle.keyboard.engine.ContextAccents
-import com.mirabelle.keyboard.engine.CorrectionLevel
 import com.mirabelle.keyboard.engine.DeterministicPredictor
 import com.mirabelle.keyboard.engine.KeyGeometry
 import com.mirabelle.keyboard.engine.KeyLayouts
@@ -41,8 +40,6 @@ import com.mirabelle.keyboard.engine.LanguageRow
 import com.mirabelle.keyboard.engine.LetterLayout
 import com.mirabelle.keyboard.engine.NextWordModel
 import com.mirabelle.keyboard.engine.PunctuationSpace
-import com.mirabelle.keyboard.engine.SpaceRule
-import com.mirabelle.keyboard.engine.SpaceSlide
 import com.mirabelle.keyboard.engine.Suggestions
 import com.mirabelle.keyboard.engine.SwipeStart
 import com.mirabelle.keyboard.engine.TuningConfig
@@ -65,7 +62,7 @@ import org.json.JSONObject
 class BilingualImeService : InputMethodService() {
 
     /** What the suggestion strip currently holds, which decides what a chip tap does. */
-    private enum class StripMode { NONE, WORDS, SWIPE, PUNCTUATION, SELECTION }
+    private enum class StripMode { NONE, WORDS, SWIPE, SELECTION }
 
     private val serviceScope = CoroutineScope(SupervisorJob() + Dispatchers.Main)
     private lateinit var dictionaryManager: DictionaryManager
@@ -125,7 +122,10 @@ class BilingualImeService : InputMethodService() {
     private lateinit var engineExecutor: java.util.concurrent.ExecutorService
     private val mainHandler = android.os.Handler(android.os.Looper.getMainLooper())
     private val engineGeneration = java.util.concurrent.atomic.AtomicInteger(0)
+    private val hintsGeneration = java.util.concurrent.atomic.AtomicInteger(0)
     private var autofillGeneration = 0
+    private val keyLoc = IntArray(2)
+    private val overlayLoc = IntArray(2)
 
     private val longPressHandler = android.os.Handler(android.os.Looper.getMainLooper())
     private var pendingLongPress: Runnable? = null
@@ -282,46 +282,40 @@ class BilingualImeService : InputMethodService() {
         val noSuggestions = policy.noSuggestions
         if (!restarting) fieldId = System.currentTimeMillis()
         val prefs = getSharedPreferences(UsageLogger.PREFS, MODE_PRIVATE)
-        isFrench = prefs.getBoolean(KEY_FRENCH, false)
+        val config = ImePrefs.read(prefs)
+        isFrench = config.isFrench
         lastWordFrench = isFrench
+        autoLanguage = config.autoLanguage
         logger.beginField(allowed = policy.isTypingGame && !isSensitiveField && !incognito)
-        val auto = prefs.getBoolean(KEY_AUTO_LANG, false)
         fieldShown = true
         logger.log("field_start") {
             put("app", info?.packageName ?: "")
             put("inputType", Integer.toHexString(info?.inputType ?: 0))
             put("imeOptions", Integer.toHexString(info?.imeOptions ?: 0))
-            put("lang", Language.of(isFrench, auto).name.lowercase())
+            put("lang", Language.of(isFrench, autoLanguage).name.lowercase())
             put("restarting", restarting)
         }
 
-        val level = CorrectionLevel.of(prefs.getString(KEY_CORRECTION, null), prefs.getBoolean(KEY_SPACE_ACCEPTS, true))
-        val custom = SpaceRule(
-            prefs.getFloat(KEY_CUSTOM_MARGIN, SpaceRule.NORMAL.margin.toFloat()).toDouble(),
-            prefs.getFloat(KEY_CUSTOM_SLACK, SpaceRule.NORMAL.slack.toFloat()).toDouble()
-        )
-        val rule = level.rule(custom)
-        spaceAccepts = rule != null
-        if (rule != null) dictionaryManager.spaceRule = rule
-        contextAccents = prefs.getBoolean(KEY_CONTEXT_ACCENTS, true)
-        punctAccepts = prefs.getBoolean(KEY_PUNCT_ACCEPTS, true)
-        haptics = prefs.getBoolean(KEY_HAPTICS, true)
-        swipeTyping = prefs.getBoolean(KEY_SWIPE, true)
-        dictionaryManager.series = prefs.getBoolean(KEY_SERIES, false)
-        autoLanguage = prefs.getBoolean(KEY_AUTO_LANG, false)
-        layoutEn = KeyLayouts.layoutNamed(prefs.getString(KEY_LAYOUT_EN, null), french = false)
-        layoutFr = KeyLayouts.layoutNamed(prefs.getString(KEY_LAYOUT_FR, null), french = true)
-        layoutBoth = KeyLayouts.layoutNamed(prefs.getString(KEY_LAYOUT_BOTH, null), french = false)
-        numberRow = prefs.getBoolean(KEY_NUMBER_ROW, false)
-        sizePercent = KeyboardSize.clamp(prefs.getInt(KEY_SIZE, KeyboardSize.DEFAULT_PERCENT))
+        spaceAccepts = config.spaceAccepts
+        config.spaceRule?.let { dictionaryManager.spaceRule = it }
+        contextAccents = config.contextAccents
+        punctAccepts = config.punctAccepts
+        haptics = config.haptics
+        swipeTyping = config.swipeTyping
+        dictionaryManager.series = config.series
+        layoutEn = config.layoutEn
+        layoutFr = config.layoutFr
+        layoutBoth = config.layoutBoth
+        numberRow = config.numberRow
+        sizePercent = config.sizePercent
         if (::rootView.isInitialized) applyBodyHeight()
         lastAutoAccept = null
         revertedWord = null
-        learnHere = prefs.getBoolean(KEY_LEARN_WORDS, true) && !isSensitiveField && !incognito && !noSuggestions
+        learnHere = config.learnWords && !isSensitiveField && !incognito && !noSuggestions
         // Settings may have changed the personal words (W-18).
         if (dictionaryManager.isLoaded) engineExecutor.execute { runCatching { dictionaryManager.refreshPersonal() } }
 
-        showNextLetters = prefs.getBoolean(KEY_NEXT_LETTERS, true)
+        showNextLetters = config.showNextLetters
         shiftState = 0
         updateAutoCaps(render = false)
         if (::btnSymbols.isInitialized) {
@@ -337,34 +331,13 @@ class BilingualImeService : InputMethodService() {
         }
     }
 
-    /** Auto-capitalise only when the text field itself asks for it (visible on the Shift key). */
-    private fun wantsAutoCaps(info: EditorInfo?): Boolean {
-        val type = info?.inputType ?: return false
-        if ((type and InputType.TYPE_MASK_CLASS) != InputType.TYPE_CLASS_TEXT) return false
-        return type and (
-            InputType.TYPE_TEXT_FLAG_CAP_SENTENCES or
-                InputType.TYPE_TEXT_FLAG_CAP_WORDS or
-                InputType.TYPE_TEXT_FLAG_CAP_CHARACTERS
-            ) != 0
-    }
+    private fun wantsAutoCaps(info: EditorInfo?): Boolean = TextHelpers.wantsAutoCaps(info)
 
-    private fun enterLabel(info: EditorInfo?): String {
-        val options = info?.imeOptions ?: 0
-        if (options and EditorInfo.IME_FLAG_NO_ENTER_ACTION != 0) return "↵"
-        return when (options and EditorInfo.IME_MASK_ACTION) {
-            EditorInfo.IME_ACTION_SEND -> if (isFrench) "Envoyer" else "Send"
-            EditorInfo.IME_ACTION_SEARCH -> "🔍"
-            EditorInfo.IME_ACTION_GO -> if (isFrench) "OK" else "Go"
-            EditorInfo.IME_ACTION_NEXT -> "⇥"
-            EditorInfo.IME_ACTION_DONE -> "✔"
-            EditorInfo.IME_ACTION_PREVIOUS -> "⇤"
-            else -> "↵"
-        }
-    }
+    private fun enterLabel(info: EditorInfo?): String = TextHelpers.enterLabel(info, isFrench)
 
     /**
-     * Committed text immutability: if the cursor leaves the active composing span, flush
-     * composing state and never re-open or re-score previously committed words.
+     * When the cursor leaves the active composing span, flushes composing state and restores
+     * suggestions for the word at the new cursor or selection (W-7).
      */
     override fun onUpdateSelection(
         oldSelStart: Int,
@@ -451,13 +424,8 @@ class BilingualImeService : InputMethodService() {
         if (suppressSuggestions || composingWord.isNotEmpty() || cursor <= 0) return
         val ic = currentInputConnection ?: return
         val after = ic.getTextAfterCursor(1, 0)?.toString() ?: ""
-        if (after.isNotEmpty() && isWordChar(after[0])) return
         val before = ic.getTextBeforeCursor(48, 0)?.toString() ?: return
-        var i = before.length
-        while (i > 0 && isWordChar(before[i - 1])) i--
-        val word = before.substring(i).trimStart('\'', '’', '-')
-        if (word.isEmpty() || !word[0].isLetter()) return
-        if (cursor < word.length) return
+        val word = TextHelpers.wordBeforeCursor(before, after, cursor) ?: return
         ic.setComposingRegion(cursor - word.length, cursor)
         composingWord.append(word)
         touchHistory.clear()
@@ -480,48 +448,25 @@ class BilingualImeService : InputMethodService() {
         val ic = currentInputConnection ?: return
         val before = ic.getTextBeforeCursor(48, 0)?.toString() ?: return
         val after = ic.getTextAfterCursor(48, 0)?.toString() ?: return
-        if (before.isEmpty() || after.isEmpty() || !isWordChar(before.last()) || !isWordChar(after.first())) return
-        var i = before.length
-        while (i > 0 && isWordChar(before[i - 1])) i--
-        var j = 0
-        while (j < after.length && isWordChar(after[j])) j++
-        val head = before.substring(i)
-        val lead = head.length - head.trimStart('\'', '’', '-').length
-        val word = (head.substring(lead) + after.substring(0, j)).trimEnd('\'', '’', '-')
-        if (word.length !in 2..40 || !word[0].isLetter()) return
-        val start = cursor - head.length + lead
-        if (start < 0) return
-        suggestSelectionAsync(word, start until start + word.length, "inword_suggest")
+        val (word, range) = TextHelpers.wordAroundCursor(before, after, cursor) ?: return
+        suggestSelectionAsync(word, range, "inword_suggest")
     }
 
     private fun letterAfterCursor(): Boolean =
         currentInputConnection?.getTextAfterCursor(1, 0)?.firstOrNull()?.isLetter() == true
 
-    private fun isWordChar(c: Char) = c.isLetter() || c == '\'' || c == '’' || c == '-'
+    private fun isWordChar(c: Char) = TextHelpers.isWordChar(c)
 
     /** A selected word gets suggestions; tapping one replaces the selection (or just the trimmed word). */
     private fun suggestForSelection(selStart: Int = -1, selEnd: Int = -1) {
         selectionWordRange = null
         val raw = currentInputConnection?.getSelectedText(0)?.toString() ?: return
-        var lead = 0
-        while (lead < raw.length && !raw[lead].isLetter()) lead++
-        var trail = raw.length
-        while (trail > lead && !isWordChar(raw[trail - 1])) trail--
-        val selected = raw.substring(lead, trail).trimEnd('\'', '’', '-')
-        if (selected.length !in 2..40 || !selected.all { isWordChar(it) } || !selected[0].isLetter()) {
+        val parsed = TextHelpers.trimSelectedWord(raw, selStart, selEnd)
+        if (parsed == null) {
             if (stripMode == StripMode.SELECTION) clearSuggestions()
             return
         }
-        val trimmed = lead > 0 || lead + selected.length < raw.length
-        val range = if (!trimmed) {
-            null
-        } else if (selStart >= 0 && selEnd > selStart) {
-            (selStart + lead) until (selStart + lead + selected.length)
-        } else {
-            if (stripMode == StripMode.SELECTION) clearSuggestions()
-            return
-        }
-        suggestSelectionAsync(selected, range, "selection_suggest")
+        suggestSelectionAsync(parsed.first, parsed.second, "selection_suggest")
     }
 
     private fun suggestSelectionAsync(word: String, range: IntRange?, event: String) {
@@ -569,7 +514,7 @@ class BilingualImeService : InputMethodService() {
     private var sizePercent = KeyboardSize.DEFAULT_PERCENT
 
     /** Letter rows: the layout picked in Settings, by default AZERTY for French and QWERTY for English. */
-    /** The layout of the language in use; with both languages, of the one picked before (K-16). */
+    /** Each language's layout (and a dedicated layout for both languages, K-19). */
     private fun currentLayout() = when {
         autoLanguage -> layoutBoth
         isFrench -> layoutFr
@@ -889,17 +834,16 @@ class BilingualImeService : InputMethodService() {
                             }
                             return@setOnTouchListener true
                         }
-                        if (event.action == MotionEvent.ACTION_DOWN) {
+                        if (event.actionMasked == MotionEvent.ACTION_DOWN) {
                             tap(view)
                             // Key centres are tracked in window coordinates, so convert the
                             // touch the same way (rawX/rawY are screen coordinates and do not match).
-                            val loc = IntArray(2)
-                            view.getLocationInWindow(loc)
+                            view.getLocationInWindow(keyLoc)
                             val ch = if (shiftState > 0) lowerChar.uppercaseChar() else lowerChar
                             // An accented key (BÉPO's é) counts as its letter's key for corrections (K-19).
                             val plain = lowerChar in 'a'..'z'
-                            val tapX = loc[0] + event.x
-                            val tapY = loc[1] + event.y
+                            val tapX = keyLoc[0] + event.x
+                            val tapY = keyLoc[1] + event.y
                             val x = if (plain) tapX else Float.NaN
                             val y = if (plain) tapY else Float.NaN
                             lengthBeforeTap = composingWord.length
@@ -921,9 +865,10 @@ class BilingualImeService : InputMethodService() {
                 } else {
                     btn.setOnClickListener {
                         tap(it)
-                        // Emoji are never logged by name (P-2).
+                        // Emoji are never logged by name (P-2); digits are logged as "digit".
                         if (fullKeyPage != KeyPage.EMOJI) {
-                            logger.log("key") { put("key", rawKey); put("composing", composingWord.toString()) }
+                            val logged = if (rawKey.length == 1 && rawKey[0].isDigit()) "digit" else rawKey
+                            logger.log("key") { put("key", logged); put("composing", composingWord.toString()) }
                         }
                         when (rawKey) {
                             "⇧" -> if (fullKeyPage == KeyPage.LETTERS) {
@@ -934,7 +879,6 @@ class BilingualImeService : InputMethodService() {
                                 renderQwertyRows()
                                 logger.log("page") { put("page", fullKeyPage.name.lowercase()) }
                             }
-                            "⌫" -> handleBackspace()
                             "'" -> {
                                 if (fullKeyPage == KeyPage.LETTERS) {
                                     onQwertyCharTouch('\'', Float.NaN, Float.NaN)
@@ -1137,6 +1081,7 @@ class BilingualImeService : InputMethodService() {
             else -> showSuggestions(words, StripMode.WORDS)
         }
         resultTyped = typed
+        hintsGeneration.incrementAndGet()
         applyLetterTints(r.tints)
     }
 
@@ -1261,11 +1206,6 @@ class BilingualImeService : InputMethodService() {
                 ic.setComposingText(word, 1)
                 activeChipIndex = index
                 renderChips()
-            }
-            StripMode.PUNCTUATION -> {
-                ic.deleteSurroundingText(1, 0)
-                ic.commitText(word, 1)
-                clearSuggestions()
             }
             StripMode.SELECTION -> {
                 // Inside a word: replace the whole word; a selection: replace the selection.
@@ -1398,90 +1338,54 @@ class BilingualImeService : InputMethodService() {
      * [BACKSPACE_SWIPE_STEP_DP]; lifting the finger deletes them, and sliding back right
      * highlights fewer (back at the start, nothing is deleted).
      */
-    @SuppressLint("ClickableViewAccessibility")
     private fun attachBackspaceRepeat(btn: Button) {
-        val density = resources.displayMetrics.density
-        val slop = SpaceSlide.SLOP_DP * density
-        val step = BACKSPACE_SWIPE_STEP_DP * density
-        var downX = 0f
-        var swiping = false
         var cursor = 0
         var starts = IntArray(0)
         var selected = 0
-        btn.setOnTouchListener { view, event ->
-            when (event.actionMasked) {
-                MotionEvent.ACTION_DOWN -> {
-                    view.isPressed = true
-                    downX = event.x
-                    swiping = false
-                    selected = 0
-                    tap(view)
-                    startBackspaceRepeat(btn)
-                }
-                MotionEvent.ACTION_MOVE -> {
-                    val dx = downX - event.x
-                    if (!swiping && dx > slop) {
-                        val ic = currentInputConnection
-                        val extracted = ic?.getExtractedText(android.view.inputmethod.ExtractedTextRequest(), 0)
-                        if (ic != null &&
-                            extracted != null &&
-                            extracted.selectionStart >= 0 &&
-                            extracted.selectionStart == extracted.selectionEnd
-                        ) {
-                            stopBackspaceRepeat()
-                            commitActiveComposing("backspace_swipe")
-                            swiping = true
-                            cursorGesture = true
-                            cursor = extracted.startOffset + extracted.selectionStart
-                            starts = wordStartsBefore(ic.getTextBeforeCursor(BACKSPACE_SWIPE_CHARS, 0)?.toString().orEmpty())
-                        }
-                    }
-                    if (swiping) {
-                        val n = if (dx <= slop) 0 else minOf(starts.size, ((dx - slop) / step).toInt() + 1)
-                        if (n != selected) {
-                            selected = n
-                            val back = if (n == 0) 0 else starts[n - 1]
-                            currentInputConnection?.setSelection((cursor - back).coerceAtLeast(0), cursor)
-                            tap(view)
-                        }
-                    }
-                }
-                MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> {
-                    view.isPressed = false
+        KeyboardGestures.attachBackspace(
+            btn = btn,
+            density = resources.displayMetrics.density,
+            stepDp = BACKSPACE_SWIPE_STEP_DP,
+            onTap = ::tap,
+            onDown = ::startBackspaceRepeat,
+            onStopRepeat = ::stopBackspaceRepeat,
+            onSwipeStart = {
+                val ic = currentInputConnection
+                val extracted = ic?.getExtractedText(android.view.inputmethod.ExtractedTextRequest(), 0)
+                if (ic != null &&
+                    extracted != null &&
+                    extracted.selectionStart >= 0 &&
+                    extracted.selectionStart == extracted.selectionEnd
+                ) {
                     stopBackspaceRepeat()
-                    if (swiping) {
-                        swiping = false
-                        cursorGesture = false
-                        val ic = currentInputConnection
-                        if (selected > 0 && event.actionMasked == MotionEvent.ACTION_UP) {
-                            logger.log("word_delete") { put("swipe", selected) }
-                            ic?.commitText("", 1)
-                        } else {
-                            ic?.setSelection(cursor, cursor)
-                        }
-                        clearSuggestions()
-                        syncWordAtCursor()
-                    }
+                    commitActiveComposing("backspace_swipe")
+                    cursorGesture = true
+                    selected = 0
+                    cursor = extracted.startOffset + extracted.selectionStart
+                    starts = TextHelpers.wordStartsBefore(ic.getTextBeforeCursor(BACKSPACE_SWIPE_CHARS, 0)?.toString().orEmpty())
+                    starts.size
+                } else {
+                    null
                 }
+            },
+            onSwipeSelect = { n ->
+                selected = n
+                val back = if (n == 0) 0 else starts[n - 1]
+                currentInputConnection?.setSelection((cursor - back).coerceAtLeast(0), cursor)
+            },
+            onSwipeEnd = { commit ->
+                cursorGesture = false
+                val ic = currentInputConnection
+                if (commit) {
+                    logger.log("word_delete") { put("swipe", selected) }
+                    ic?.commitText("", 1)
+                } else {
+                    ic?.setSelection(cursor, cursor)
+                }
+                clearSuggestions()
+                syncWordAtCursor()
             }
-            true
-        }
-    }
-
-    /**
-     * How far back each word before the cursor starts, nearest first: "a bc d " -> [2, 5, 7]
-     * (each word with the spaces after it).
-     */
-    private fun wordStartsBefore(text: String): IntArray {
-        val out = ArrayList<Int>()
-        var i = text.length
-        while (i > 0) {
-            while (i > 0 && text[i - 1].isWhitespace()) i--
-            if (i == 0) break
-            while (i > 0 && !text[i - 1].isWhitespace()) i--
-            out.add(text.length - i)
-        }
-        return out.toIntArray()
+        )
     }
 
     /** Deletes one letter now; if the finger stays down, repeats, then deletes whole words. */
@@ -1533,7 +1437,7 @@ class BilingualImeService : InputMethodService() {
         val deleted = before.substring(i)
         logger.log("word_delete") {
             put("composing", "")
-            put("deleted", if (deleted.any { Character.isSurrogate(it) }) "" else deleted)
+            put("deleted", TextHelpers.redactSurrogates(deleted))
         }
         ic.deleteSurroundingText(count, 0)
         clearSuggestions()
@@ -1567,8 +1471,7 @@ class BilingualImeService : InputMethodService() {
         }
         if (logger.active) {
             val before = if (composingWord.isEmpty()) {
-                currentInputConnection?.getTextBeforeCursor(1, 0)?.toString().orEmpty()
-                    .takeUnless { s -> s.any { Character.isSurrogate(it) } } ?: ""
+                TextHelpers.redactSurrogates(currentInputConnection?.getTextBeforeCursor(1, 0)?.toString().orEmpty())
             } else {
                 ""
             }
@@ -1583,7 +1486,7 @@ class BilingualImeService : InputMethodService() {
             currentInputConnection?.setComposingText(composingWord.toString(), 1)
             refreshWordSuggestions()
         } else {
-            // Strictly forward-only: delete a raw character, never re-open an older word.
+            // Deletes selection or the previous grapheme; onUpdateSelection reopens the word landed on (W-7).
             clearSuggestions()
             val selected = currentInputConnection?.getSelectedText(0)
             if (!selected.isNullOrEmpty()) {
@@ -1710,6 +1613,7 @@ class BilingualImeService : InputMethodService() {
 
     private fun resetComposingState() {
         engineGeneration.incrementAndGet()
+        hintsGeneration.incrementAndGet()
         beforeCache = null
         resultTyped = null
         revertedWord = null
@@ -1756,25 +1660,30 @@ class BilingualImeService : InputMethodService() {
      * never change.
      */
     private fun updateNextLetterHints() {
-        val probs = if (!showNextLetters ||
+        val gen = hintsGeneration.incrementAndGet()
+        if (!showNextLetters ||
             suppressSuggestions ||
             fullKeyPage != KeyPage.LETTERS ||
             composingWord.isEmpty()
         ) {
-            emptyMap()
-        } else {
-            val langFrench = if (autoLanguage) lastWordFrench else isFrench
-            letterProbabilities(composingWord.toString(), langFrench, dictionaryManager.predictor(langFrench))
+            applyLetterTints(emptyMap())
+            return
         }
-        applyLetterTints(probs)
+        val typed = composingWord.toString()
+        val langFrench = if (autoLanguage) lastWordFrench else isFrench
+        engineExecutor.execute {
+            if (gen != hintsGeneration.get()) return@execute
+            val probs = runCatching {
+                letterProbabilities(typed, langFrench, dictionaryManager.predictor(langFrench))
+            }.getOrElse { emptyMap() }
+            mainHandler.post {
+                if (gen == hintsGeneration.get() && composingWord.toString() == typed) applyLetterTints(probs)
+            }
+        }
     }
 
-    /** Next-letter probabilities for [typed] (after a French elision, for the word after it). */
-    private fun letterProbabilities(typed: String, french: Boolean, predictor: DeterministicPredictor): Map<Char, Double> {
-        val apostrophe = typed.lastIndexOf('\'')
-        val stem = if (french && apostrophe in 1..3) typed.substring(apostrophe + 1) else typed
-        return if (stem.isEmpty()) emptyMap() else predictor.nextLetterProbabilities(stem)
-    }
+    private fun letterProbabilities(typed: String, french: Boolean, predictor: DeterministicPredictor): Map<Char, Double> =
+        TextHelpers.letterProbabilities(typed, french, predictor)
 
     private fun applyLetterTints(probs: Map<Char, Double>) {
         val levels = HashMap<Char, Int>()
@@ -1863,10 +1772,7 @@ class BilingualImeService : InputMethodService() {
     /** Pooled chips now in the strip and nothing else, or -1. */
     private var chipsInStrip = -1
 
-    private fun maxChips() = when (stripMode) {
-        StripMode.PUNCTUATION -> 7
-        else -> 4
-    }
+    private fun maxChips() = TuningConfig.MAX_CHIPS
 
     private fun renderSuggestionChips(inPlace: Boolean) {
         val maxChips = maxChips()
@@ -1928,11 +1834,11 @@ class BilingualImeService : InputMethodService() {
 
     /** ([x], [y]) on [view] in the row overlay's coordinates. */
     private fun overlayPoint(view: View, x: Float, y: Float): Pair<Float, Float> {
-        val at = IntArray(2)
-        val overlayAt = IntArray(2)
-        view.getLocationInWindow(at)
-        rowOverlay?.getLocationInWindow(overlayAt)
-        return (at[0] - overlayAt[0] + x) to (at[1] - overlayAt[1] + y)
+        view.getLocationInWindow(keyLoc)
+        overlayLoc[0] = 0
+        overlayLoc[1] = 0
+        rowOverlay?.getLocationInWindow(overlayLoc)
+        return (keyLoc[0] - overlayLoc[0] + x) to (keyLoc[1] - overlayLoc[1] + y)
     }
 
     /**
@@ -1992,51 +1898,21 @@ class BilingualImeService : InputMethodService() {
     private fun openSettings() {
         commitActiveComposing("settings")
         logger.log("settings_open")
-        startActivity(Intent(this, SettingsActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+        runCatching { startActivity(Intent(this, SettingsActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
     }
 
-    /**
-     * The mirabelle key: a tap goes to the next page (K-5); held still, it opens Settings
-     * (K-15). A press that slides off does nothing.
-     */
-    @SuppressLint("ClickableViewAccessibility")
     private fun attachSymbolsKey(btn: View) {
-        val density = resources.displayMetrics.density
-        val slop = SpaceSlide.SLOP_DP * density
-        var downX = 0f
-        var downY = 0f
-        var held = false
-        val hold = Runnable {
-            held = true
-            if (haptics) rootView.performHapticFeedback(HapticFeedbackConstants.LONG_PRESS)
-            openSettings()
-        }
-        btn.setOnTouchListener { view, event ->
-            when (event.actionMasked) {
-                MotionEvent.ACTION_DOWN -> {
-                    view.isPressed = true
-                    downX = event.x
-                    downY = event.y
-                    held = false
-                    tap(view)
-                    longPressHandler.postDelayed(hold, TuningConfig.LONG_PRESS_MS)
-                }
-                MotionEvent.ACTION_MOVE -> {
-                    if (kotlin.math.hypot(event.x - downX, event.y - downY) > slop) {
-                        longPressHandler.removeCallbacks(hold)
-                    }
-                }
-                MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> {
-                    view.isPressed = false
-                    longPressHandler.removeCallbacks(hold)
-                    val up = event.actionMasked == MotionEvent.ACTION_UP
-                    if (up && !held && kotlin.math.hypot(event.x - downX, event.y - downY) <= slop) {
-                        toggleSymbols()
-                    }
-                }
-            }
-            true
-        }
+        KeyboardGestures.attachSymbols(
+            btn = btn,
+            handler = longPressHandler,
+            density = resources.displayMetrics.density,
+            onTap = ::tap,
+            onHold = {
+                if (haptics) rootView.performHapticFeedback(HapticFeedbackConstants.LONG_PRESS)
+                openSettings()
+            },
+            onClick = ::toggleSymbols
+        )
     }
 
     // --- Cursor keys ---
@@ -2044,137 +1920,78 @@ class BilingualImeService : InputMethodService() {
     /** True while a Backspace slide moves the selection: those moves are not the user's. */
     private var cursorGesture = false
 
-    /**
-     * Space: a tap types a space when the finger lifts (wherever it lifts, so a thumb that
-     * drifts still counts); a slide left or right moves the cursor one character per step
-     * ([SpaceSlide]) instead, and types nothing. A press that moved the cursor no step is a tap.
-     */
-    @SuppressLint("ClickableViewAccessibility")
     private fun attachSpace(btn: Button) {
-        val density = resources.displayMetrics.density
-        var downX = 0f
-        var downY = 0f
-        var moved = 0
-        var slid = false
-        btn.setOnTouchListener { view, event ->
-            when (event.actionMasked) {
-                MotionEvent.ACTION_DOWN -> {
-                    view.isPressed = true
-                    downX = event.x
-                    downY = event.y
-                    moved = 0
-                    slid = false
-                    tap(view)
+        KeyboardGestures.attachSpace(
+            btn = btn,
+            density = resources.displayMetrics.density,
+            onTap = ::tap,
+            onSlideStart = {
+                spaceJustTyped = false
+                chipSpaceText = null
+                commitActiveComposing("cursor")
+                clearSuggestions()
+            },
+            onStep = { right -> sendDownUpKeyEvents(if (right) KeyEvent.KEYCODE_DPAD_RIGHT else KeyEvent.KEYCODE_DPAD_LEFT) },
+            onSlideEnd = { moved -> logger.log("space_slide") { put("chars", moved) } },
+            onReleaseTap = { view, downX, downY ->
+                val now = android.os.SystemClock.uptimeMillis()
+                val bounce = now - lastSpacePress < SPACE_BOUNCE_MS && composingWord.isEmpty() && spaceJustTyped
+                lastSpacePress = now
+                logger.log("space_key") {
+                    put("x", (downX / view.width.coerceAtLeast(1)).toDouble())
+                    put("y", (downY / view.height.coerceAtLeast(1)).toDouble())
+                    put("bounce", bounce)
                 }
-                MotionEvent.ACTION_MOVE -> {
-                    val target = SpaceSlide.chars(event.x - downX, density)
-                    if (target != 0 && !slid) {
-                        // The first step: the press is a slide from now on (K-11).
-                        slid = true
-                        spaceJustTyped = false
-                        chipSpaceText = null
-                        commitActiveComposing("cursor")
-                        clearSuggestions()
-                    }
-                    while (moved != target) {
-                        val right = target > moved
-                        sendDownUpKeyEvents(if (right) KeyEvent.KEYCODE_DPAD_RIGHT else KeyEvent.KEYCODE_DPAD_LEFT)
-                        moved += if (right) 1 else -1
-                        tap(view)
-                    }
-                }
-                MotionEvent.ACTION_UP -> {
-                    view.isPressed = false
-                    if (slid) {
-                        logger.log("space_slide") { put("chars", moved) }
-                    } else {
-                        // A thumb that bounces on Space (presses ~0.1 s apart, nothing typed between) types one space.
-                        val now = android.os.SystemClock.uptimeMillis()
-                        val bounce = now - lastSpacePress < SPACE_BOUNCE_MS && composingWord.isEmpty() && spaceJustTyped
-                        lastSpacePress = now
-                        logger.log("space_key") {
-                            put("x", (downX / view.width.coerceAtLeast(1)).toDouble())
-                            // Height in the key (0 = top): a press near the top may be a letter that missed.
-                            put("y", (downY / view.height.coerceAtLeast(1)).toDouble())
-                            put("bounce", bounce)
-                        }
-                        if (!bounce) handleSpace()
-                    }
-                }
-                MotionEvent.ACTION_CANCEL -> view.isPressed = false
+                if (!bounce) handleSpace()
             }
-            true
-        }
+        )
     }
 
-    /**
-     * Enter: a tap does the field's action or a new line (K-13) when the finger lifts; held
-     * still, a row of the languages opens over the keys (K-1), the one in use under the
-     * finger: slide sideways and lift to pick one, lift on the first to keep it.
-     */
-    @SuppressLint("ClickableViewAccessibility")
     private fun attachEnter(btn: Button) {
-        var downX = 0f
         var row: AccentRow? = null
-        val hold = Runnable {
-            val overlay = rowOverlay ?: return@Runnable
-            val (cx, _) = overlayPoint(btn, downX, 0f)
-            val (_, top) = overlayPoint(btn, 0f, 0f)
-            val r = AccentRow(
-                LanguageRow.items,
-                cx,
-                top,
-                btn.width.toFloat(),
-                btn.height.toFloat(),
-                overlay.width.toFloat(),
-                anchor = LanguageRow.anchor(Language.of(isFrench, autoLanguage))
-            )
-            row = r
-            overlay.showRow(r)
-            if (haptics) rootView.performHapticFeedback(HapticFeedbackConstants.LONG_PRESS)
-        }
-        btn.setOnTouchListener { view, event ->
-            when (event.actionMasked) {
-                MotionEvent.ACTION_DOWN -> {
-                    view.isPressed = true
-                    downX = event.x
-                    row = null
+        KeyboardGestures.attachEnter(
+            btn = btn,
+            handler = longPressHandler,
+            onTap = ::tap,
+            onHoldStart = { downX ->
+                val overlay = rowOverlay ?: return@attachEnter false
+                val (cx, _) = overlayPoint(btn, downX, 0f)
+                val (_, top) = overlayPoint(btn, 0f, 0f)
+                val r = AccentRow(
+                    LanguageRow.items,
+                    cx,
+                    top,
+                    btn.width.toFloat(),
+                    btn.height.toFloat(),
+                    overlay.width.toFloat(),
+                    anchor = LanguageRow.anchor(Language.of(isFrench, autoLanguage))
+                )
+                row = r
+                overlay.showRow(r)
+                if (haptics) rootView.performHapticFeedback(HapticFeedbackConstants.LONG_PRESS)
+                true
+            },
+            onMove = { view, x, y ->
+                val open = row ?: return@attachEnter
+                val (ox, oy) = overlayPoint(view, x, y)
+                val before = open.highlighted
+                open.move(ox, oy)
+                if (open.highlighted != before) {
+                    rowOverlay?.invalidate()
                     tap(view)
-                    longPressHandler.postDelayed(hold, TuningConfig.LONG_PRESS_MS)
                 }
-                MotionEvent.ACTION_MOVE -> {
-                    val open = row ?: return@setOnTouchListener true
-                    val (x, y) = overlayPoint(view, event.x, event.y)
-                    val before = open.highlighted
-                    open.move(x, y)
-                    if (open.highlighted != before) {
-                        rowOverlay?.invalidate()
-                        tap(view)
-                    }
-                }
-                MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> {
-                    view.isPressed = false
-                    longPressHandler.removeCallbacks(hold)
-                    val open = row
-                    row = null
-                    val up = event.actionMasked == MotionEvent.ACTION_UP
-                    if (open != null) {
-                        rowOverlay?.hideRow()
-                        if (up) LanguageRow.picked(open.release())?.let { setLanguage(it) }
-                    } else if (up) {
-                        handleEnter()
-                    }
-                }
-            }
-            true
-        }
+            },
+            onHoldEnd = { commit ->
+                val open = row
+                row = null
+                rowOverlay?.hideRow()
+                if (commit && open != null) LanguageRow.picked(open.release())?.let(::setLanguage)
+            },
+            onReleaseTap = ::handleEnter
+        )
     }
 
-    /**
-     * Switches to [language] (K-1): English or French with that language's layout, or both
-     * languages, chosen per word, on the layout of the language used before (K-16). Kept for
-     * the next fields.
-     */
+    /** Switches to [language] (K-1); each language and `∅` keep their own layout (K-19). */
     private fun setLanguage(language: Language) {
         if (language == Language.of(isFrench, autoLanguage)) return
         commitActiveComposing("lang_switch")
@@ -2271,35 +2088,28 @@ class BilingualImeService : InputMethodService() {
     }
 
     companion object {
-        const val KEY_SPACE_ACCEPTS = "space_accepts_correction"
-        const val KEY_CORRECTION = "correction_level"
-        const val KEY_CUSTOM_MARGIN = "correction_custom_margin"
-        const val KEY_CUSTOM_SLACK = "correction_custom_slack"
-        const val KEY_CONTEXT_ACCENTS = "context_accents"
-        const val KEY_PUNCT_ACCEPTS = "punct_accepts_correction"
+        const val KEY_SPACE_ACCEPTS = ImePrefs.KEY_SPACE_ACCEPTS
+        const val KEY_CORRECTION = ImePrefs.KEY_CORRECTION
+        const val KEY_CUSTOM_MARGIN = ImePrefs.KEY_CUSTOM_MARGIN
+        const val KEY_CUSTOM_SLACK = ImePrefs.KEY_CUSTOM_SLACK
+        const val KEY_CONTEXT_ACCENTS = ImePrefs.KEY_CONTEXT_ACCENTS
+        const val KEY_PUNCT_ACCEPTS = ImePrefs.KEY_PUNCT_ACCEPTS
         private const val CHIP_SPACE_CHARS = 40
-        const val KEY_HAPTICS = "haptics"
-        const val KEY_AUTO_LANG = "auto_language"
-        const val KEY_FRENCH = "french"
-        const val KEY_SWIPE = "swipe"
-        const val KEY_SERIES = "series"
-        const val KEY_LAYOUT_EN = "layout_en"
-        const val KEY_LAYOUT_FR = "layout_fr"
-        const val KEY_LAYOUT_BOTH = "layout_both"
-        const val KEY_NUMBER_ROW = "number_row"
-        const val KEY_SIZE = "keyboard_size"
-        const val KEY_LEARN_WORDS = "learn_words"
+        const val KEY_HAPTICS = ImePrefs.KEY_HAPTICS
+        const val KEY_AUTO_LANG = ImePrefs.KEY_AUTO_LANG
+        const val KEY_FRENCH = ImePrefs.KEY_FRENCH
+        const val KEY_SWIPE = ImePrefs.KEY_SWIPE
+        const val KEY_SERIES = ImePrefs.KEY_SERIES
+        const val KEY_LAYOUT_EN = ImePrefs.KEY_LAYOUT_EN
+        const val KEY_LAYOUT_FR = ImePrefs.KEY_LAYOUT_FR
+        const val KEY_LAYOUT_BOTH = ImePrefs.KEY_LAYOUT_BOTH
+        const val KEY_NUMBER_ROW = ImePrefs.KEY_NUMBER_ROW
+        const val KEY_SIZE = ImePrefs.KEY_SIZE
+        const val KEY_LEARN_WORDS = ImePrefs.KEY_LEARN_WORDS
 
         /** Length in chars of the last user-perceived character of [text] (1 for plain text). */
-        fun lastGraphemeLength(text: String): Int {
-            if (text.isEmpty()) return 1
-            val it = android.icu.text.BreakIterator.getCharacterInstance()
-            it.setText(text)
-            val end = text.length
-            val start = it.preceding(end)
-            return if (start == android.icu.text.BreakIterator.DONE) 1 else (end - start).coerceAtLeast(1)
-        }
-        const val KEY_NEXT_LETTERS = "next_letters"
+        fun lastGraphemeLength(text: String): Int = TextHelpers.lastGraphemeLength(text)
+        const val KEY_NEXT_LETTERS = ImePrefs.KEY_NEXT_LETTERS
 
         /** Punctuation that takes the place of the space Space just added. */
         private val ACCEPT_ON_PUNCT = setOf(".", ",", "?", "!", ":", ";", ")", "…")

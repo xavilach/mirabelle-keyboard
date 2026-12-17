@@ -3,9 +3,11 @@ package com.mirabelle.updater
 import android.app.job.JobScheduler
 import android.content.pm.PackageManager
 import android.widget.TextView
+import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertTrue
+import org.junit.Before
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.Robolectric
@@ -16,6 +18,16 @@ import org.robolectric.annotation.Config
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [34])
 class UpdaterActivityTest {
+
+    @Before
+    fun stubNetwork() {
+        UpdaterActivity.fetchLatest = { Release(null, null, "") }
+    }
+
+    @After
+    fun restoreNetwork() {
+        UpdaterActivity.fetchLatest = Updater::latest
+    }
 
     @Test
     fun theScreenOpensAndSchedulesTheCheck() {

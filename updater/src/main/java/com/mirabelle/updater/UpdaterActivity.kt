@@ -86,7 +86,7 @@ class UpdaterActivity : Activity() {
         val gen = ++checkGeneration
         if (scheduleError == null) status.setText(R.string.checking)
         Thread {
-            val result = runCatching { Updater.latest() }
+            val result = runCatching { fetchLatest() }
             main.post {
                 if (isDestroyed || isFinishing || gen != checkGeneration) return@post
                 result.onSuccess {
@@ -145,6 +145,9 @@ class UpdaterActivity : Activity() {
 
     companion object {
         /** True while the screen is in front: an install confirmation can be shown at once. */
+        @Volatile
+        internal var fetchLatest: () -> Release = Updater::latest
+
         @Volatile var isShown = false
 
         @Volatile

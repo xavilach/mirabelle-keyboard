@@ -3,6 +3,7 @@ package com.mirabelle.keyboard
 import android.content.Context
 import android.view.inputmethod.EditorInfo
 import java.io.File
+import java.io.RandomAccessFile
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
@@ -67,6 +68,8 @@ class UsageLogger(context: Context) {
 
         private const val MAX_BYTES = 50L * 1024 * 1024
         private const val TRIM_EVERY = 500
+        private const val MAX_CRASH_BYTES = 256L * 1024L
+        private const val MAX_CRASH_LINES = 100
 
         private val writer = Executors.newSingleThreadExecutor { r ->
             Thread(r, "mirabelle-log").apply {
@@ -154,6 +157,10 @@ class UsageLogger(context: Context) {
                 val f = crashFile(context)
                 f.parentFile?.mkdirs()
                 f.appendText(line.toString() + "\n")
+                if (f.length() > MAX_CRASH_BYTES) {
+                    val kept = f.readLines().filter { it.isNotBlank() }.takeLast(MAX_CRASH_LINES)
+                    f.writeText(kept.joinToString("\n", postfix = "\n"))
+                }
             } catch (_: Throwable) {
                 // Never let recording a crash cause another one.
             }
@@ -186,18 +193,40 @@ class UsageLogger(context: Context) {
         fun exportName(): String =
             "mirabelle-usage-${SimpleDateFormat("yyyyMMdd-HHmm", Locale.US).format(Date())}.txt"
 
-        /** The newest whole lines of the log, at most [maxChars] characters. */
+        /** The newest whole lines of the log, at most [maxChars] characters (reads from the end). */
         fun tail(context: Context, maxChars: Int): String {
+            if (maxChars <= 0) return ""
             val lines = ArrayDeque<String>()
             var size = 0
+            val budgetBytes = maxChars.toLong() * 4L + 1024L
             for (f in logDir(context).listFiles()?.sortedByDescending { it.name }.orEmpty()) {
-                for (line in f.readLines().asReversed()) {
+                val chunk = readTailUtf8(f, budgetBytes)
+                for (line in chunk.lineSequence().toList().asReversed()) {
+                    if (line.isEmpty() && lines.isEmpty()) continue
                     if (size + line.length + 1 > maxChars) return lines.joinToString("\n")
                     lines.addFirst(line)
                     size += line.length + 1
                 }
             }
             return lines.joinToString("\n")
+        }
+
+        private fun readTailUtf8(file: File, maxBytes: Long): String {
+            val len = file.length()
+            if (len <= 0L) return ""
+            val start = (len - maxBytes).coerceAtLeast(0L)
+            val bytes = ByteArray((len - start).toInt())
+            RandomAccessFile(file, "r").use { raf ->
+                raf.seek(start)
+                raf.readFully(bytes)
+            }
+            var offset = 0
+            if (start > 0L) {
+                val nl = bytes.indexOf('\n'.code.toByte())
+                if (nl < 0) return ""
+                offset = nl + 1
+            }
+            return String(bytes, offset, bytes.size - offset, Charsets.UTF_8)
         }
 
         fun jsonList(items: List<String>) = JSONArray(items)

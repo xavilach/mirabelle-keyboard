@@ -1,58 +1,48 @@
 package com.mirabelle.keyboard
 
 import android.content.Context
+import android.view.inputmethod.EditorInfo
 import java.io.File
+import java.io.RandomAccessFile
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
+import java.util.concurrent.CopyOnWriteArrayList
 import java.util.concurrent.Executors
 import org.json.JSONArray
 import org.json.JSONObject
 
 /**
- * On-device usage log for tuning the keyboard. Nothing ever leaves the phone unless the user
+ * On-device typing-test log for tuning the keyboard. Nothing ever leaves the phone unless the user
  * exports it from Settings (the app has no INTERNET permission).
  *
- * One JSON object per line in files/usage_log/log-YYYY-MM-DD.jsonl. Every event has
- * "t" (epoch ms) and "e" (event type). Coordinates are in keyboard-window pixels, the same
- * space as the key rectangles in the "layout" event, so each tap can be compared with the
- * centre of every key.
+ * One JSON object per line in `no_backup/usage_log/log-YYYY-MM-DD.jsonl` (excluded from Android
+ * backups). Every event has "t" (epoch ms) and "e" (event type). Coordinates are in keyboard-window
+ * pixels, the same space as the key rectangles in the "layout" event.
  *
- * The service never calls the logger while [active] is false, which is the case in password,
- * email, URL, number and phone fields, in fields that ask for no personalised learning
- * (incognito tabs), and whenever logging is off: off by default, on for [ON_MS] once switched
- * on in Settings, and off again after any update of the app (P-2, P-8).
+ * There is no general usage log: recording is held in memory only, off by default, enabled only
+ * while a [TypingTest] session is actively running, and limited to the typing test field itself
+ * (P-2, P-8).
  */
 class UsageLogger(context: Context) {
 
-    private val dir = File(context.filesDir, "usage_log").apply { mkdirs() }
-    private val prefs = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
-    private val writer = Executors.newSingleThreadExecutor { r ->
-        Thread(r, "mirabelle-log").apply { priority = Thread.MIN_PRIORITY }
-    }
-    private var writes = 0
-    private val dayFormat = SimpleDateFormat("yyyy-MM-dd", Locale.US)
-
-    /** True while the current field may be logged. Set by the service at each field start. */
-    var active: Boolean = false
-        private set
-
-    val enabledInSettings: Boolean get() = isEnabled(prefs)
-
+    private val appContext = context.applicationContext
     private var fieldAllowed = false
+
+    /** True while the current field is the typing test and a session is actively recording. */
+    val active: Boolean get() = fieldAllowed && isRecording
 
     fun beginField(allowed: Boolean) {
         fieldAllowed = allowed
-        active = allowed && enabledInSettings
     }
 
-    /** For events from the app's own screens (typing test), which are always fine to record. */
+    /** For events from the typing test screen itself, written only while a session is recording. */
     fun logFromApp(type: String, fill: JSONObject.() -> Unit = {}) {
-        if (enabledInSettings) write(type, fill)
+        if (isRecording) write(type, fill)
     }
 
     fun log(type: String, fill: JSONObject.() -> Unit = {}) {
-        if (!active || !enabledInSettings) return
+        if (!active) return
         write(type, fill)
     }
 
@@ -61,70 +51,82 @@ class UsageLogger(context: Context) {
         val obj = JSONObject().put("t", now).put("e", type)
         obj.fill()
         val line = obj.toString()
+        val dir = logDir(appContext)
         writer.execute {
             runCatching {
+                dir.mkdirs()
                 File(dir, "log-${dayFormat.format(Date(now))}.jsonl").appendText(line + "\n")
                 // Listing the folder is slow: only check it every TRIM_EVERY writes.
-                if (++writes % TRIM_EVERY == 1) trimIfNeeded()
+                if (++writes % TRIM_EVERY == 1) trimIfNeeded(dir)
             }
-        }
-    }
-
-    private fun trimIfNeeded() {
-        val files = dir.listFiles()?.sortedBy { it.name } ?: return
-        var total = files.sumOf { it.length() }
-        for (f in files) {
-            if (total <= MAX_BYTES || f == files.last()) break
-            total -= f.length()
-            f.delete()
         }
     }
 
     companion object {
         const val PREFS = "mirabelle"
-        const val KEY_LOG_ENABLED = "usage_log_enabled"
-        const val KEY_LOG_ON_AT = "usage_log_on_at"
-        const val KEY_LOG_VERSION = "usage_log_version"
+        const val TYPING_GAME_IME_OPTION = "com.mirabelle.keyboard.TYPING_GAME"
 
-        /** How long the log stays on after the Settings switch turns it on. */
-        const val ON_MS = 10 * 60 * 1000L
         private const val MAX_BYTES = 50L * 1024 * 1024
         private const val TRIM_EVERY = 500
+        private const val MAX_CRASH_BYTES = 256L * 1024L
+        private const val MAX_CRASH_LINES = 100
 
-        /**
-         * On only if switched on in Settings less than [ON_MS] ago, by this version of the app:
-         * an update or the clock running out turns it off.
-         */
-        fun isEnabled(
-            prefs: android.content.SharedPreferences,
-            now: Long = System.currentTimeMillis(),
-            version: Int = BuildConfig.VERSION_CODE
-        ): Boolean {
-            if (!prefs.getBoolean(KEY_LOG_ENABLED, false)) return false
-            if (prefs.getInt(KEY_LOG_VERSION, -1) != version) return false
-            val since = now - prefs.getLong(KEY_LOG_ON_AT, Long.MIN_VALUE / 2)
-            return since in 0 until ON_MS
+        private val writer = Executors.newSingleThreadExecutor { r ->
+            Thread(r, "mirabelle-log").apply {
+                isDaemon = true
+                priority = Thread.MIN_PRIORITY
+            }
+        }
+        private val dayFormat = SimpleDateFormat("yyyy-MM-dd", Locale.US)
+        private var writes = 0
+
+        private val listeners = CopyOnWriteArrayList<(Boolean) -> Unit>()
+
+        /** True only while a typing test session is actively running (never persisted across restarts). */
+        @Volatile
+        var isRecording: Boolean = false
+            private set
+
+        fun setRecording(on: Boolean) {
+            if (isRecording == on) return
+            isRecording = on
+            for (listener in listeners) listener(on)
         }
 
-        /** The Settings switch: on starts the [ON_MS] window for this version. */
-        fun setEnabled(
-            prefs: android.content.SharedPreferences,
-            on: Boolean,
-            now: Long = System.currentTimeMillis(),
-            version: Int = BuildConfig.VERSION_CODE
-        ) {
-            prefs.edit()
-                .putBoolean(KEY_LOG_ENABLED, on)
-                .putLong(KEY_LOG_ON_AT, now)
-                .putInt(KEY_LOG_VERSION, version)
-                .apply()
+        fun addRecordingListener(listener: (Boolean) -> Unit) {
+            listeners.add(listener)
         }
 
-        fun logDir(context: Context) = File(context.filesDir, "usage_log")
+        fun removeRecordingListener(listener: (Boolean) -> Unit) {
+            listeners.remove(listener)
+        }
+
+        /** True only when [info] belongs to this app's typing test input field. */
+        fun isTypingGameField(packageName: String, info: EditorInfo?): Boolean =
+            info != null && info.packageName == packageName && info.privateImeOptions == TYPING_GAME_IME_OPTION
+
+        private fun trimIfNeeded(dir: File) {
+            val files = dir.listFiles()?.sortedBy { it.name } ?: return
+            var total = files.sumOf { it.length() }
+            for (f in files) {
+                if (total <= MAX_BYTES || f == files.last()) break
+                total -= f.length()
+                f.delete()
+            }
+        }
+
+        /** Blocks until queued log writes finish (tests). */
+        internal fun flush() {
+            writer.submit {}.get()
+        }
+
+        fun logDir(context: Context): File = File(context.noBackupFilesDir, "usage_log")
+
+        fun crashFile(context: Context): File = File(context.noBackupFilesDir, "crash.jsonl")
 
         /** The newest recorded crash, first lines only, or null. */
         fun lastCrash(context: Context): String? {
-            val f = File(logDir(context), "crash.jsonl")
+            val f = crashFile(context)
             if (!f.exists()) return null
             return try {
                 val o = JSONObject(f.readLines().last { it.isNotBlank() })
@@ -137,8 +139,8 @@ class UsageLogger(context: Context) {
         }
 
         /**
-         * Records a crash in the log folder, logging on or off, so an export shows it: the
-         * exception types and code lines only, never their messages (which could hold text).
+         * Records a crash in the no-backup folder (P-7): exception types and code lines only,
+         * never their messages (which could hold text).
          */
         fun recordCrash(context: Context, error: Throwable) {
             try {
@@ -152,7 +154,13 @@ class UsageLogger(context: Context) {
                     depth++
                 }
                 val line = JSONObject().put("t", System.currentTimeMillis()).put("e", "crash").put("stack", frames)
-                File(logDir(context).apply { mkdirs() }, "crash.jsonl").appendText(line.toString() + "\n")
+                val f = crashFile(context)
+                f.parentFile?.mkdirs()
+                f.appendText(line.toString() + "\n")
+                if (f.length() > MAX_CRASH_BYTES) {
+                    val kept = f.readLines().filter { it.isNotBlank() }.takeLast(MAX_CRASH_LINES)
+                    f.writeText(kept.joinToString("\n", postfix = "\n"))
+                }
             } catch (_: Throwable) {
                 // Never let recording a crash cause another one.
             }
@@ -161,8 +169,11 @@ class UsageLogger(context: Context) {
         fun totalBytes(context: Context): Long =
             logDir(context).listFiles()?.sumOf { it.length() } ?: 0L
 
+        /** Deletes all typing-test logs, any legacy log folder and cached exports; keeps crashes. */
         fun deleteAll(context: Context) {
             logDir(context).listFiles()?.forEach { it.delete() }
+            File(context.filesDir, "usage_log").deleteRecursively()
+            File(context.cacheDir, "export").listFiles()?.forEach { it.delete() }
         }
 
         /** Concatenates all day files into one export file and returns it. */
@@ -182,18 +193,40 @@ class UsageLogger(context: Context) {
         fun exportName(): String =
             "mirabelle-usage-${SimpleDateFormat("yyyyMMdd-HHmm", Locale.US).format(Date())}.txt"
 
-        /** The newest whole lines of the log, at most [maxChars] characters. */
+        /** The newest whole lines of the log, at most [maxChars] characters (reads from the end). */
         fun tail(context: Context, maxChars: Int): String {
+            if (maxChars <= 0) return ""
             val lines = ArrayDeque<String>()
             var size = 0
+            val budgetBytes = maxChars.toLong() * 4L + 1024L
             for (f in logDir(context).listFiles()?.sortedByDescending { it.name }.orEmpty()) {
-                for (line in f.readLines().asReversed()) {
+                val chunk = readTailUtf8(f, budgetBytes)
+                for (line in chunk.lineSequence().toList().asReversed()) {
+                    if (line.isEmpty() && lines.isEmpty()) continue
                     if (size + line.length + 1 > maxChars) return lines.joinToString("\n")
                     lines.addFirst(line)
                     size += line.length + 1
                 }
             }
             return lines.joinToString("\n")
+        }
+
+        private fun readTailUtf8(file: File, maxBytes: Long): String {
+            val len = file.length()
+            if (len <= 0L) return ""
+            val start = (len - maxBytes).coerceAtLeast(0L)
+            val bytes = ByteArray((len - start).toInt())
+            RandomAccessFile(file, "r").use { raf ->
+                raf.seek(start)
+                raf.readFully(bytes)
+            }
+            var offset = 0
+            if (start > 0L) {
+                val nl = bytes.indexOf('\n'.code.toByte())
+                if (nl < 0) return ""
+                offset = nl + 1
+            }
+            return String(bytes, offset, bytes.size - offset, Charsets.UTF_8)
         }
 
         fun jsonList(items: List<String>) = JSONArray(items)

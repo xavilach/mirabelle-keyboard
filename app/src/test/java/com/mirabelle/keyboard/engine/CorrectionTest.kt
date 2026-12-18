@@ -46,6 +46,7 @@ class CorrectionTest {
         assertEquals(SpaceRule.MARGIN_MAX, clamped.margin, 1e-9)
         assertEquals(0.0, clamped.slack, 1e-9)
         assertEquals(1.5, SpaceRule.snap(9.0, SpaceRule.SLACK_MAX), 1e-9)
+        assertEquals(0.0, SpaceRule.snap(Double.NaN, SpaceRule.MARGIN_MAX), 1e-9)
         assertEquals(0.1, SpaceRule.STEP, 1e-9)
         assertEquals(2.0, SpaceRule.MARGIN_MAX, 1e-9)
     }

@@ -175,7 +175,9 @@ class PredictorRulesTest {
         val p = dict("école" to 8000, "est" to 9000)
         assertEquals("l'école", p.fr("l'ecole").spaceWord)
         assertEquals("qu'école", p.fr("qu'ecole").spaceWord)
-        assertEquals("ell'école", p.fr("ell'ecole").spaceWord)
+        assertEquals("jusqu'école", p.fr("jusqu'ecole").spaceWord)
+        assertFalse(p.fr("ell'ecole").words.any { it.endsWith("'école") })
+        assertFalse(p.isWordWithElision("you'est", elision = true))
         // The elision counts towards the length: "l'ecol" is one letter short of "l'école".
         assertEquals("l'école", p.fr("l'ecol").spaceWord)
         assertFalse(p.fr("abcd'ecole").words.any { it.endsWith("'école") })
@@ -340,5 +342,33 @@ class PredictorRulesTest {
         // A typed accent the word lacks costs ACCENT_MISMATCH per letter.
         val accents = dict("cote" to 6000).fr("côtè").candidates.single()
         assertEquals(2 * TuningConfig.ACCENT_MISMATCH, accents.cost, 1e-9)
+    }
+
+    @Test
+    fun spaceChoiceChecksAllCorrectionsBeforeLimit() {
+        // Spec: W-3, W-9
+        val p = dict("cat" to 6000, "cot" to 5900, "cataract" to 9900, "category" to 9900)
+        val limited = p.suggest("cxt", emptyList(), qwerty, elision = false, limit = 1)
+        assertNull(limited.spaceWord)
+        val empty = dict("I" to 9900).suggest("i", emptyList(), qwerty, elision = false, limit = 0)
+        assertEquals(-1, empty.spaceIndex)
+    }
+
+    @Test
+    fun lettersKeyAndOverlayWorkAcrossLocales() {
+        // Spec: W-1, W-17
+        val prev = java.util.Locale.getDefault()
+        try {
+            java.util.Locale.setDefault(java.util.Locale("tr", "TR"))
+            assertEquals("i", "I".lettersKey())
+            assertEquals("im", "I'm".lettersKey())
+            val p = dict("I" to 9900)
+            assertTrue(p.isWord("i"))
+            p.setPersonal(listOf("Kib"))
+            assertTrue(p.isPersonal("kib"))
+            assertTrue(p.isWord("kib"))
+        } finally {
+            java.util.Locale.setDefault(prev)
+        }
     }
 }

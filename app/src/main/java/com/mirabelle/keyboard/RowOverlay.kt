@@ -70,7 +70,7 @@ class RowOverlay(context: Context) : View(context) {
             rowText.textSize = rowTextSize
             val room = cell - 2 * CELL_PAD * density
             val w = rowText.measureText(label)
-            if (w > room) rowText.textSize = rowTextSize * room / w
+            if (room > 0f && w > room) rowText.textSize = rowTextSize * room / w
             canvas.drawText(label, x + cell / 2, r.top + r.height / 2 - (rowText.ascent() + rowText.descent()) / 2, rowText)
         }
     }

@@ -23,30 +23,44 @@ MIN_LINE = 95.0    # percent
 MIN_BRANCH = 85.0  # percent
 
 
-def pct(node, kind: str) -> tuple[float, int, int]:
+def pct(node, kind: str) -> tuple[float, int, int] | None:
     for c in node.findall("counter"):
         if c.get("type") == kind:
             missed, covered = int(c.get("missed")), int(c.get("covered"))
             total = missed + covered
-            return (100.0 * covered / total if total else 100.0), covered, total
-    return 100.0, 0, 0
+            if total == 0:
+                return None
+            return (100.0 * covered / total), covered, total
+    return None
 
 
 def main() -> int:
     path = Path(sys.argv[1]) if len(sys.argv) > 1 else REPORT
     root = ET.parse(path).getroot()
-    line, _, _ = pct(root, "LINE")
-    branch, _, _ = pct(root, "BRANCH")
+    line_info = pct(root, "LINE")
+    branch_info = pct(root, "BRANCH")
+    if line_info is None or branch_info is None:
+        print("missing LINE or BRANCH counter in JaCoCo report")
+        return 1
+    line, _, _ = line_info
+    branch, _, _ = branch_info
     print(f"whole app: {line:.1f}% lines, {branch:.1f}% branches")
     table = ["| Package | Lines | Branches |", "|---|---:|---:|", f"| whole app | {line:.1f}% | {branch:.1f}% |"]
     engine = None
     for package in root.findall("package"):
         name = package.get("name")
-        pl, cov, tot = pct(package, "LINE")
-        pb, _, _ = pct(package, "BRANCH")
+        pl_info = pct(package, "LINE")
+        pb_info = pct(package, "BRANCH")
+        if pl_info is None:
+            continue
+        pl, cov, tot = pl_info
+        pb = pb_info[0] if pb_info is not None else 0.0
         print(f"  {name}: {pl:.1f}% lines ({cov}/{tot}), {pb:.1f}% branches")
         table.append(f"| {name} | {pl:.1f}% ({cov}/{tot}) | {pb:.1f}% |")
         if name == ENGINE:
+            if pb_info is None:
+                print(f"missing BRANCH counter for {ENGINE}")
+                return 1
             engine = (pl, pb)
     if engine is None:
         print(f"no coverage for {ENGINE}")

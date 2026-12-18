@@ -13,26 +13,44 @@ import java.util.concurrent.TimeUnit
 
 /** Automatic updates (D-5): about twice a day, with a network, installs whatever is newer. */
 class UpdateJob : JobService() {
+    @Volatile
+    private var worker: Thread? = null
+
+    @Volatile
+    private var stopped = false
+
     override fun onStartJob(params: JobParameters): Boolean {
-        Thread {
+        stopped = false
+        val t = Thread {
             var retry = false
             try {
                 if (packageManager.canRequestPackageInstalls()) {
                     Updater.updateAll(this)
-                } else if (Releases.newer(Updater.latest().keyboard, Updater.installedVersion(this, Releases.KEYBOARD_PACKAGE)) != null) {
-                    // Installs from the updater are not allowed yet: ask for it.
-                    val allow = Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES, Uri.parse("package:$packageName"))
-                    InstallReceiver.notify(this, getString(R.string.allow_title), getString(R.string.allow_text), allow)
+                } else {
+                    val release = Updater.latest()
+                    val kbNew = Releases.newer(release.keyboard, Updater.installedVersion(this, Releases.KEYBOARD_PACKAGE)) != null
+                    val upNew = Releases.newer(release.updater, Updater.installedVersion(this, packageName)) != null
+                    if (kbNew || upNew) {
+                        val allow = Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES, Uri.parse("package:$packageName"))
+                        InstallReceiver.notify(this, packageName, getString(R.string.allow_title), getString(R.string.allow_text), allow)
+                    }
                 }
             } catch (_: Exception) {
                 retry = true // no network or GitHub busy: try again later
+            } finally {
+                if (!stopped) jobFinished(params, retry)
             }
-            jobFinished(params, retry)
-        }.start()
+        }
+        worker = t
+        t.start()
         return true
     }
 
-    override fun onStopJob(params: JobParameters) = true
+    override fun onStopJob(params: JobParameters): Boolean {
+        stopped = true
+        worker?.interrupt()
+        return true
+    }
 
     companion object {
         private const val JOB_ID = 1
@@ -52,7 +70,7 @@ class UpdateJob : JobService() {
                 .setRequiredNetworkType(JobInfo.NETWORK_TYPE_ANY)
                 .setPersisted(true)
                 .build()
-            scheduler.schedule(job)
+            check(scheduler.schedule(job) == JobScheduler.RESULT_SUCCESS) { "Could not schedule automatic update check" }
         }
     }
 }

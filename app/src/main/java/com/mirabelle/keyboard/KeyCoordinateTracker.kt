@@ -16,7 +16,10 @@ class KeyCoordinateTracker {
     var averageKeyWidthPx: Float = 90f
         private set
 
+    private var generation = 0
+
     fun clear() {
+        generation++
         centers.clear()
         rects.clear()
         unitCache = null
@@ -56,8 +59,9 @@ class KeyCoordinateTracker {
     }
 
     fun registerKey(button: Button, char: Char) {
+        val gen = generation
         button.post {
-            if (button.width > 0 && button.height > 0) {
+            if (gen == generation && button.isAttachedToWindow && button.width > 0 && button.height > 0) {
                 val loc = IntArray(2)
                 button.getLocationInWindow(loc)
                 val rect = KeyRect(loc[0].toFloat(), loc[1].toFloat(), button.width.toFloat(), button.height.toFloat())

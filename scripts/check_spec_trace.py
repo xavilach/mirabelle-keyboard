@@ -43,10 +43,14 @@ def main() -> int:
         for match in TEST_FUN.finditer(path.read_text(encoding="utf-8")):
             name, tag = match.group(1), match.group(3)
             where = f"{path.stem}.{name}"
-            if not tag:
+            if not tag or not tag.strip():
                 errors.append(f"{where}: no '// Spec:' line")
                 continue
-            for req in re.findall(ID, tag):
+            found = re.findall(ID, tag)
+            if not found:
+                errors.append(f"{where}: '// Spec:' line has no requirement IDs: {tag!r}")
+                continue
+            for req in found:
                 if req in known:
                     tested[req].append(where)
                 else:

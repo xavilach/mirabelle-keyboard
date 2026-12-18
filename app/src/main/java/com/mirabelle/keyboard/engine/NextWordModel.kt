@@ -1,5 +1,8 @@
 package com.mirabelle.keyboard.engine
 
+import java.util.Arrays
+import java.util.Locale
+
 /**
  * Second-order Markov chain over words, read from `{en,fr}_next.txt` (built offline by
  * `scripts/generate_bigrams.py`). For each word and each pair of words ([START] = start of a
@@ -16,21 +19,26 @@ class NextWordModel(series: List<List<String>> = emptyList()) {
     @Volatile
     var series: List<List<String>> = series
 
-    private val ids = HashMap<String, Int>()
-    private val vocab = ArrayList<String>()
-    private var keys = LongArray(0)
-    private var starts = IntArray(0)
-    private var packed = IntArray(0)
+    private class Data(
+        val ids: HashMap<String, Int>,
+        val vocab: ArrayList<String>,
+        val keys: LongArray,
+        val starts: IntArray,
+        val packed: IntArray
+    )
 
-    val isEmpty: Boolean get() = keys.isEmpty()
+    @Volatile
+    private var data = Data(HashMap(), ArrayList(), LongArray(0), IntArray(0), IntArray(0))
 
-    private fun idOf(word: String): Int = ids.getOrPut(word) { vocab.add(word); vocab.size }
+    val isEmpty: Boolean get() = data.keys.isEmpty()
 
     private fun key(first: Int, second: Int): Long = (first.toLong() shl 32) or second.toLong()
 
     /** Lines: `prev<TAB>total<TAB>next1 count1 next2 count2 ...`, most frequent first; prev is one word or two. */
     fun load(lines: Sequence<String>) {
-        ids.clear(); vocab.clear()
+        val ids = HashMap<String, Int>()
+        val vocab = ArrayList<String>()
+        fun idOf(word: String): Int = ids.getOrPut(word) { vocab.add(word); vocab.size }
         var rawKeys = LongArray(1 shl 14)
         var rawStarts = IntArray(1 shl 14)
         var out = IntArray(1 shl 16)
@@ -63,58 +71,65 @@ class NextWordModel(series: List<List<String>> = emptyList()) {
         // Sort contexts by key; each keeps its own slice of [out], ending where the next one starts.
         val ends = IntArray(count) { if (it + 1 < count) rawStarts[it + 1] else used }
         val order = (0 until count).sortedBy { rawKeys[it] }
-        keys = LongArray(count) { rawKeys[order[it]] }
-        starts = IntArray(count + 1)
+        val sortedKeys = LongArray(count) { rawKeys[order[it]] }
+        val sortedStarts = IntArray(count + 1)
         val sorted = IntArray(used)
         var pos = 0
         for ((i, o) in order.withIndex()) {
-            starts[i] = pos
+            sortedStarts[i] = pos
             for (j in rawStarts[o] until ends[o]) sorted[pos++] = out[j]
         }
-        starts[count] = pos
-        packed = sorted
+        sortedStarts[count] = pos
+        data = Data(ids, vocab, sortedKeys, sortedStarts, sorted)
     }
 
-    /** Index of the context with key [k], or -1. */
-    private fun find(k: Long): Int = java.util.Arrays.binarySearch(keys, k).let { if (it >= 0) it else -1 }
+    /** Index of the context with key [k] in [d], or -1. */
+    private fun find(d: Data, k: Long): Int = Arrays.binarySearch(d.keys, k).let { if (it >= 0) it else -1 }
 
-    private fun known(word: String): Boolean = ids[word]?.let { find(key(0, it)) >= 0 } ?: false
+    private fun known(d: Data, word: String): Boolean = d.ids[word]?.let { find(d, key(0, it)) >= 0 } ?: false
 
     /**
      * The table key for a word just typed: lower case, typographic apostrophe made plain; an
-     * elided word the table does not know ("l'école") falls back to the part after "'".
+     * elided or hyphenated word the table does not know falls back to the part after "'" or "-".
      */
-    fun contextKey(word: String?): String? {
+    fun contextKey(word: String?): String? = contextKey(data, word)
+
+    private fun contextKey(d: Data, word: String?): String? {
         if (word == null) return null
         if (word == START) return START
-        val w = word.lowercase().replace('’', '\'')
-        if (known(w)) return w
+        val w = word.lowercase(Locale.ROOT).replace('’', '\'')
+        if (known(d, w)) return w
         val apostrophe = w.indexOf('\'')
         if (apostrophe in 1 until w.lastIndex) {
             val rest = w.substring(apostrophe + 1)
-            if (known(rest)) return rest
+            if (known(d, rest)) return rest
+        }
+        val hyphen = w.lastIndexOf('-')
+        if (hyphen in 1 until w.lastIndex) {
+            val rest = w.substring(hyphen + 1)
+            if (known(d, rest)) return rest
         }
         return w
     }
 
     /** Context indexes for [context] (oldest first): the last two words, and the last one; -1 when unseen. */
-    private fun contexts(context: List<String>?): Pair<Int, Int> {
+    private fun contexts(d: Data, context: List<String>?): Pair<Int, Int> {
         if (context.isNullOrEmpty()) return -1 to -1
-        val last = contextKey(context.last())?.let { ids[it] } ?: return -1 to -1
-        val one = find(key(0, last))
+        val last = contextKey(d, context.last())?.let { d.ids[it] } ?: return -1 to -1
+        val one = find(d, key(0, last))
         val two = if (context.size >= 2) {
-            contextKey(context[context.size - 2])?.let { ids[it] }?.let { find(key(it, last)) } ?: -1
+            contextKey(d, context[context.size - 2])?.let { d.ids[it] }?.let { find(d, key(it, last)) } ?: -1
         } else {
             -1
         }
         return two to one
     }
 
-    private inline fun forEachFollower(index: Int, action: (String, Double) -> Unit) {
+    private inline fun forEachFollower(d: Data, index: Int, action: (String, Double) -> Unit) {
         if (index < 0) return
-        for (j in starts[index] until starts[index + 1]) {
-            val v = packed[j]
-            action(vocab[(v ushr 12) - 1], (v and 0xFFF).toDouble() / QUANT)
+        for (j in d.starts[index] until d.starts[index + 1]) {
+            val v = d.packed[j]
+            action(d.vocab[(v ushr 12) - 1], (v and 0xFFF).toDouble() / QUANT)
         }
     }
 
@@ -124,11 +139,12 @@ class NextWordModel(series: List<List<String>> = emptyList()) {
      * what follows the last one.
      */
     fun next(context: List<String>?, limit: Int): List<String> {
-        val (two, one) = contexts(context)
+        val d = data
+        val (two, one) = contexts(d, context)
         val out = LinkedHashSet<String>()
         Sequences.next(context, series)?.let { out.add(it) }
-        forEachFollower(two) { w, _ -> out.add(w) }
-        forEachFollower(one) { w, _ -> out.add(w) }
+        forEachFollower(d, two) { w, _ -> out.add(w) }
+        forEachFollower(d, one) { w, _ -> out.add(w) }
         return out.take(limit)
     }
 
@@ -137,13 +153,14 @@ class NextWordModel(series: List<List<String>> = emptyList()) {
      * one-word one ([PAIR_WEIGHT]) when the pair was seen, otherwise the one-word estimate.
      */
     fun followers(context: List<String>?): Map<String, Double> {
-        val (two, one) = contexts(context)
+        val d = data
+        val (two, one) = contexts(d, context)
         val sequel = Sequences.next(context, series)
         if (two < 0 && one < 0 && sequel == null) return emptyMap()
         val out = HashMap<String, Double>()
         val oneWeight = if (two >= 0) 1 - PAIR_WEIGHT else 1.0
-        forEachFollower(one) { w, p -> out[w] = oneWeight * p }
-        forEachFollower(two) { w, p -> out[w] = (out[w] ?: 0.0) + PAIR_WEIGHT * p }
+        forEachFollower(d, one) { w, p -> out[w] = oneWeight * p }
+        forEachFollower(d, two) { w, p -> out[w] = (out[w] ?: 0.0) + PAIR_WEIGHT * p }
         // A series in progress ("five six" -> seven) is near certain.
         if (sequel != null) out[sequel] = SERIES_PROBABILITY
         return out
@@ -153,7 +170,7 @@ class NextWordModel(series: List<List<String>> = emptyList()) {
     fun sequel(context: List<String>?): String? = Sequences.next(context, series)
 
     /** P(word | context) as counted (see [followers]), 0 when not among the kept followers. */
-    fun probability(context: List<String>?, word: String): Double = followers(context)[word.lowercase()] ?: 0.0
+    fun probability(context: List<String>?, word: String): Double = followers(context)[word.lowercase(Locale.ROOT)] ?: 0.0
 
     companion object {
         const val START = "<s>"
@@ -163,7 +180,7 @@ class NextWordModel(series: List<List<String>> = emptyList()) {
         private const val QUANT = 4095
         private const val SERIES_PROBABILITY = 0.9
 
-        private val WORD = Regex("[\\p{L}]+(?:['’][\\p{L}]+)*['’]?")
+        private val WORD = Regex("[\\p{L}]+(?:['’-][\\p{L}]+)*['’]?")
         private const val SENTENCE_END = ".!?…\n"
 
         /**

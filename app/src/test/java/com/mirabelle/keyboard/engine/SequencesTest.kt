@@ -13,6 +13,9 @@ class SequencesTest {
         assertEquals("mercredi", Sequences.next(listOf("Lundi", "MARDI"), Sequences.FR))
         assertEquals("january", Sequences.next(listOf("november", "december"), Sequences.EN))
         assertEquals("spring", Sequences.next(listOf("autumn", "winter"), Sequences.EN))
+        assertEquals("tuesday", Sequences.next(listOf("sunday", "monday"), Sequences.EN))
+        assertEquals("february", Sequences.next(listOf("december", "january"), Sequences.EN))
+        assertEquals("mardi", Sequences.next(listOf("dimanche", "lundi"), Sequences.FR))
         assertEquals("twenty", Sequences.next(listOf("I", "said", "eighteen", "nineteen"), Sequences.EN))
     }
 

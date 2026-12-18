@@ -4,6 +4,7 @@ import android.content.Context
 import android.content.Intent
 import android.os.Bundle
 import android.provider.Settings
+import android.view.KeyEvent
 import android.view.View
 import android.view.inputmethod.InputMethodManager
 import android.widget.Button
@@ -18,11 +19,20 @@ import com.mirabelle.keyboard.engine.KeyLayouts
 import com.mirabelle.keyboard.engine.KeyboardSize
 import com.mirabelle.keyboard.engine.LetterLayout
 import com.mirabelle.keyboard.engine.SpaceRule
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.cancel
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 class SettingsActivity : AppCompatActivity() {
 
+    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main)
     private lateinit var txtLogSize: TextView
-    private lateinit var switchLog: SwitchCompat
+    private lateinit var txtLastCrash: TextView
+    private lateinit var typingTest: TypingTest
+    private var refreshPersonalWords: () -> Unit = {}
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -37,38 +47,52 @@ class SettingsActivity : AppCompatActivity() {
             imm.showInputMethodPicker()
         }
 
-        // The typing test lives in the "Try it" card. Edge to edge (target SDK 35+), the window
+        // The typing test lives in its own card. Edge to edge (target SDK 35+), the window
         // does not shrink for the keyboard: pad by it, and bring the card into view on focus.
         val scroll = findViewById<android.widget.ScrollView>(R.id.settingsScroll)
         androidx.core.view.ViewCompat.setOnApplyWindowInsetsListener(scroll) { v, insets ->
-            val bars = insets.getInsets(androidx.core.view.WindowInsetsCompat.Type.systemBars())
+            val bars = insets.getInsets(
+                androidx.core.view.WindowInsetsCompat.Type.systemBars() or
+                    androidx.core.view.WindowInsetsCompat.Type.displayCutout()
+            )
             val ime = insets.getInsets(androidx.core.view.WindowInsetsCompat.Type.ime())
-            v.setPadding(0, bars.top, 0, maxOf(bars.bottom, ime.bottom))
+            v.setPadding(bars.left, bars.top, bars.right, maxOf(bars.bottom, ime.bottom))
             insets
         }
-        val trySection = findViewById<android.view.View>(R.id.txtTrySection)
+        val testSection = findViewById<View>(R.id.sectionTypingTest)
         val testField = findViewById<android.widget.EditText>(R.id.etTestArea)
         testField.setOnFocusChangeListener { _, hasFocus ->
-            if (hasFocus) scroll.postDelayed({ scroll.smoothScrollTo(0, topIn(scroll, trySection)) }, 300)
+            if (hasFocus) {
+                scroll.postDelayed({
+                    if (!isDestroyed && testSection.isAttachedToWindow) {
+                        scroll.smoothScrollTo(0, topIn(scroll, testSection))
+                    }
+                }, 300)
+            }
         }
-        TypingTest(
-            UsageLogger(this),
-            findViewById(R.id.txtTarget),
-            testField,
-            findViewById(R.id.txtResult),
-            findViewById(R.id.btnTestLang),
-            findViewById(R.id.btnTestNext),
-            findViewById(R.id.btnTestDone)
+        txtLogSize = findViewById(R.id.txtLogSize)
+        txtLastCrash = findViewById(R.id.txtLastCrash)
+        typingTest = TypingTest(
+            logger = UsageLogger(this),
+            langGroup = findViewById(R.id.groupTestLang),
+            langButtons = mapOf(
+                TypingTest.SentenceSet.EN to R.id.radioTestEn,
+                TypingTest.SentenceSet.FR to R.id.radioTestFr,
+                TypingTest.SentenceSet.BOTH to R.id.radioTestBoth
+            ),
+            txtStats = findViewById(R.id.txtTestStats),
+            txtTarget = findViewById(R.id.txtTarget),
+            etTyped = testField,
+            btnStart = findViewById(R.id.btnTestStart),
+            btnPause = findViewById(R.id.btnTestPause),
+            btnStop = findViewById(R.id.btnTestStop),
+            txtResult = findViewById(R.id.txtResult),
+            onLogChanged = { refreshLogSize() }
         )
 
         addTestFields(findViewById(R.id.testFields), scroll)
 
         val prefs = getSharedPreferences(UsageLogger.PREFS, Context.MODE_PRIVATE)
-        switchLog = findViewById(R.id.switchLog)
-        switchLog.isChecked = UsageLogger.isEnabled(prefs)
-        switchLog.setOnCheckedChangeListener { _, checked ->
-            UsageLogger.setEnabled(prefs, checked)
-        }
 
         bindCorrection(prefs)
 
@@ -89,7 +113,6 @@ class SettingsActivity : AppCompatActivity() {
         showReleaseNotes()
         bindSectionToggles(prefs)
 
-        txtLogSize = findViewById(R.id.txtLogSize)
         findViewById<TextView>(R.id.txtVersion).text =
             "Version ${packageManager.getPackageInfo(packageName, 0).versionName}"
 
@@ -98,10 +121,12 @@ class SettingsActivity : AppCompatActivity() {
         findViewById<Button>(R.id.btnCopyLog).setOnClickListener { copyLog() }
         findViewById<Button>(R.id.btnDeleteLog).setOnClickListener {
             AlertDialog.Builder(this)
-                .setMessage("Delete the usage log?")
+                .setMessage("Delete the typing test log?")
                 .setPositiveButton("Delete") { _, _ ->
-                    UsageLogger.deleteAll(this)
-                    refreshLogSize()
+                    scope.launch {
+                        withContext(Dispatchers.IO) { UsageLogger.deleteAll(this@SettingsActivity) }
+                        if (!isDestroyed) refreshLogSize()
+                    }
                 }
                 .setNegativeButton("Cancel", null)
                 .show()
@@ -110,10 +135,22 @@ class SettingsActivity : AppCompatActivity() {
 
     override fun onResume() {
         super.onResume()
-        // The log turns itself off after a while (P-8): show it.
-        switchLog.isChecked = UsageLogger.isEnabled(getSharedPreferences(UsageLogger.PREFS, Context.MODE_PRIVATE))
         refreshLogSize()
+        refreshLastCrash()
+        refreshPersonalWords()
         refreshImeStatus()
+    }
+
+    override fun onPause() {
+        // Leaving Settings pauses the typing test and stops logging immediately (P-8).
+        typingTest.pause()
+        super.onPause()
+    }
+
+    override fun onDestroy() {
+        typingTest.destroy()
+        scope.cancel()
+        super.onDestroy()
     }
 
     override fun onWindowFocusChanged(hasFocus: Boolean) {
@@ -138,28 +175,46 @@ class SettingsActivity : AppCompatActivity() {
     }
 
     private fun refreshLogSize() {
-        val kb = UsageLogger.totalBytes(this) / 1024
-        val crash = UsageLogger.lastCrash(this)
-        txtLogSize.text = (if (kb == 0L) "Empty" else "$kb KB") +
-            (if (crash != null) "\n\nLast crash:\n$crash" else "")
+        scope.launch {
+            val bytes = withContext(Dispatchers.IO) { UsageLogger.totalBytes(this@SettingsActivity) }
+            if (isDestroyed) return@launch
+            txtLogSize.text = when {
+                bytes == 0L -> "Session log: empty"
+                bytes < 1024L -> "Session log: < 1 KB"
+                else -> "Session log: ${bytes / 1024} KB"
+            }
+        }
+    }
+
+    private fun refreshLastCrash() {
+        scope.launch {
+            val crash = withContext(Dispatchers.IO) { UsageLogger.lastCrash(this@SettingsActivity) }
+            if (isDestroyed) return@launch
+            txtLastCrash.visibility = if (crash != null) View.VISIBLE else View.GONE
+            if (crash != null) txtLastCrash.text = "Last crash:\n$crash"
+        }
     }
 
     private fun shareLog() {
-        if (UsageLogger.totalBytes(this) == 0L) {
-            Toast.makeText(this, "The log is empty.", Toast.LENGTH_SHORT).show()
-            return
+        scope.launch {
+            val file = withContext(Dispatchers.IO) {
+                if (UsageLogger.totalBytes(this@SettingsActivity) == 0L) null else UsageLogger.buildExport(this@SettingsActivity)
+            }
+            if (isDestroyed) return@launch
+            if (file == null) {
+                Toast.makeText(this@SettingsActivity, "The log is empty.", Toast.LENGTH_SHORT).show()
+                return@launch
+            }
+            val uri = FileProvider.getUriForFile(this@SettingsActivity, "com.mirabelle.keyboard.fileprovider", file)
+            val send = Intent(Intent.ACTION_SEND).apply {
+                type = "text/plain"
+                putExtra(Intent.EXTRA_STREAM, uri)
+                putExtra(Intent.EXTRA_SUBJECT, file.name)
+                clipData = android.content.ClipData.newRawUri(file.name, uri)
+                addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+            }
+            startActivity(Intent.createChooser(send, "Share typing test log"))
         }
-        val file = UsageLogger.buildExport(this)
-        val uri = FileProvider.getUriForFile(this, "com.mirabelle.keyboard.fileprovider", file)
-        // Plain text: chat apps (Claude included) and Files accept it; a .jsonl/octet-stream share is often refused.
-        val send = Intent(Intent.ACTION_SEND).apply {
-            type = "text/plain"
-            putExtra(Intent.EXTRA_STREAM, uri)
-            putExtra(Intent.EXTRA_SUBJECT, file.name)
-            clipData = android.content.ClipData.newRawUri(file.name, uri)
-            addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
-        }
-        startActivity(Intent.createChooser(send, "Share usage log"))
     }
 
     /** "Save to Files": the system file picker (Downloads, Drive...), no storage permission needed. */
@@ -167,35 +222,53 @@ class SettingsActivity : AppCompatActivity() {
         androidx.activity.result.contract.ActivityResultContracts.CreateDocument("text/plain")
     ) { uri ->
         if (uri == null) return@registerForActivityResult
-        val file = UsageLogger.buildExport(this)
-        runCatching {
-            contentResolver.openOutputStream(uri)?.use { out -> file.inputStream().use { it.copyTo(out) } }
-        }.onSuccess { Toast.makeText(this, "Log saved", Toast.LENGTH_SHORT).show() }
-            .onFailure { Toast.makeText(this, "Could not save the log: ${it.message}", Toast.LENGTH_LONG).show() }
+        scope.launch {
+            val result = withContext(Dispatchers.IO) {
+                val file = UsageLogger.buildExport(this@SettingsActivity)
+                try {
+                    runCatching {
+                        contentResolver.openOutputStream(uri)?.use { out -> file.inputStream().use { it.copyTo(out) } }
+                    }
+                } finally {
+                    file.delete()
+                }
+            }
+            if (isDestroyed) return@launch
+            result.onSuccess { Toast.makeText(this@SettingsActivity, "Log saved", Toast.LENGTH_SHORT).show() }
+                .onFailure { Toast.makeText(this@SettingsActivity, "Could not save the log: ${it.message}", Toast.LENGTH_LONG).show() }
+        }
     }
 
     private fun saveLog() {
-        if (UsageLogger.totalBytes(this) == 0L) {
-            Toast.makeText(this, "The log is empty.", Toast.LENGTH_SHORT).show()
-            return
+        scope.launch {
+            val empty = withContext(Dispatchers.IO) { UsageLogger.totalBytes(this@SettingsActivity) == 0L }
+            if (isDestroyed) return@launch
+            if (empty) {
+                Toast.makeText(this@SettingsActivity, "The log is empty.", Toast.LENGTH_SHORT).show()
+                return@launch
+            }
+            saveLogTo.launch(UsageLogger.exportName())
         }
-        saveLogTo.launch(UsageLogger.exportName())
     }
 
     /** Copies the end of the log (newest events) as text, to paste into a chat. */
     private fun copyLog() {
-        val text = UsageLogger.tail(this, COPY_LIMIT_CHARS)
-        if (text.isEmpty()) {
-            Toast.makeText(this, "The log is empty.", Toast.LENGTH_SHORT).show()
-            return
+        scope.launch {
+            val text = withContext(Dispatchers.IO) { UsageLogger.tail(this@SettingsActivity, COPY_LIMIT_CHARS) }
+            if (isDestroyed) return@launch
+            if (text.isEmpty()) {
+                Toast.makeText(this@SettingsActivity, "The log is empty.", Toast.LENGTH_SHORT).show()
+                return@launch
+            }
+            val clip = android.content.ClipData.newPlainText("Mirabelle typing test log", text)
+            // Marked sensitive so clipboard previews skip it.
+            clip.description.extras = android.os.PersistableBundle().apply {
+                putBoolean("android.content.extra.IS_SENSITIVE", true)
+            }
+            getSystemService(android.content.ClipboardManager::class.java).setPrimaryClip(clip)
+            val kb = maxOf(1, text.length / 1024)
+            Toast.makeText(this@SettingsActivity, "Copied the last $kb KB", Toast.LENGTH_SHORT).show()
         }
-        val clip = android.content.ClipData.newPlainText("Mirabelle usage log", text)
-        // Marked sensitive so clipboard previews skip it.
-        clip.description.extras = android.os.PersistableBundle().apply {
-            putBoolean("android.content.extra.IS_SENSITIVE", true)
-        }
-        getSystemService(android.content.ClipboardManager::class.java).setPrimaryClip(clip)
-        Toast.makeText(this, "Copied the last ${text.length / 1024} KB", Toast.LENGTH_SHORT).show()
     }
 
     /** Settings → Typing → Correction (W-13) and its Custom values (W-14). */
@@ -265,70 +338,89 @@ class SettingsActivity : AppCompatActivity() {
         val input = findViewById<android.widget.EditText>(R.id.etPersonalWord)
         val density = resources.displayMetrics.density
         fun render() {
-            val words = DictionaryManager.readPersonal(this).words
-            val open = group.visibility == View.VISIBLE
-            title.text = (if (open) "▾  " else "▸  ") + "Personal words" + if (words.isEmpty()) "" else "  ${words.size}"
-            list.removeAllViews()
-            if (!open) return
-            if (words.isEmpty()) {
-                list.addView(
-                    TextView(this).apply {
-                        text = "No words yet."
-                        setTextColor(getColor(R.color.kb_subtext))
-                        textSize = 13f
-                    }
-                )
-            }
-            for (word in words) {
-                val row = android.widget.LinearLayout(this).apply {
-                    orientation = android.widget.LinearLayout.HORIZONTAL
-                    gravity = android.view.Gravity.CENTER_VERTICAL
-                    minimumHeight = (40 * density).toInt()
-                }
-                row.addView(
-                    TextView(this).apply {
-                        text = word
-                        setTextColor(getColor(R.color.kb_text))
-                        textSize = 15f
-                    },
-                    android.widget.LinearLayout.LayoutParams(0, android.view.ViewGroup.LayoutParams.WRAP_CONTENT, 1f)
-                )
-                row.addView(
-                    Button(this, null, 0, R.style.SettingsTextButton).apply {
-                        text = "Delete"
-                        contentDescription = "Delete $word"
-                        setOnClickListener {
-                            val current = DictionaryManager.readPersonal(this@SettingsActivity)
-                            current.forget(word)
-                            DictionaryManager.writePersonal(this@SettingsActivity, current)
-                            render()
+            scope.launch {
+                val words = withContext(Dispatchers.IO) { DictionaryManager.readPersonal(this@SettingsActivity).words }
+                if (isDestroyed) return@launch
+                val open = group.visibility == View.VISIBLE
+                title.text = (if (open) "▾  " else "▸  ") + "Personal words" + if (words.isEmpty()) "" else "  ${words.size}"
+                list.removeAllViews()
+                if (!open) return@launch
+                if (words.isEmpty()) {
+                    list.addView(
+                        TextView(this@SettingsActivity).apply {
+                            text = "No words yet."
+                            setTextColor(getColor(R.color.kb_subtext))
+                            textSize = 13f
                         }
+                    )
+                }
+                for (word in words) {
+                    val row = android.widget.LinearLayout(this@SettingsActivity).apply {
+                        orientation = android.widget.LinearLayout.HORIZONTAL
+                        gravity = android.view.Gravity.CENTER_VERTICAL
+                        minimumHeight = (40 * density).toInt()
                     }
-                )
-                list.addView(row)
+                    row.addView(
+                        TextView(this@SettingsActivity).apply {
+                            text = word
+                            setTextColor(getColor(R.color.kb_text))
+                            textSize = 15f
+                        },
+                        android.widget.LinearLayout.LayoutParams(0, android.view.ViewGroup.LayoutParams.WRAP_CONTENT, 1f)
+                    )
+                    row.addView(
+                        Button(this@SettingsActivity, null, 0, R.style.SettingsTextButton).apply {
+                            text = "Delete"
+                            contentDescription = "Delete $word"
+                            setOnClickListener {
+                                scope.launch {
+                                    withContext(Dispatchers.IO) {
+                                        val current = DictionaryManager.readPersonal(this@SettingsActivity)
+                                        current.forget(word)
+                                        DictionaryManager.writePersonal(this@SettingsActivity, current)
+                                    }
+                                    if (!isDestroyed) render()
+                                }
+                            }
+                        }
+                    )
+                    list.addView(row)
+                }
             }
         }
+        val btnAdd = findViewById<Button>(R.id.btnAddPersonalWord)
         fun add() {
-            val words = DictionaryManager.readPersonal(this)
             val typed = input.text.toString().trim()
-            if (words.contains(typed)) {
-                Toast.makeText(this, "Already in the list.", Toast.LENGTH_SHORT).show()
-                return
+            btnAdd.isEnabled = false
+            scope.launch {
+                val status = withContext(Dispatchers.IO) {
+                    val words = DictionaryManager.readPersonal(this@SettingsActivity)
+                    when {
+                        words.contains(typed) -> "Already in the list."
+                        words.add(typed) == null -> "Letters only, at least two."
+                        else -> {
+                            DictionaryManager.writePersonal(this@SettingsActivity, words)
+                            null
+                        }
+                    }
+                }
+                if (isDestroyed) return@launch
+                btnAdd.isEnabled = true
+                if (status != null) {
+                    Toast.makeText(this@SettingsActivity, status, Toast.LENGTH_SHORT).show()
+                } else {
+                    input.setText("")
+                    render()
+                }
             }
-            if (words.add(typed) == null) {
-                Toast.makeText(this, "Letters only, at least two.", Toast.LENGTH_SHORT).show()
-                return
-            }
-            DictionaryManager.writePersonal(this, words)
-            input.setText("")
-            render()
         }
         title.setOnClickListener {
             group.visibility = if (group.visibility == View.VISIBLE) View.GONE else View.VISIBLE
             render()
         }
-        findViewById<Button>(R.id.btnAddPersonalWord).setOnClickListener { add() }
-        input.setOnEditorActionListener { _, _, _ ->
+        btnAdd.setOnClickListener { add() }
+        input.setOnEditorActionListener { _, _, event ->
+            if (event != null && event.action != KeyEvent.ACTION_DOWN) return@setOnEditorActionListener true
             add()
             true
         }
@@ -336,14 +428,19 @@ class SettingsActivity : AppCompatActivity() {
             AlertDialog.Builder(this)
                 .setMessage("Forget every personal word?")
                 .setPositiveButton("Clear all") { _, _ ->
-                    val words = DictionaryManager.readPersonal(this)
-                    words.clear()
-                    DictionaryManager.writePersonal(this, words)
-                    render()
+                    scope.launch {
+                        withContext(Dispatchers.IO) {
+                            val words = DictionaryManager.readPersonal(this@SettingsActivity)
+                            words.clear()
+                            DictionaryManager.writePersonal(this@SettingsActivity, words)
+                        }
+                        if (!isDestroyed) render()
+                    }
                 }
                 .setNegativeButton("Cancel", null)
                 .show()
         }
+        refreshPersonalWords = ::render
         render()
     }
 
@@ -407,17 +504,13 @@ class SettingsActivity : AppCompatActivity() {
         val current = KeyboardSize.clamp(prefs.getInt(BilingualImeService.KEY_SIZE, KeyboardSize.DEFAULT_PERCENT))
         seek.progress = sizes.indexOf(current)
         value.text = "$current%"
-        seek.setOnSeekBarChangeListener(object : android.widget.SeekBar.OnSeekBarChangeListener {
-            override fun onProgressChanged(bar: android.widget.SeekBar, progress: Int, fromUser: Boolean) {
+        seek.setOnSeekBarChangeListener(
+            onSeek { progress ->
                 val percent = sizes[progress]
                 value.text = "$percent%"
                 prefs.edit().putInt(BilingualImeService.KEY_SIZE, percent).apply()
             }
-
-            override fun onStartTrackingTouch(bar: android.widget.SeekBar) = Unit
-
-            override fun onStopTrackingTouch(bar: android.widget.SeekBar) = Unit
-        })
+        )
     }
 
     /** Release notes (K-24): a row per release, newest first; a tap opens or closes its notes. */
@@ -497,7 +590,13 @@ class SettingsActivity : AppCompatActivity() {
             edit.imeOptions = field.imeOptions
             edit.setPadding(gap + gap / 2, gap, gap + gap / 2, gap)
             edit.setOnFocusChangeListener { v, hasFocus ->
-                if (hasFocus) scroll.postDelayed({ scroll.smoothScrollTo(0, topIn(scroll, v) - gap * 4) }, 300)
+                if (hasFocus) {
+                    scroll.postDelayed({
+                        if (!isDestroyed && v.isAttachedToWindow) {
+                            scroll.smoothScrollTo(0, topIn(scroll, v) - gap * 4)
+                        }
+                    }, 300)
+                }
             }
             val params = android.widget.LinearLayout.LayoutParams(
                 android.view.ViewGroup.LayoutParams.MATCH_PARENT,

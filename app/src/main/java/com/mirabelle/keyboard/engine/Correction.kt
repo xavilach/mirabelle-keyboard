@@ -5,7 +5,7 @@ import kotlin.math.roundToInt
 /**
  * When Space may apply a correction (W-13, W-14): the best correction must beat the next one by
  * [margin] (Zipf points), and no other correction may be closer to the taps by more than [slack]
- * (key units). A larger margin or a smaller slack corrects less often.
+ * (edit units). A larger margin or a smaller slack corrects less often.
  */
 data class SpaceRule(val margin: Double, val slack: Double) {
     companion object {
@@ -22,7 +22,7 @@ data class SpaceRule(val margin: Double, val slack: Double) {
 
         /** [value] rounded to a [STEP] within 0..[max]. */
         fun snap(value: Double, max: Double): Double =
-            (value.coerceIn(0.0, max) * STEPS_PER_UNIT).roundToInt().toDouble() / STEPS_PER_UNIT
+            if (value.isNaN()) 0.0 else (value.coerceIn(0.0, max) * STEPS_PER_UNIT).roundToInt().toDouble() / STEPS_PER_UNIT
     }
 }
 

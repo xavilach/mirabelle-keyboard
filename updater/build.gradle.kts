@@ -12,8 +12,8 @@ android {
         applicationId = "com.mirabelle.updater"
         minSdk = 26
         targetSdk = 36
-        versionCode = 4
-        versionName = "1.1.0"
+        versionCode = 5
+        versionName = "1.2.0"
     }
 
     // The same personal key as the keyboard (see app/build.gradle.kts), so each build installs
@@ -40,9 +40,14 @@ android {
         debug {
             if (personalKeystore != null) signingConfig = signingConfigs.getByName("personal")
         }
-        // The APK that is released and installed: not debuggable, same key as debug builds.
+        // The APK that is released and installed: shrunk, not debuggable, same key as debug builds.
         release {
             signingConfig = signingConfigs.findByName("personal") ?: signingConfigs.getByName("debug")
+            isMinifyEnabled = true
+            proguardFiles(
+                getDefaultProguardFile("proguard-android-optimize.txt"),
+                "proguard-rules.pro"
+            )
         }
     }
 

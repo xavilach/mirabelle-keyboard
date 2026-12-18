@@ -13,7 +13,7 @@ import org.junit.Test
  *  - [Expect.CHIP]: [Case.expected] is offered in the first 4 chips (Space may do nothing).
  *  - [Expect.KEEP]: the typed word is a real word; Space must keep it.
  *
- * Add every typo the usage log shows was missed (`undo_accept`, `keep_typed`, a retype).
+ * Add a made-up typo of the same kind for each miss (`undo_accept`, `keep_typed`, a retype).
  */
 class AutocorrectCorpusTest {
 
@@ -203,6 +203,8 @@ class AutocorrectCorpusTest {
 
     /** Every case passes but the [KNOWN_MISSES]; a real word (KEEP) is never one of them. */
     private fun assertOnlyKnownMisses(lang: String, results: List<Result>, passed: Int) {
+        val keepInKnown = results.filter { it.case.expect == Expect.KEEP && it.case.typed in KNOWN_MISSES }.map { it.case.typed }
+        assertTrue("$lang corpus: KEEP cases may not be in KNOWN_MISSES: $keepInKnown", keepInKnown.isEmpty())
         val missed = results.filter { !it.ok }.map { it.case.typed }
         val unexpected = missed.filter { it !in KNOWN_MISSES }
         val fixed = results.filter { it.ok && it.case.typed in KNOWN_MISSES }.map { it.case.typed }

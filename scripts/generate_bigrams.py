@@ -21,6 +21,7 @@ import re
 import sys
 import urllib.request
 from collections import Counter, defaultdict
+from contextlib import ExitStack
 from pathlib import Path
 
 RAW_DIR = Path(__file__).resolve().parent.parent / "app" / "src" / "main" / "res" / "raw"
@@ -57,12 +58,11 @@ def sentences(lang: str, corpus: str | None):
         return
     url = TATOEBA.format(code=CODES[lang])
     print(f"downloading {url}", file=sys.stderr)
-    with urllib.request.urlopen(url, timeout=120) as r:
-        data = bz2.decompress(r.read()).decode("utf-8")
-    for line in data.splitlines():
-        parts = line.split("\t")
-        if len(parts) >= 3:
-            yield parts[2]
+    with urllib.request.urlopen(url, timeout=120) as r, bz2.open(r, mode="rt", encoding="utf-8") as stream:
+        for line in stream:
+            parts = line.rstrip("\r\n").split("\t")
+            if len(parts) >= 3:
+                yield parts[2]
 
 
 def tokens(text: str, words: set[str], lang: str):
@@ -92,37 +92,37 @@ def tokens(text: str, words: set[str], lang: str):
 def build(lang: str, corpus: str | None, holdout: Path | None) -> None:
     words = load_words(lang)
     pairs: dict[str, Counter] = defaultdict(Counter)
-    held = None
-    if holdout:
-        holdout.mkdir(parents=True, exist_ok=True)
-        held = (holdout / f"{lang}.test").open("w", encoding="utf-8")
-    for i, sentence in enumerate(sentences(lang, corpus)):
-        if held and i % HOLDOUT_EVERY == 0:
-            # Kept out of the counts, for ContextModelTest to measure on.
-            held.write(sentence.strip() + "\n")
-            continue
-        prev2, prev = None, START
-        for t in tokens(sentence, words, lang):
-            if t == ".":
-                prev2, prev = None, START
+    with ExitStack() as stack:
+        held = None
+        if holdout:
+            holdout.mkdir(parents=True, exist_ok=True)
+            held = stack.enter_context((holdout / f"{lang}.test").open("w", encoding="utf-8"))
+        for i, sentence in enumerate(sentences(lang, corpus)):
+            if held and i % HOLDOUT_EVERY == 0:
+                # Kept out of the counts, for ContextModelTest to measure on.
+                held.write(sentence.strip() + "\n")
                 continue
-            if t is None:
-                prev2, prev = None, None  # unknown word: no context until the next known one
-                continue
-            if prev is not None:
-                pairs[prev][t] += 1
-                if prev2 is not None:
-                    pairs[f"{prev2} {prev}"][t] += 1
-            prev2, prev = prev, t
+            prev2, prev = None, START
+            for t in tokens(sentence, words, lang):
+                if t == ".":
+                    prev2, prev = None, START
+                    continue
+                if t is None:
+                    prev2, prev = None, None  # unknown word: no context until the next known one
+                    continue
+                if prev is not None:
+                    pairs[prev][t] += 1
+                    if prev2 is not None:
+                        pairs[f"{prev2} {prev}"][t] += 1
+                prev2, prev = prev, t
 
-    if held:
-        held.close()
     out = RAW_DIR / f"{lang}_next.txt"
     lines = 0
+    totals = {p: sum(c.values()) for p, c in pairs.items()}
     with out.open("w", encoding="utf-8") as f:
-        for prev in sorted(pairs, key=lambda p: -sum(pairs[p].values())):
+        for prev in sorted(pairs, key=lambda p: (-totals[p], p)):
             counter = pairs[prev]
-            total = sum(counter.values())
+            total = totals[prev]
             two_words = " " in prev
             if total < (MIN_TOTAL_2 if two_words else MIN_TOTAL):
                 continue
@@ -142,7 +142,14 @@ def main() -> None:
     ap.add_argument("--corpus", action="append", default=[], help="lang=path, one sentence per line")
     ap.add_argument("--holdout", type=Path, help="write held-out sentences to DIR/{lang}.test")
     args = ap.parse_args()
-    corpora = dict(c.split("=", 1) for c in args.corpus)
+    corpora: dict[str, str] = {}
+    for item in args.corpus:
+        if "=" not in item:
+            ap.error(f"--corpus expects lang=path, got {item!r}")
+        lang_key, path = item.split("=", 1)
+        if lang_key not in CODES:
+            ap.error(f"--corpus language must be one of {sorted(CODES)}, got {lang_key!r}")
+        corpora[lang_key] = path
     for lang in ("en", "fr"):
         build(lang, corpora.get(lang), args.holdout)
 

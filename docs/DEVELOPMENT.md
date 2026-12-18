@@ -4,12 +4,12 @@
 - `app/src/main/java/com/mirabelle/keyboard/engine/`: the word engine, pure Kotlin (no Android). Everything
   testable lives here: `DeterministicPredictor`, `NextWordModel`, `Sequences`, `ContextAccents`,
   `KeyLayouts`/`KeyGeometry`, `TuningConfig`.
-- `app/src/main/java/com/mirabelle/keyboard/`: the Android side (service, settings, emoji panel, logger).
+- `app/src/main/java/com/mirabelle/keyboard/`: the Android side (service, settings, typing test, logger).
 - `app/src/test/.../engine/`: JVM tests. The corpus tests (`AutocorrectCorpusTest`,
   `AutoLanguageCorpusTest`, `ContextModelTest`) need the full dictionaries (`FullData`); with the
   seed files in the repo they are skipped, and with `MIRABELLE_FULL_DATA=1` (CI) they fail
   instead.
-- `scripts/`: dictionary and next-word builders (`uv run`), coverage check.
+- `scripts/`: dictionary and next-word builders (`uv run`), coverage/mutation/spec-trace checks and personal-words preview.
 - `docs/`: [SPEC](SPEC.md), [FEATURES](FEATURES.md), [USAGE_LOG](USAGE_LOG.md).
 
 ## Commands
@@ -52,7 +52,7 @@ and mutation tables to the run's summary page.
   rules are pinned by small tests on dictionaries made for them (`PredictorRulesTest`, `SwipeTest`).
   Survivors are listed per line in `app/build/reports/pitest/index.html`.
 A build on `main` also tags `v<version>` (the keyboard's version) and publishes a GitHub release
-with both APKs, unless that version is already released, so bump `versionName` in
+with all three APKs, unless that version is already released, so bump `versionName` in
 `app/build.gradle.kts` for each build, and in `updater/build.gradle.kts` when the updater changes:
 the updater installs whichever of the two is newer than the phone's.
 Robolectric's Android jars are cached between runs (Maven Central rate-limits their download).

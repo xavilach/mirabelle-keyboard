@@ -1,3 +1,10 @@
+# 1.35.0
+- Removed the general usage log; input is logged only while a Typing test session runs.
+- New Typing test section with Start, Pause and Stop, live highlights and 36 sentences per set.
+- Kept Share, Save, Copy and Delete for the session log; moved the latest crash to Developer.
+- Fixed autocorrect, auto-language, context accents, personal dictionary and reopen/selection bugs.
+- Hardened the updater (1.2.0) with strict HTTPS/host checks, signature checks and release shrinking.
+
 # 1.34.0
 - In French, the space before ? ! : ; and » is added when missing and never breaks the line.
 - « and » are on the second symbols page.
@@ -33,7 +40,7 @@
 - Both languages (∅) has its own layout in Settings (QWERTY until you pick another).
 
 # 1.26.0
-- Both languages: a sentence starting with On or A follows the sentences before it.
+- Both languages: a sentence starting with a shared word follows the sentences before it.
 
 # 1.25.0
 - Both languages: French typed without accents stays French and gets its accents.

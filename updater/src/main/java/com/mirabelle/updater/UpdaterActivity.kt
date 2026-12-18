@@ -4,6 +4,7 @@ import android.Manifest
 import android.app.Activity
 import android.content.Context
 import android.content.Intent
+import android.content.pm.PackageManager
 import android.net.Uri
 import android.os.Build
 import android.os.Bundle
@@ -24,6 +25,8 @@ class UpdaterActivity : Activity() {
     private val main = Handler(Looper.getMainLooper())
     private var release: Release? = null
     private lateinit var status: TextView
+    private var scheduleError: String? = null
+    private var checkGeneration = 0
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -34,7 +37,12 @@ class UpdaterActivity : Activity() {
             isChecked = prefs.getBoolean(Updater.KEY_AUTO, true)
             setOnCheckedChangeListener { _, on ->
                 prefs.edit().putBoolean(Updater.KEY_AUTO, on).apply()
-                runCatching { UpdateJob.schedule(this@UpdaterActivity) }.onFailure { status.text = it.toString() }
+                runCatching { UpdateJob.schedule(this@UpdaterActivity) }
+                    .onSuccess { scheduleError = null }
+                    .onFailure {
+                        scheduleError = it.message ?: it.javaClass.simpleName
+                        status.text = scheduleError
+                    }
             }
         }
         findViewById<Button>(R.id.checkNow).setOnClickListener { check() }
@@ -43,8 +51,13 @@ class UpdaterActivity : Activity() {
         }
         findViewById<Button>(R.id.installUpdater).setOnClickListener { install(release?.updater, packageName) }
         // A refused schedule must not keep the screen from opening: show it instead.
-        runCatching { UpdateJob.schedule(this) }.onFailure { status.text = it.toString() }
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+        runCatching { UpdateJob.schedule(this) }.onFailure {
+            scheduleError = it.message ?: it.javaClass.simpleName
+            status.text = scheduleError
+        }
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
+            checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED
+        ) {
             requestPermissions(arrayOf(Manifest.permission.POST_NOTIFICATIONS), 0)
         }
         check()
@@ -59,6 +72,7 @@ class UpdaterActivity : Activity() {
 
     override fun onPause() {
         isShown = false
+        current = WeakReference(null)
         super.onPause()
     }
 
@@ -69,13 +83,15 @@ class UpdaterActivity : Activity() {
     }
 
     private fun check() {
-        status.setText(R.string.checking)
+        val gen = ++checkGeneration
+        if (scheduleError == null) status.setText(R.string.checking)
         Thread {
-            val result = runCatching { Updater.latest() }
+            val result = runCatching { fetchLatest() }
             main.post {
+                if (isDestroyed || isFinishing || gen != checkGeneration) return@post
                 result.onSuccess {
                     release = it
-                    status.text = ""
+                    status.text = scheduleError ?: ""
                 }.onFailure { status.text = getString(R.string.check_failed, it.message ?: it.javaClass.simpleName) }
                 show()
             }
@@ -89,10 +105,14 @@ class UpdaterActivity : Activity() {
             startActivity(Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES, Uri.parse("package:${this.packageName}")))
             return
         }
+        val btn = findViewById<Button>(if (packageName == this.packageName) R.id.installUpdater else R.id.installKeyboard)
+        btn.isEnabled = false
         status.text = getString(R.string.downloading, apk.version)
         Thread {
             val result = runCatching { Updater.downloadAndInstall(applicationContext, apk, packageName) }
             main.post {
+                if (isDestroyed || isFinishing) return@post
+                btn.isEnabled = true
                 result.onFailure { status.text = getString(R.string.check_failed, it.message ?: it.javaClass.simpleName) }
             }
         }.start()
@@ -125,13 +145,19 @@ class UpdaterActivity : Activity() {
 
     companion object {
         /** True while the screen is in front: an install confirmation can be shown at once. */
+        @Volatile
+        internal var fetchLatest: () -> Release = Updater::latest
+
         @Volatile var isShown = false
+
+        @Volatile
         private var current = WeakReference<UpdaterActivity>(null)
 
         /** Shows [message] on the screen if it is open, and refreshes the versions. */
         fun report(message: String) {
             val activity = current.get() ?: return
             activity.main.post {
+                if (activity.isDestroyed || activity.isFinishing) return@post
                 activity.status.text = message
                 activity.show()
             }

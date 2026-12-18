@@ -31,16 +31,19 @@ object TestFields {
             TEXT or InputType.TYPE_TEXT_FLAG_CAP_SENTENCES,
             EditorInfo.IME_ACTION_DONE or EditorInfo.IME_FLAG_NO_PERSONALIZED_LEARNING
         ),
-        Field("Email: no suggestions, not logged", TEXT or InputType.TYPE_TEXT_VARIATION_EMAIL_ADDRESS),
-        Field("URL: no suggestions, Enter = Go", TEXT or InputType.TYPE_TEXT_VARIATION_URI, EditorInfo.IME_ACTION_GO),
+        Field("Email: @ key, no suggestions, not logged", TEXT or InputType.TYPE_TEXT_VARIATION_EMAIL_ADDRESS),
+        Field("URL: / key, no suggestions, Enter = Go", TEXT or InputType.TYPE_TEXT_VARIATION_URI, EditorInfo.IME_ACTION_GO),
         Field("Password: hidden, not logged", TEXT or InputType.TYPE_TEXT_VARIATION_PASSWORD),
         Field("Visible password: not logged", TEXT or InputType.TYPE_TEXT_VARIATION_VISIBLE_PASSWORD),
-        Field("PIN: opens on 123, hidden", NUMBER or InputType.TYPE_NUMBER_VARIATION_PASSWORD),
-        Field("Number: opens on 123", NUMBER),
-        Field("Decimal, signed: opens on 123", NUMBER or InputType.TYPE_NUMBER_FLAG_DECIMAL or InputType.TYPE_NUMBER_FLAG_SIGNED),
-        Field("Phone: opens on 123", InputType.TYPE_CLASS_PHONE),
-        Field("Date: opens on 123", DATETIME or InputType.TYPE_DATETIME_VARIATION_DATE),
-        Field("Time: opens on 123", DATETIME or InputType.TYPE_DATETIME_VARIATION_TIME),
+        Field("PIN: number pad only (0–9), hidden", NUMBER or InputType.TYPE_NUMBER_VARIATION_PASSWORD),
+        Field("Number: number pad only (0–9)", NUMBER),
+        Field(
+            "Decimal, signed: number pad only (0–9, -, .)",
+            NUMBER or InputType.TYPE_NUMBER_FLAG_DECIMAL or InputType.TYPE_NUMBER_FLAG_SIGNED
+        ),
+        Field("Phone: phone keypad only", InputType.TYPE_CLASS_PHONE),
+        Field("Date: date keypad only", DATETIME or InputType.TYPE_DATETIME_VARIATION_DATE),
+        Field("Time: time keypad only", DATETIME or InputType.TYPE_DATETIME_VARIATION_TIME),
         Field("Search: Enter = 🔍", TEXT, EditorInfo.IME_ACTION_SEARCH),
         Field("Send: Enter = Send", TEXT or InputType.TYPE_TEXT_FLAG_CAP_SENTENCES, EditorInfo.IME_ACTION_SEND),
         Field("Next: Enter = ⇥ (next field)", TEXT, EditorInfo.IME_ACTION_NEXT)

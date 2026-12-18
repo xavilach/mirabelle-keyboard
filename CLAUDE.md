@@ -50,8 +50,9 @@ English/French Android keyboard with deterministic autocorrect. Target device: P
   (opening on `123`); there Shift cycles `123` → `#+=` → emoji and shows the next page's name
   (`KeyLayouts.toggleAlternate`, `nextAlternate`). The emoji page is a key page of common text
   faces and the most used emoji (`KeyLayouts.EMOJI`).
-  Number, phone and date fields open on `123`; other fields on the page last used in a text
-  field (`KeyLayouts.pageForField`).
+  Number, PIN, phone and date/time fields show only a dedicated keypad (`KeypadKind`, `KeyLayouts.keypad`);
+  email and URL fields put `@` or `/` in place of `,` on the bottom row on the letter page (`KeyLayouts.bottomLeftKey`);
+  text fields open on the page last used in a text field.
 - The mirabelle key held opens Settings; there is no menu on the keyboard. While a typing test
   session is running in its field the mirabelle key is gold-tinted (`kb_log_key`); nothing else marks it.
 - Space shows `◂ EN ▸` / `◂ FR ▸` (`◂ ▸` for both), or `␣ ›word` when it will

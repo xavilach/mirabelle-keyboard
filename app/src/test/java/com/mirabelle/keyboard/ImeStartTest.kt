@@ -11,6 +11,7 @@ import android.view.inputmethod.EditorInfo
 import android.widget.TextView
 import com.mirabelle.keyboard.engine.KeypadKind
 import java.util.concurrent.TimeUnit
+import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
@@ -21,6 +22,7 @@ import org.robolectric.Robolectric
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.RuntimeEnvironment
 import org.robolectric.Shadows
+import org.robolectric.android.controller.ServiceController
 import org.robolectric.annotation.Config
 import org.robolectric.shadows.ShadowLooper
 
@@ -28,10 +30,21 @@ import org.robolectric.shadows.ShadowLooper
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [34])
 class ImeStartTest {
+    private val controllers = ArrayList<ServiceController<BilingualImeService>>()
+
+    private fun createService(): BilingualImeService =
+        Robolectric.buildService(BilingualImeService::class.java).create().also { controllers += it }.get()
+
+    @After
+    fun tearDown() {
+        controllers.forEach { it.destroy() }
+        controllers.clear()
+    }
+
     @Test
     fun inputViewInflatesAndStarts() {
         // Spec: K-1
-        val service = Robolectric.buildService(BilingualImeService::class.java).create().get()
+        val service = createService()
         val view = service.onCreateInputView()
         assertNotNull(view)
         val info = EditorInfo().apply {
@@ -50,7 +63,7 @@ class ImeStartTest {
     @Test
     fun inputViewWrapsItsContent() {
         // Spec: K-3
-        val service = Robolectric.buildService(BilingualImeService::class.java).create().get()
+        val service = createService()
         val view = service.onCreateInputView()
         val density = service.resources.displayMetrics.density
         val window = (2000 * density).toInt()
@@ -66,7 +79,7 @@ class ImeStartTest {
     @Test
     fun pageStaysInNextField() {
         // Spec: K-5
-        val service = Robolectric.buildService(BilingualImeService::class.java).create().get()
+        val service = createService()
         val view = service.onCreateInputView()
         val info = EditorInfo().apply {
             inputType = InputType.TYPE_CLASS_TEXT
@@ -89,7 +102,7 @@ class ImeStartTest {
     @Test
     fun aNumberFieldOpensOnDigitsThenTheTextPageComesBack() {
         // Spec: K-5
-        val service = Robolectric.buildService(BilingualImeService::class.java).create().get()
+        val service = createService()
         val view = service.onCreateInputView()
         val text = EditorInfo().apply {
             inputType = InputType.TYPE_CLASS_TEXT
@@ -143,7 +156,7 @@ class ImeStartTest {
         },
         setup: (android.content.SharedPreferences.Editor) -> Unit = {}
     ): Pair<BilingualImeService, View> {
-        val service = Robolectric.buildService(BilingualImeService::class.java).create().get()
+        val service = createService()
         service.getSharedPreferences(UsageLogger.PREFS, android.content.Context.MODE_PRIVATE).edit().also(setup).commit()
         val view = service.onCreateInputView()
         service.onStartInput(info, false)
@@ -401,7 +414,7 @@ class ImeStartTest {
             inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_PASSWORD
             packageName = "com.example"
         }
-        val service = Robolectric.buildService(BilingualImeService::class.java).create().get()
+        val service = createService()
         val view = service.onCreateInputView()
         var lastAction = -1
         val editable = Editable.Factory.getInstance().newEditable("")

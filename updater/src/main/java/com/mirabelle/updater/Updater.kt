@@ -1,7 +1,5 @@
 package com.mirabelle.updater
 
-import android.app.NotificationChannel
-import android.app.NotificationManager
 import android.app.PendingIntent
 import android.content.Context
 import android.content.Intent
@@ -23,9 +21,6 @@ import javax.net.ssl.HttpsURLConnection
  * holds (D-1, D-4). Network calls block: call them off the main thread.
  */
 object Updater {
-    const val PREFS = "updater"
-    const val KEY_AUTO = "auto_update"
-    const val CHANNEL = "updates"
     private const val TIMEOUT_MS = 20_000
     private const val MAX_REDIRECTS = 5
     private const val MAX_JSON_BYTES = 1024L * 1024L
@@ -112,9 +107,6 @@ object Updater {
         val installer = context.packageManager.packageInstaller
         val params = PackageInstaller.SessionParams(PackageInstaller.SessionParams.MODE_FULL_INSTALL)
         params.setAppPackageName(packageName)
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
-            params.setRequireUserAction(PackageInstaller.SessionParams.USER_ACTION_NOT_REQUIRED)
-        }
         val id = installer.createSession(params)
         try {
             installer.openSession(id).use { session ->
@@ -132,34 +124,6 @@ object Updater {
         } catch (t: Throwable) {
             runCatching { installer.abandonSession(id) }
             throw t
-        }
-    }
-
-    /**
-     * Checks and installs what is newer; when both are newer, installs the keyboard first and
-     * leaves the updater for the next check so self-update never kills the keyboard's callback.
-     */
-    fun updateAll(context: Context): String {
-        val release = latest()
-        val keyboard = Releases.newer(release.keyboard, installedVersion(context, Releases.KEYBOARD_PACKAGE))
-        if (keyboard != null) {
-            downloadAndInstall(context, keyboard, Releases.KEYBOARD_PACKAGE)
-            return context.getString(R.string.installing, keyboard.version)
-        }
-        val updater = Releases.newer(release.updater, installedVersion(context, context.packageName))
-        if (updater != null) {
-            downloadAndInstall(context, updater, context.packageName)
-            return context.getString(R.string.installing_updater, updater.version)
-        }
-        return context.getString(R.string.up_to_date)
-    }
-
-    fun ensureChannel(context: Context) {
-        val manager = context.getSystemService(NotificationManager::class.java)
-        if (manager.getNotificationChannel(CHANNEL) == null) {
-            manager.createNotificationChannel(
-                NotificationChannel(CHANNEL, context.getString(R.string.channel_name), NotificationManager.IMPORTANCE_DEFAULT)
-            )
         }
     }
 

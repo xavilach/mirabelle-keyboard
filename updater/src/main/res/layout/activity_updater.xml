@@ -61,22 +61,6 @@
                 android:visibility="gone" />
         </LinearLayout>
 
-        <LinearLayout style="@style/Card">
-
-            <Switch
-                android:id="@+id/autoUpdate"
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:minHeight="44dp"
-                android:text="@string/auto_update"
-                android:textColor="@color/kb_text"
-                android:textSize="17sp" />
-
-            <TextView
-                style="@style/CardText"
-                android:text="@string/auto_update_hint" />
-        </LinearLayout>
-
         <Button
             android:id="@+id/checkNow"
             style="@style/ActionButton"

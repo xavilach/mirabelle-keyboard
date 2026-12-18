@@ -1,3 +1,6 @@
+# 1.36.1
+- Updater (1.2.1): manual updates only, removing background jobs and extra permissions.
+
 # 1.36.0
 - PIN, number, phone and date/time fields show dedicated keypads only.
 - Email and URL fields show @ and / on the bottom row.

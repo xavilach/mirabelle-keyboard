@@ -1,8 +1,5 @@
 package com.mirabelle.updater
 
-import android.app.Notification
-import android.app.NotificationManager
-import android.app.PendingIntent
 import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
@@ -10,8 +7,8 @@ import android.content.pm.PackageInstaller
 import android.os.Build
 
 /**
- * The package installer's answer (D-4): when Android wants a confirmation, it is shown at once
- * if the updater's screen is open, otherwise a notification asks for it.
+ * The package installer's answer (D-4): shows Android's confirmation screen when needed and
+ * reports the result on [UpdaterActivity].
  */
 class InstallReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent) {
@@ -21,12 +18,8 @@ class InstallReceiver : BroadcastReceiver() {
             PackageInstaller.STATUS_PENDING_USER_ACTION -> {
                 val confirm = confirmation(intent) ?: return
                 confirm.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-                if (UpdaterActivity.isShown) {
-                    runCatching { context.startActivity(confirm) }.onFailure {
-                        notify(context, name, context.getString(R.string.confirm_title), context.getString(R.string.confirm_text), confirm)
-                    }
-                } else {
-                    notify(context, name, context.getString(R.string.confirm_title), context.getString(R.string.confirm_text), confirm)
+                runCatching { context.startActivity(confirm) }.onFailure {
+                    UpdaterActivity.report(context.getString(R.string.confirm_failed))
                 }
             }
             PackageInstaller.STATUS_SUCCESS -> {
@@ -47,28 +40,5 @@ class InstallReceiver : BroadcastReceiver() {
     } else {
         @Suppress("DEPRECATION")
         intent.getParcelableExtra(Intent.EXTRA_INTENT)
-    }
-
-    companion object {
-        /** Posts a notification keyed by [packageName]; tapping it opens [target]. */
-        fun notify(context: Context, packageName: String?, title: String, text: String, target: Intent) {
-            Updater.ensureChannel(context)
-            val id = if (packageName == context.packageName) 2 else 1
-            val tap = PendingIntent.getActivity(
-                context,
-                id,
-                target,
-                PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
-            )
-            val notification = Notification.Builder(context, Updater.CHANNEL)
-                .setSmallIcon(R.drawable.ic_notification)
-                .setContentTitle(title)
-                .setContentText(text)
-                .setContentIntent(tap)
-                .setAutoCancel(true)
-                .build()
-            val manager = context.getSystemService(NotificationManager::class.java)
-            if (manager.areNotificationsEnabled()) manager.notify(id, notification)
-        }
     }
 }

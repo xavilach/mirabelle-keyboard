@@ -90,9 +90,9 @@ A separate app, `Mirabelle updater` (`updater/`, `com.mirabelle.updater`). It is
 | Feature | Behaviour | Code |
 |---|---|---|
 | Release check | Reads this repository's latest GitHub release: `mirabelle-<version>.apk` is the keyboard, `mirabelle-updater-<version>.apk` the updater. Offers one when it is newer than the installed one, or not installed. | `Releases.kt`, `Updater.latest()`, `Releases.notes()` |
-| Screen | Installed and latest versions of both, Install buttons, the latest release's notes, Check now, the automatic-updates switch. | `UpdaterActivity.kt`, `activity_updater.xml` |
-| Install | Downloads the APK and hands it to Android's package installer, without a confirmation where Android allows it; otherwise Android's confirmation shows (or a notification asks for it). | `Updater.downloadAndInstall()`, `InstallReceiver.kt` |
-| Automatic updates | On by default: every 12 hours, with a network, installs a newer keyboard, then a newer updater. | `UpdateJob.kt` |
+| Screen | Installed and latest versions of both, Install buttons, the latest release's notes, Check now. | `UpdaterActivity.kt`, `activity_updater.xml` |
+| Install | Manual only: downloads the APK and hands it to Android's package installer, which asks for confirmation. | `Updater.downloadAndInstall()`, `InstallReceiver.kt` |
+| Permissions | `INTERNET` and `REQUEST_INSTALL_PACKAGES` only; no background jobs or silent updates. | `AndroidManifest.xml` |
 
 ## How the engine ranks words
 

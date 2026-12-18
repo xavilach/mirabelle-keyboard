@@ -35,6 +35,7 @@ import com.mirabelle.keyboard.engine.KeyPage
 import com.mirabelle.keyboard.engine.KeyTint
 import com.mirabelle.keyboard.engine.KeyTouch
 import com.mirabelle.keyboard.engine.KeyboardSize
+import com.mirabelle.keyboard.engine.KeypadKind
 import com.mirabelle.keyboard.engine.Language
 import com.mirabelle.keyboard.engine.LanguageRow
 import com.mirabelle.keyboard.engine.LetterLayout
@@ -76,8 +77,12 @@ class BilingualImeService : InputMethodService() {
     private lateinit var letterArea: SwipeFrameLayout
     private var fullKeyPage = KeyPage.LETTERS
 
-    /** The field is a number, phone or date field: it opens on `123` (K-5). */
-    private var numericField = false
+    /** Dedicated numeric/phone/date keypad when the field asks for one, else null for the full keyboard (K-25). */
+    private var keypadKind: KeypadKind? = null
+    private var renderedKeypad: KeypadKind? = null
+
+    /** Bottom-row key to the left of Space on the letter page (`@` email, `/` URL, else `,`) (K-25). */
+    private var fieldBottomLeftKey = ","
 
     /** The page last used in a text field, where the next text field opens (K-5). */
     private var textPage = KeyPage.LETTERS
@@ -166,7 +171,11 @@ class BilingualImeService : InputMethodService() {
     private var fieldId = 0L
 
     private lateinit var rootView: View
+    private lateinit var qwertyContainer: View
+    private lateinit var numberPadContainer: LinearLayout
+    private var numberPadEnterButton: KeyButton? = null
     private lateinit var btnSymbols: KeyButton
+    private lateinit var btnComma: Button
     private lateinit var btnSpace: Button
     private lateinit var btnEnter: KeyButton
     private lateinit var suggestionContainer: LinearLayout
@@ -213,7 +222,12 @@ class BilingualImeService : InputMethodService() {
             insets
         }
 
+        qwertyContainer = rootView.findViewById(R.id.qwertyContainer)
+        numberPadContainer = rootView.findViewById(R.id.numberPadContainer)
+        renderedKeypad = null
+        numberPadEnterButton = null
         btnSymbols = rootView.findViewById(R.id.btnSymbols)
+        btnComma = rootView.findViewById(R.id.btnComma)
         btnSpace = rootView.findViewById(R.id.btnSpace)
         btnEnter = rootView.findViewById(R.id.btnEnter)
         btnEnter.hintColor = getColor(R.color.kb_on_accent)
@@ -237,13 +251,14 @@ class BilingualImeService : InputMethodService() {
         attachEnter(btnEnter)
         // Comma and period act when pressed, like letters: a thumb that slides off before
         // lifting does not lose the press.
-        onPress(rootView.findViewById(R.id.btnComma)) { v -> tap(v); commitPunctuation(",") }
+        onPress(btnComma) { v -> tap(v); commitPunctuation(KeyLayouts.bottomLeftKey(fullKeyPage, fieldBottomLeftKey)) }
         onPress(rootView.findViewById(R.id.btnPeriod)) { v -> tap(v); commitPunctuation(".") }
 
         updateSymbolsKey()
 
         updateLangLabel()
-        renderQwertyRows()
+        updateKeyboardMode()
+        if (keypadKind != null) renderNumberPad() else renderQwertyRows()
         // A held letter's accent row is drawn over the keys (K-6).
         val frame = android.widget.FrameLayout(this)
         frame.addView(
@@ -269,13 +284,15 @@ class BilingualImeService : InputMethodService() {
         resetComposingState()
 
         val policy = FieldPolicy.of(packageName, info)
-        // A new field opens on 123 if it takes numbers, else on the last text page (K-5);
-        // a restart of the same field keeps the page shown.
+        // A text field opens on the last text page (K-5); a keypad field leaves that page intact (K-25).
         if (!restarting) {
-            if (!numericField) textPage = fullKeyPage
-            numericField = policy.numeric
-            fullKeyPage = KeyLayouts.pageForField(numericField, textPage)
+            if (keypadKind == null) textPage = fullKeyPage
+            keypadKind = policy.keypad
+            if (keypadKind == null) fullKeyPage = textPage
+        } else {
+            keypadKind = policy.keypad
         }
+        fieldBottomLeftKey = policy.bottomLeftKey
         isSensitiveField = policy.isSensitive
         suppressSuggestions = policy.suppressSuggestions
         val incognito = policy.incognito
@@ -320,10 +337,17 @@ class BilingualImeService : InputMethodService() {
         updateAutoCaps(render = false)
         if (::btnSymbols.isInitialized) {
             updateSymbolsKey()
-            btnEnter.text = enterLabel(info)
+            val actionLabel = enterLabel(info)
+            btnEnter.text = actionLabel
             updateLangLabel()
-            renderQwertyRows()
-            refreshShiftViews()
+            updateKeyboardMode()
+            if (keypadKind != null) {
+                renderNumberPad()
+                numberPadEnterButton?.text = actionLabel
+            } else {
+                renderQwertyRows()
+                refreshShiftViews()
+            }
             clearSuggestions()
             // Opening or reopening the keyboard with the cursor after, inside or selecting a word
             // restores suggestions (W-7), even when EditorInfo omits initialSelStart/End.
@@ -526,11 +550,150 @@ class BilingualImeService : InputMethodService() {
     /** The body's height from the size and number-row settings; fixed while typing (K-3). */
     private fun applyBodyHeight() {
         val body = rootView.findViewById<View>(R.id.keyboardBody) ?: return
-        val height = KeyboardSize.bodyHeight(resources.getDimension(R.dimen.kb_body_height), sizePercent, numberRow).toInt()
+        val height = KeyboardSize.bodyHeight(
+            resources.getDimension(R.dimen.kb_body_height),
+            sizePercent,
+            numberRow && keypadKind == null
+        ).toInt()
         if (body.layoutParams.height != height) {
             body.layoutParams.height = height
             body.requestLayout()
         }
+    }
+
+    /** Shows only the dedicated keypad for number/phone/date fields (K-25), else the full keyboard. */
+    private fun updateKeyboardMode() {
+        val showPad = keypadKind != null
+        qwertyContainer.visibility = if (showPad) View.GONE else View.VISIBLE
+        numberPadContainer.visibility = if (showPad) View.VISIBLE else View.GONE
+        if (showPad) {
+            coordinateTracker.clear()
+            letterButtons.clear()
+            keyAlternates.clear()
+            shiftButton = null
+            keyTints = emptyMap()
+        }
+    }
+
+    /** Builds the dedicated keypad (K-25) when its kind changes. */
+    @SuppressLint("ClickableViewAccessibility")
+    private fun renderNumberPad() {
+        val kind = keypadKind ?: return
+        if (kind == renderedKeypad && numberPadContainer.childCount > 0) return
+        renderedKeypad = kind
+        val pad = KeyLayouts.keypad(kind)
+        numberPadContainer.removeAllViews()
+        numberPadEnterButton = null
+
+        val grid = LinearLayout(this).apply {
+            layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.MATCH_PARENT, 3f)
+            orientation = LinearLayout.VERTICAL
+        }
+        for (keys in pad.rows) {
+            val rowLayout = LinearLayout(this).apply {
+                layoutParams = LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, 0, 1f)
+                orientation = LinearLayout.HORIZONTAL
+                gravity = android.view.Gravity.CENTER
+            }
+            val weights = KeyLayouts.numberPadWeights(keys)
+            keys.forEachIndexed { i, rawKey ->
+                rowLayout.addView(
+                    buildNumberPadKey(rawKey, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.MATCH_PARENT, weights[i]))
+                )
+            }
+            grid.addView(rowLayout)
+        }
+        numberPadContainer.addView(grid)
+
+        if (pad.sideKeys.isNotEmpty()) {
+            val side = LinearLayout(this).apply {
+                layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.MATCH_PARENT, 1f)
+                orientation = LinearLayout.VERTICAL
+            }
+            for (rawKey in pad.sideKeys) {
+                side.addView(
+                    buildNumberPadKey(rawKey, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, 0, 1f))
+                )
+            }
+            numberPadContainer.addView(side)
+        }
+    }
+
+    @SuppressLint("ClickableViewAccessibility")
+    private fun buildNumberPadKey(rawKey: String, params: LinearLayout.LayoutParams): KeyButton {
+        val btn = KeyButton(this, null, 0, R.style.QwertyKey).apply {
+            insetX = KEY_GAP_X
+            insetY = KEY_GAP_Y
+            layoutParams = params
+        }
+        when (rawKey) {
+            "⌫" -> {
+                btn.background = insetKey(getDrawable(R.drawable.key_mod_bg)!!)
+                btn.text = rawKey
+                btn.textSize = 26f
+                attachNumberPadBackspace(btn)
+            }
+            "↵" -> {
+                btn.background = insetKey(getDrawable(R.drawable.key_enter_bg)!!)
+                btn.setTextColor(getColor(R.color.kb_on_accent))
+                btn.textSize = 18f
+                btn.setTypeface(Typeface.DEFAULT, Typeface.BOLD)
+                btn.text = rawKey
+                numberPadEnterButton = btn
+                attachNumberPadEnter(btn)
+            }
+            else -> {
+                val bgRes = if (rawKey[0].isDigit()) R.drawable.key_bg else R.drawable.key_mod_bg
+                btn.background = insetKey(getDrawable(bgRes)!!)
+                btn.text = rawKey
+                btn.textSize = if (rawKey[0].isDigit()) 26f else 24f
+                btn.setOnTouchListener { view, event ->
+                    when (event.actionMasked) {
+                        MotionEvent.ACTION_DOWN -> {
+                            view.isPressed = true
+                            tap(view)
+                            commitNumberPadChar(if (rawKey == "␣") " " else rawKey)
+                        }
+                        MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> view.isPressed = false
+                    }
+                    true
+                }
+            }
+        }
+        return btn
+    }
+
+    private fun commitNumberPadChar(ch: String) {
+        spaceJustTyped = false
+        chipSpaceText = null
+        lastAutoAccept = null
+        currentInputConnection?.commitText(ch, 1)
+    }
+
+    private fun attachNumberPadBackspace(btn: Button) {
+        KeyboardGestures.attachBackspace(
+            btn = btn,
+            density = resources.displayMetrics.density,
+            stepDp = BACKSPACE_SWIPE_STEP_DP,
+            onTap = ::tap,
+            onDown = ::startBackspaceRepeat,
+            onStopRepeat = ::stopBackspaceRepeat,
+            onSwipeStart = { null },
+            onSwipeSelect = {},
+            onSwipeEnd = {}
+        )
+    }
+
+    private fun attachNumberPadEnter(btn: Button) {
+        KeyboardGestures.attachEnter(
+            btn = btn,
+            handler = longPressHandler,
+            onTap = ::tap,
+            onHoldStart = { false },
+            onMove = { _, _, _ -> },
+            onHoldEnd = {},
+            onReleaseTap = ::handleEnter
+        )
     }
 
     /** The digits above the letters, on the letter page only (K-20). */
@@ -748,6 +911,7 @@ class BilingualImeService : InputMethodService() {
         val layoutRows = if (fullKeyPage == KeyPage.LETTERS) letterLayout() else KeyLayouts.symbolRows(fullKeyPage)
         val rowViews = listOf(row1, row2, row3)
         renderNumberRow()
+        if (::btnComma.isInitialized) btnComma.text = KeyLayouts.bottomLeftKey(fullKeyPage, fieldBottomLeftKey)
         coordinateTracker.clear()
         letterButtons.clear()
         keyAlternates.clear()
@@ -918,7 +1082,7 @@ class BilingualImeService : InputMethodService() {
 
     /** Keeps the visible shift indicators in sync. */
     private fun refreshShiftViews() {
-        if (!::row1.isInitialized) return
+        if (!::row1.isInitialized || keypadKind != null) return
         val shift = shiftButton
         if (fullKeyPage != KeyPage.LETTERS || shift == null || letterButtons.isEmpty()) {
             renderQwertyRows()
@@ -1317,7 +1481,7 @@ class BilingualImeService : InputMethodService() {
         override fun run() {
             if (!repeating) return
             repeatCount++
-            if (repeatCount <= TuningConfig.BACKSPACE_LETTER_REPEATS) {
+            if (keypadKind != null || repeatCount <= TuningConfig.BACKSPACE_LETTER_REPEATS) {
                 handleBackspace()
                 repeatHandler.postDelayed(this, TuningConfig.BACKSPACE_LETTER_INTERVAL_MS)
             } else {
@@ -1573,6 +1737,7 @@ class BilingualImeService : InputMethodService() {
 
     /** The mirabelle key: letters ↔ the alternate pages (Shift cycles those, K-5). */
     private fun toggleSymbols() {
+        if (keypadKind != null) return
         commitActiveComposing("symbols")
         fullKeyPage = KeyLayouts.toggleAlternate(fullKeyPage)
         clearSuggestions()
@@ -2007,7 +2172,8 @@ class BilingualImeService : InputMethodService() {
         fullKeyPage = KeyPage.LETTERS
         clearSuggestions()
         updateLangLabel()
-        renderQwertyRows()
+        updateKeyboardMode()
+        if (keypadKind != null) renderNumberPad() else renderQwertyRows()
     }
 
     // --- The strip's chips ---

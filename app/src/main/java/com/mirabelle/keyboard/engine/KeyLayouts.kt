@@ -6,6 +6,18 @@ enum class KeyPage { LETTERS, SYMBOLS_123, SYMBOLS_MORE, EMOJI }
 /** A letter layout; Settings picks one per language (K-19). */
 enum class LetterLayout { QWERTY, AZERTY, BEPO }
 
+/**
+ * Dedicated keypad shown in place of the full keyboard when a field expects only numbers,
+ * a phone number, a date or a time (K-25).
+ */
+enum class KeypadKind { DIGITS, SIGNED, DECIMAL, SIGNED_DECIMAL, PHONE, DATE, TIME, DATETIME }
+
+/**
+ * Layout of a dedicated numeric keypad (K-25): [rows] holds the 4-row digit grid on the left,
+ * and [sideKeys] holds the right-column keys (empty for the 3×4 digits-only pad).
+ */
+data class NumberPad(val rows: List<List<String>>, val sideKeys: List<String>)
+
 object KeyLayouts {
 
     val QWERTY = listOf(
@@ -72,9 +84,6 @@ object KeyLayouts {
         listOf("⇧", "😉", "🙂", "😢", "😎", "👌", "🔥", "✨", "⌫")
     )
 
-    /** The page a field opens on: `123` for a number, phone or date field, else [textPage], the page last used in a text field (K-5). */
-    fun pageForField(numeric: Boolean, textPage: KeyPage): KeyPage = if (numeric) KeyPage.SYMBOLS_123 else textPage
-
     /** The symbols key: letters ↔ the alternate pages (which open on 123). */
     fun toggleAlternate(page: KeyPage): KeyPage = if (page == KeyPage.LETTERS) KeyPage.SYMBOLS_123 else KeyPage.LETTERS
 
@@ -103,6 +112,32 @@ object KeyLayouts {
     }
 
     val NUMBER_ROW = listOf("1", "2", "3", "4", "5", "6", "7", "8", "9", "0")
+
+    private val DIGIT_GRID = listOf(
+        listOf("1", "2", "3"),
+        listOf("4", "5", "6"),
+        listOf("7", "8", "9")
+    )
+
+    /** Dedicated keypad layout for each [KeypadKind] (K-25). */
+    fun keypad(kind: KeypadKind): NumberPad = when (kind) {
+        KeypadKind.DIGITS -> NumberPad(DIGIT_GRID + listOf(listOf("⌫", "0", "↵")), emptyList())
+        KeypadKind.SIGNED -> NumberPad(DIGIT_GRID + listOf(listOf("-", "0")), listOf("⌫", "↵"))
+        KeypadKind.DECIMAL -> NumberPad(DIGIT_GRID + listOf(listOf("0", ".")), listOf("⌫", "↵"))
+        KeypadKind.SIGNED_DECIMAL -> NumberPad(DIGIT_GRID + listOf(listOf("-", "0", ".")), listOf("⌫", "↵"))
+        KeypadKind.PHONE -> NumberPad(DIGIT_GRID + listOf(listOf("*", "0", "#")), listOf("+", "-", "⌫", "↵"))
+        KeypadKind.DATE -> NumberPad(DIGIT_GRID + listOf(listOf("-", "0", "/")), listOf("⌫", "↵"))
+        KeypadKind.TIME -> NumberPad(DIGIT_GRID + listOf(listOf("0", ":")), listOf("⌫", "↵"))
+        KeypadKind.DATETIME -> NumberPad(DIGIT_GRID + listOf(listOf("-", "0", "␣")), listOf("/", ":", "⌫", "↵"))
+    }
+
+    /** Key weights of a [NumberPad] row: `0` fills the spare slot when a row has two keys. */
+    fun numberPadWeights(row: List<String>): List<Float> =
+        row.map { if (row.size == 2 && it == "0") 2f else 1f }
+
+    /** Bottom-row key to the left of Space: `@` in email and `/` in URL fields on letters, else `,` (K-5, K-25). */
+    fun bottomLeftKey(page: KeyPage, fieldKey: String): String =
+        if (page == KeyPage.LETTERS) fieldKey else ","
 
     /**
      * Long-press accents, French only (shown as small hints on the key). Only letters French

@@ -1,3 +1,7 @@
+# 1.36.0
+- PIN, number, phone and date/time fields show dedicated keypads only.
+- Email and URL fields show @ and / on the bottom row.
+
 # 1.35.0
 - Removed the general usage log; input is logged only while a Typing test session runs.
 - New Typing test section with Start, Pause and Stop, live highlights and 36 sentences per set.

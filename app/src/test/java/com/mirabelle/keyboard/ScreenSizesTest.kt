@@ -89,6 +89,57 @@ class ScreenSizesTest {
         }
     }
 
+    @Test
+    fun numberPadFitsEveryPhone() {
+        // Spec: K-17, K-25
+        val variants = listOf(
+            "pin" to (InputType.TYPE_CLASS_NUMBER or InputType.TYPE_NUMBER_VARIATION_PASSWORD),
+            "decimal" to (InputType.TYPE_CLASS_NUMBER or InputType.TYPE_NUMBER_FLAG_DECIMAL or InputType.TYPE_NUMBER_FLAG_SIGNED),
+            "phone" to InputType.TYPE_CLASS_PHONE
+        )
+        for (screen in screens) {
+            for ((tag, type) in variants) {
+                RuntimeEnvironment.setQualifiers(screen.qualifiers)
+                val service = Robolectric.buildService(BilingualImeService::class.java).create().get()
+                val view = service.onCreateInputView()
+                val info = EditorInfo().apply {
+                    inputType = type
+                    imeOptions = EditorInfo.IME_ACTION_DONE
+                    packageName = "com.example"
+                }
+                service.onStartInput(info, false)
+                service.onStartInputView(info, false)
+                val density = service.resources.displayMetrics.density
+                val w = (screen.widthDp * density).toInt()
+                val h = (screen.heightDp * density).toInt()
+                view.measure(
+                    View.MeasureSpec.makeMeasureSpec(w, View.MeasureSpec.EXACTLY),
+                    View.MeasureSpec.makeMeasureSpec(h, View.MeasureSpec.AT_MOST)
+                )
+                view.layout(0, 0, view.measuredWidth, view.measuredHeight)
+
+                val share = view.measuredHeight.toFloat() / h
+                val most = if (screen.landscape) 0.62f else 0.5f
+                assertTrue("${screen.name} $tag: keyboard is ${(share * 100).toInt()}% of the screen", share <= most)
+                val lowest = if (screen.landscape) 32f else 34f
+                val pad = view.findViewById<ViewGroup>(R.id.numberPadContainer)
+                fun checkKeys(group: ViewGroup) {
+                    for (i in 0 until group.childCount) {
+                        val child = group.getChildAt(i)
+                        if (child is ViewGroup) {
+                            checkKeys(child)
+                        } else {
+                            assertTrue("${screen.name} $tag: key ${child.width / density} dp wide", child.width / density >= 28f)
+                            assertTrue("${screen.name} $tag: key ${child.height / density} dp tall", child.height / density >= lowest)
+                        }
+                    }
+                }
+                checkKeys(pad)
+                save(view, "${screen.name}-$tag")
+            }
+        }
+    }
+
     /** Draws [view]; saves it as [name].png, or only draws it when [name] is null. */
     private fun save(view: View, name: String?) {
         val bitmap = Bitmap.createBitmap(view.width, view.height, Bitmap.Config.ARGB_8888)

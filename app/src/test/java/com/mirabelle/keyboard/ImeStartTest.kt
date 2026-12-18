@@ -1,12 +1,15 @@
 package com.mirabelle.keyboard
 
 import android.os.SystemClock
+import android.text.Editable
 import android.text.InputType
 import android.view.MotionEvent
 import android.view.View
 import android.view.ViewGroup
+import android.view.inputmethod.BaseInputConnection
 import android.view.inputmethod.EditorInfo
 import android.widget.TextView
+import com.mirabelle.keyboard.engine.KeypadKind
 import java.util.concurrent.TimeUnit
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -105,13 +108,21 @@ class ImeStartTest {
         open(text)
         val letter = firstKey(view)
         open(number)
-        assertEquals("1", firstKey(view))
+        assertEquals(View.GONE, view.findViewById<View>(R.id.qwertyContainer).visibility)
+        assertEquals(View.VISIBLE, view.findViewById<View>(R.id.numberPadContainer).visibility)
         open(text)
+        assertEquals(View.VISIBLE, view.findViewById<View>(R.id.qwertyContainer).visibility)
+        assertEquals(View.GONE, view.findViewById<View>(R.id.numberPadContainer).visibility)
         assertEquals(letter, firstKey(view))
         open(EditorInfo().apply { inputType = InputType.TYPE_CLASS_PHONE })
-        assertEquals("1", firstKey(view))
+        assertEquals(View.GONE, view.findViewById<View>(R.id.qwertyContainer).visibility)
+        assertEquals(View.VISIBLE, view.findViewById<View>(R.id.numberPadContainer).visibility)
         open(EditorInfo().apply { inputType = InputType.TYPE_CLASS_DATETIME })
-        assertEquals("1", firstKey(view))
+        assertEquals(View.GONE, view.findViewById<View>(R.id.qwertyContainer).visibility)
+        assertEquals(View.VISIBLE, view.findViewById<View>(R.id.numberPadContainer).visibility)
+        open(text)
+        assertEquals(View.VISIBLE, view.findViewById<View>(R.id.qwertyContainer).visibility)
+        assertEquals(letter, firstKey(view))
     }
 
     private fun bodyHeight(view: View): Int {
@@ -291,6 +302,259 @@ class ImeStartTest {
         val at = IntArray(2)
         key.getLocationInWindow(at)
         assertFalse(area.canSwipe(at[0] + key.width / 2f, at[1] + key.height / 2f))
+    }
+
+    @Test
+    fun fieldPolicyAdaptsToEachFieldKind() {
+        // Spec: K-25
+        fun policyOf(type: Int) = FieldPolicy.of("com.example", EditorInfo().apply { inputType = type })
+
+        val pin = policyOf(InputType.TYPE_CLASS_NUMBER or InputType.TYPE_NUMBER_VARIATION_PASSWORD)
+        assertEquals(KeypadKind.DIGITS, pin.keypad)
+        assertTrue(pin.isSensitive)
+        assertTrue(pin.suppressSuggestions)
+
+        assertEquals(KeypadKind.DIGITS, policyOf(InputType.TYPE_CLASS_NUMBER).keypad)
+        assertEquals(KeypadKind.SIGNED, policyOf(InputType.TYPE_CLASS_NUMBER or InputType.TYPE_NUMBER_FLAG_SIGNED).keypad)
+        assertEquals(KeypadKind.DECIMAL, policyOf(InputType.TYPE_CLASS_NUMBER or InputType.TYPE_NUMBER_FLAG_DECIMAL).keypad)
+        assertEquals(
+            KeypadKind.SIGNED_DECIMAL,
+            policyOf(InputType.TYPE_CLASS_NUMBER or InputType.TYPE_NUMBER_FLAG_DECIMAL or InputType.TYPE_NUMBER_FLAG_SIGNED).keypad
+        )
+        assertEquals(
+            KeypadKind.DIGITS,
+            policyOf(InputType.TYPE_CLASS_NUMBER or InputType.TYPE_NUMBER_VARIATION_PASSWORD or InputType.TYPE_NUMBER_FLAG_DECIMAL).keypad
+        )
+        assertEquals(KeypadKind.PHONE, policyOf(InputType.TYPE_CLASS_PHONE).keypad)
+        assertEquals(KeypadKind.DATE, policyOf(InputType.TYPE_CLASS_DATETIME or InputType.TYPE_DATETIME_VARIATION_DATE).keypad)
+        assertEquals(KeypadKind.TIME, policyOf(InputType.TYPE_CLASS_DATETIME or InputType.TYPE_DATETIME_VARIATION_TIME).keypad)
+        assertEquals(KeypadKind.DATETIME, policyOf(InputType.TYPE_CLASS_DATETIME).keypad)
+
+        val email = policyOf(InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_EMAIL_ADDRESS)
+        assertEquals(null, email.keypad)
+        assertEquals("@", email.bottomLeftKey)
+        assertTrue(email.isSensitive)
+
+        val webEmail = policyOf(InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_WEB_EMAIL_ADDRESS)
+        assertEquals("@", webEmail.bottomLeftKey)
+
+        val url = policyOf(InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_URI)
+        assertEquals(null, url.keypad)
+        assertEquals("/", url.bottomLeftKey)
+        assertTrue(url.isSensitive)
+
+        val text = policyOf(InputType.TYPE_CLASS_TEXT)
+        assertEquals(null, text.keypad)
+        assertEquals(",", text.bottomLeftKey)
+
+        val password = policyOf(InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_PASSWORD)
+        assertEquals(null, password.keypad)
+        assertEquals(",", password.bottomLeftKey)
+    }
+
+    @Test
+    fun keyboardAdaptsToFieldTypesAndTypesExpectedCharacters() {
+        // Spec: K-25, K-5
+        val pinInfo = EditorInfo().apply {
+            inputType = InputType.TYPE_CLASS_NUMBER or InputType.TYPE_NUMBER_VARIATION_PASSWORD
+            imeOptions = EditorInfo.IME_ACTION_DONE
+            packageName = "com.example"
+        }
+        val decimalSignedInfo = EditorInfo().apply {
+            inputType = InputType.TYPE_CLASS_NUMBER or InputType.TYPE_NUMBER_FLAG_DECIMAL or InputType.TYPE_NUMBER_FLAG_SIGNED
+            imeOptions = EditorInfo.IME_ACTION_DONE
+            packageName = "com.example"
+        }
+        val phoneInfo = EditorInfo().apply {
+            inputType = InputType.TYPE_CLASS_PHONE
+            imeOptions = EditorInfo.IME_ACTION_DONE
+            packageName = "com.example"
+        }
+        val dateInfo = EditorInfo().apply {
+            inputType = InputType.TYPE_CLASS_DATETIME or InputType.TYPE_DATETIME_VARIATION_DATE
+            imeOptions = EditorInfo.IME_ACTION_DONE
+            packageName = "com.example"
+        }
+        val timeInfo = EditorInfo().apply {
+            inputType = InputType.TYPE_CLASS_DATETIME or InputType.TYPE_DATETIME_VARIATION_TIME
+            imeOptions = EditorInfo.IME_ACTION_DONE
+            packageName = "com.example"
+        }
+        val dateTimeInfo = EditorInfo().apply {
+            inputType = InputType.TYPE_CLASS_DATETIME
+            imeOptions = EditorInfo.IME_ACTION_DONE
+            packageName = "com.example"
+        }
+        val emailInfo = EditorInfo().apply {
+            inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_EMAIL_ADDRESS
+            packageName = "com.example"
+        }
+        val urlInfo = EditorInfo().apply {
+            inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_URI
+            packageName = "com.example"
+        }
+        val textInfo = EditorInfo().apply {
+            inputType = InputType.TYPE_CLASS_TEXT
+            packageName = "com.example"
+        }
+        val passwordInfo = EditorInfo().apply {
+            inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_PASSWORD
+            packageName = "com.example"
+        }
+        val service = Robolectric.buildService(BilingualImeService::class.java).create().get()
+        val view = service.onCreateInputView()
+        var lastAction = -1
+        val editable = Editable.Factory.getInstance().newEditable("")
+        val ic = object : BaseInputConnection(view, true) {
+            override fun getEditable(): Editable = editable
+            override fun performEditorAction(editorAction: Int): Boolean {
+                lastAction = editorAction
+                return true
+            }
+        }
+        val im = service.onCreateInputMethodInterface()
+        fun open(info: EditorInfo) {
+            service.onFinishInputView(true)
+            service.onFinishInput()
+            im.startInput(ic, info)
+            service.onStartInputView(info, false)
+        }
+        fun allKeys(group: ViewGroup): List<TextView> {
+            val out = ArrayList<TextView>()
+            fun walk(v: View) {
+                if (v is TextView) {
+                    out += v
+                } else if (v is ViewGroup) {
+                    for (i in 0 until v.childCount) walk(v.getChildAt(i))
+                }
+            }
+            walk(group)
+            return out
+        }
+        fun tapView(target: View) {
+            val t = SystemClock.uptimeMillis()
+            target.dispatchTouchEvent(MotionEvent.obtain(t, t, MotionEvent.ACTION_DOWN, 1f, 1f, 0))
+            target.dispatchTouchEvent(MotionEvent.obtain(t, t + 40, MotionEvent.ACTION_UP, 1f, 1f, 0))
+        }
+
+        open(textInfo)
+        val letter = firstKey(view)
+        val padContainer = view.findViewById<ViewGroup>(R.id.numberPadContainer)
+        val btnComma = view.findViewById<TextView>(R.id.btnComma)
+        assertEquals(View.VISIBLE, view.findViewById<View>(R.id.qwertyContainer).visibility)
+        assertEquals(View.GONE, padContainer.visibility)
+        assertEquals(",", btnComma.text.toString())
+
+        // PIN field: 3x4 digits-only pad, Enter shows Done with no language hint.
+        open(pinInfo)
+        assertEquals(View.GONE, view.findViewById<View>(R.id.qwertyContainer).visibility)
+        assertEquals(View.VISIBLE, padContainer.visibility)
+        val pinKeys = allKeys(padContainer)
+        assertEquals(listOf("1", "2", "3", "4", "5", "6", "7", "8", "9", "⌫", "0", "✔"), pinKeys.map { it.text.toString() })
+        assertEquals("", (pinKeys.last() as KeyButton).cornerHint)
+
+        tapView(pinKeys.first { it.text == "1" })
+        tapView(pinKeys.first { it.text == "5" })
+        tapView(pinKeys.first { it.text == "0" })
+        assertEquals("150", editable.toString())
+        tapView(pinKeys.first { it.text == "⌫" })
+        assertEquals("15", editable.toString())
+        tapView(pinKeys.last())
+        assertEquals(EditorInfo.IME_ACTION_DONE, lastAction)
+
+        // Signed + decimal number field: includes '-' and '.', plus side Backspace and Enter.
+        editable.clear()
+        open(decimalSignedInfo)
+        val decKeys = allKeys(padContainer)
+        assertEquals(
+            listOf("1", "2", "3", "4", "5", "6", "7", "8", "9", "-", "0", ".", "⌫", "✔"),
+            decKeys.map { it.text.toString() }
+        )
+        tapView(decKeys.first { it.text == "-" })
+        tapView(decKeys.first { it.text == "4" })
+        tapView(decKeys.first { it.text == "." })
+        tapView(decKeys.first { it.text == "2" })
+        assertEquals("-4.2", editable.toString())
+
+        // Phone field: 4x4 dialpad with *, #, +, -.
+        editable.clear()
+        open(phoneInfo)
+        val phoneKeys = allKeys(padContainer)
+        assertEquals(
+            listOf("1", "2", "3", "4", "5", "6", "7", "8", "9", "*", "0", "#", "+", "-", "⌫", "✔"),
+            phoneKeys.map { it.text.toString() }
+        )
+        tapView(phoneKeys.first { it.text == "+" })
+        tapView(phoneKeys.first { it.text == "3" })
+        tapView(phoneKeys.first { it.text == "3" })
+        assertEquals("+33", editable.toString())
+
+        // Date, time and date-time fields.
+        open(dateInfo)
+        assertEquals(
+            listOf("1", "2", "3", "4", "5", "6", "7", "8", "9", "-", "0", "/", "⌫", "✔"),
+            allKeys(padContainer).map { it.text.toString() }
+        )
+        open(timeInfo)
+        assertEquals(
+            listOf("1", "2", "3", "4", "5", "6", "7", "8", "9", "0", ":", "⌫", "✔"),
+            allKeys(padContainer).map { it.text.toString() }
+        )
+        editable.clear()
+        open(dateTimeInfo)
+        val dtKeys = allKeys(padContainer)
+        tapView(dtKeys.first { it.text == "9" })
+        tapView(dtKeys.first { it.text == "␣" })
+        tapView(dtKeys.first { it.text == "5" })
+        assertEquals("9 5", editable.toString())
+
+        // Email field puts '@' on the bottom row on letters, and restores ',' on alternate pages.
+        editable.clear()
+        open(emailInfo)
+        assertEquals(View.VISIBLE, view.findViewById<View>(R.id.qwertyContainer).visibility)
+        assertEquals(View.GONE, padContainer.visibility)
+        assertEquals("@", btnComma.text.toString())
+        tapView(btnComma)
+        assertEquals("@", editable.toString())
+        tapView(view.findViewById(R.id.btnSymbols))
+        assertEquals(",", btnComma.text.toString())
+        tapView(view.findViewById(R.id.btnSymbols))
+        assertEquals("@", btnComma.text.toString())
+
+        // URL field puts '/' on the bottom row on letters.
+        editable.clear()
+        open(urlInfo)
+        assertEquals("/", btnComma.text.toString())
+        tapView(btnComma)
+        assertEquals("/", editable.toString())
+
+        // Text password field keeps the full keyboard with ','.
+        open(passwordInfo)
+        assertEquals(View.VISIBLE, view.findViewById<View>(R.id.qwertyContainer).visibility)
+        assertEquals(View.GONE, padContainer.visibility)
+        assertEquals(",", btnComma.text.toString())
+        assertEquals(letter, firstKey(view))
+
+        // Leaving a keypad back to a text field restores the text page used before.
+        open(pinInfo)
+        assertEquals(View.VISIBLE, padContainer.visibility)
+        open(textInfo)
+        assertEquals(View.VISIBLE, view.findViewById<View>(R.id.qwertyContainer).visibility)
+        assertEquals(View.GONE, padContainer.visibility)
+        assertEquals(",", btnComma.text.toString())
+        assertEquals(letter, firstKey(view))
+    }
+
+    @Test
+    fun numberPadDoesNotAddNumberRowHeight() {
+        // Spec: K-25, K-20
+        val pinInfo = EditorInfo().apply {
+            inputType = InputType.TYPE_CLASS_NUMBER or InputType.TYPE_NUMBER_VARIATION_PASSWORD
+            packageName = "com.example"
+        }
+        val (_, plainText) = started { it.putBoolean(BilingualImeService.KEY_NUMBER_ROW, false) }
+        val (_, pinWithNumberRow) = started(info = pinInfo) { it.putBoolean(BilingualImeService.KEY_NUMBER_ROW, true) }
+        assertEquals(bodyHeight(plainText).toFloat(), bodyHeight(pinWithNumberRow).toFloat(), 2f)
     }
 
     private fun spaceText(view: View): String = view.findViewById<TextView>(R.id.btnSpace).text.toString()

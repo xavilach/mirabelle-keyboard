@@ -13,6 +13,16 @@
         android:layout_height="@dimen/kb_body_height">
 
         <include layout="@layout/layout_qwerty_azerty" />
+
+        <!-- Dedicated keypad (K-25): shown alone in number, phone and date/time fields. -->
+        <LinearLayout
+            android:id="@+id/numberPadContainer"
+            android:layout_width="match_parent"
+            android:layout_height="match_parent"
+            android:orientation="horizontal"
+            android:paddingHorizontal="3dp"
+            android:paddingTop="4dp"
+            android:visibility="gone" />
     </FrameLayout>
 
     <View

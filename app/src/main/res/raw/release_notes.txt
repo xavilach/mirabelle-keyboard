@@ -1,3 +1,6 @@
+# 1.36.2
+- Updater (1.2.2): unshrunk release build without archive signature inspection for Play Protect.
+
 # 1.36.1
 - Updater (1.2.1): manual updates only, removing background jobs and extra permissions.
 

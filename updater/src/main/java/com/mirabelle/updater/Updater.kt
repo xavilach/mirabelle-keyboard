@@ -13,7 +13,6 @@ import java.io.OutputStream
 import java.net.HttpURLConnection
 import java.net.URI
 import java.net.URL
-import java.security.MessageDigest
 import javax.net.ssl.HttpsURLConnection
 
 /**
@@ -52,7 +51,7 @@ object Updater {
         }
     }
 
-    /** Downloads [apk], verifies its signing certificate matches this updater, and installs it. */
+    /** Downloads [apk] from an allowed GitHub release URL and hands it to Android's package installer. */
     fun downloadAndInstall(context: Context, apk: Apk, packageName: String) {
         check(Releases.isAllowedAssetUrl(apk.url)) { "Refused download URL" }
         synchronized(installLock) {
@@ -69,38 +68,11 @@ object Updater {
                 } finally {
                     connection.disconnect()
                 }
-                check(matchesOwnSignature(context, file)) { "APK signature does not match updater" }
                 install(context, file, packageName)
             } finally {
                 file.delete()
             }
         }
-    }
-
-    private fun matchesOwnSignature(context: Context, apkFile: File): Boolean {
-        val pm = context.packageManager
-        val own = signerDigests(pm, context.packageName, isArchive = false)
-        if (own.isEmpty()) return false
-        val incoming = signerDigests(pm, apkFile.path, isArchive = true)
-        return incoming.isNotEmpty() && incoming.any { it in own }
-    }
-
-    @Suppress("DEPRECATION")
-    private fun signerDigests(pm: PackageManager, target: String, isArchive: Boolean): Set<String> {
-        val flags = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
-            PackageManager.GET_SIGNING_CERTIFICATES
-        } else {
-            PackageManager.GET_SIGNATURES
-        }
-        val info = if (isArchive) pm.getPackageArchiveInfo(target, flags) else pm.getPackageInfo(target, flags)
-        info ?: return emptySet()
-        val signatures = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
-            info.signingInfo?.apkContentsSigners
-        } else {
-            info.signatures
-        } ?: return emptySet()
-        val md = MessageDigest.getInstance("SHA-256")
-        return signatures.map { sig -> md.digest(sig.toByteArray()).joinToString("") { "%02x".format(it) } }.toSet()
     }
 
     private fun install(context: Context, file: File, packageName: String) {

@@ -366,6 +366,30 @@ class ImeStartTest {
     }
 
     @Test
+    fun rawTypeNullFieldsSuppressSuggestionsAndLearning() {
+        // Spec: P-5
+        val raw = FieldPolicy.of("com.example", EditorInfo().apply { inputType = InputType.TYPE_NULL })
+        assertTrue(raw.noSuggestions)
+        assertTrue(raw.suppressSuggestions)
+        assertEquals(null, raw.keypad)
+
+        val missing = FieldPolicy.of("com.example", null)
+        assertTrue(missing.noSuggestions)
+        assertTrue(missing.suppressSuggestions)
+
+        val plain = FieldPolicy.of("com.example", EditorInfo().apply { inputType = InputType.TYPE_CLASS_TEXT })
+        assertFalse(plain.noSuggestions)
+        assertFalse(plain.suppressSuggestions)
+
+        val flagged = FieldPolicy.of(
+            "com.example",
+            EditorInfo().apply { inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS }
+        )
+        assertTrue(flagged.noSuggestions)
+        assertTrue(flagged.suppressSuggestions)
+    }
+
+    @Test
     fun keyboardAdaptsToFieldTypesAndTypesExpectedCharacters() {
         // Spec: K-25, K-5
         val pinInfo = EditorInfo().apply {

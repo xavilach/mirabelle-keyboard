@@ -62,8 +62,8 @@ data class FieldPolicy(
                 inputClass == InputType.TYPE_CLASS_PHONE ||
                 (inputClass == InputType.TYPE_CLASS_TEXT && variation in SENSITIVE_TEXT_VARIATIONS)
             val incognito = ((info?.imeOptions ?: 0) and EditorInfo.IME_FLAG_NO_PERSONALIZED_LEARNING) != 0
-            val noSuggestions = inputClass == InputType.TYPE_CLASS_TEXT &&
-                (inputType and InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS) != 0
+            val noSuggestions = inputClass == InputType.TYPE_NULL ||
+                (inputClass == InputType.TYPE_CLASS_TEXT && (inputType and InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS) != 0)
             val isTypingGame = UsageLogger.isTypingGameField(packageName, info)
             return FieldPolicy(isSensitive, keypad, bottomLeftKey, incognito, noSuggestions, isTypingGame)
         }

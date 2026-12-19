@@ -28,6 +28,20 @@ class OfflineTest {
     }
 
     @Test
+    fun theKeyboardDisablesAndroidBackup() {
+        // Spec: P-1
+        val manifest = main().resolve("AndroidManifest.xml").readText()
+        assertTrue(
+            "expected android:allowBackup=\"false\" in AndroidManifest.xml",
+            Regex("""<application\b[^>]*android:allowBackup="false"""").containsMatchIn(manifest)
+        )
+        assertFalse(
+            "unexpected android:allowBackup=\"true\" in AndroidManifest.xml",
+            manifest.contains("""android:allowBackup="true"""")
+        )
+    }
+
+    @Test
     fun theKeyboardHasNoNetworkCode() {
         // Spec: P-1
         val network = Regex(

@@ -149,4 +149,52 @@ class UsageLoggerTest {
         assertTrue(crashFile.readLines().count { it.isNotBlank() } <= 100)
         assertTrue(UsageLogger.lastCrash(app)!!.contains("RuntimeException"))
     }
+
+    @Test
+    fun clearExportCacheRemovesLeftoverExportsAndRunsOnStartup() {
+        // Spec: P-2
+        val logger = UsageLogger(app)
+        logger.beginField(allowed = true)
+        UsageLogger.setRecording(true)
+        logger.log("during_game")
+
+        val export = UsageLogger.buildExport(app)
+        assertTrue(export.exists())
+
+        UsageLogger.clearExportCache(app)
+        UsageLogger.flush()
+        assertFalse(export.exists())
+        assertTrue(UsageLogger.totalBytes(app) > 0L)
+
+        val startupExport = UsageLogger.buildExport(app)
+        assertTrue(startupExport.exists())
+        app.onCreate()
+        UsageLogger.flush()
+        assertFalse(startupExport.exists())
+        assertTrue(UsageLogger.totalBytes(app) > 0L)
+    }
+
+    @Test
+    fun fileOperationsSerializeBehindQueuedWrites() {
+        // Spec: P-2, P-8
+        val logger = UsageLogger(app)
+        logger.beginField(allowed = true)
+        UsageLogger.setRecording(true)
+
+        for (i in 0 until 50) logger.log("evt_$i")
+
+        // Reads serialize on the writer executor without needing an explicit flush.
+        assertTrue(UsageLogger.totalBytes(app) > 0L)
+        val exported = UsageLogger.buildExport(app).readText()
+        assertTrue(exported.contains("\"evt_0\""))
+        assertTrue(exported.contains("\"evt_49\""))
+        assertTrue(UsageLogger.tail(app, 200).contains("\"evt_49\""))
+
+        for (i in 0 until 20) logger.log("after_tail_$i")
+        UsageLogger.deleteAll(app)
+        UsageLogger.flush()
+
+        assertTrue(UsageLogger.totalBytes(app) == 0L)
+        assertTrue(UsageLogger.tail(app, 200).isEmpty())
+    }
 }

@@ -108,11 +108,11 @@ English, French or both, picked on Enter's row; a layout for each; with both, a 
 
 | ID | Requirement | Check |
 |---|---|---|
-| P-1 | The keyboard has no `INTERNET` permission and no network code, no telemetry. The only thing learnt on the phone is the personal dictionary (W-16 to W-19), which stays on the phone. Only the separate updater app (D-1) goes online. | U, R |
+| P-1 | The keyboard has no `INTERNET` permission and no network code, no telemetry, and disables Android backup (`android:allowBackup="false"`). The only thing learnt on the phone is the personal dictionary (W-16 to W-19), which stays on the phone. Only the separate updater app (D-1) goes online. | U, R |
 | P-2 | No general usage log: input is logged only inside the typing test field while a typing test session is running (K-23), never in any other field or app. Stored in the app's no-backup folder on the phone only; Share, Save, Copy and Delete are always available in Settings → Typing test. A running logged session shows as a gold-tinted mirabelle key (K-4). Clipboard, emoji and autofill content are never logged. | U, P |
 | P-3 | Password-manager inline autofill (Bitwarden) keeps working. | P |
 | P-4 | Dark theme only, one accent colour (gold). | R |
-| P-5 | Password, email, URL, number and phone fields: no suggestions, no swipe, no log. Incognito fields: no log. | P |
+| P-5 | Password, email, URL, number and phone fields: no suggestions, no swipe, no log. Raw (`TYPE_NULL`) fields: no suggestions, no swipe, no learning. Incognito fields: no log. | U, P |
 | P-6 | No clipboard history: the keyboard never reads the clipboard (Settings may copy the usage log to it). | U, R |
 | P-7 | A crash is recorded in `crash.jsonl` in the app's no-backup folder (exception types and code lines only, no messages) and the newest shows in Settings → Developer. | U, P |
 | P-8 | Logging is off by default, kept in memory only (never persisted across app restarts), turns on only when a typing test session starts, and stops immediately on Pause, Stop, leaving Settings or restarting the app. | U |

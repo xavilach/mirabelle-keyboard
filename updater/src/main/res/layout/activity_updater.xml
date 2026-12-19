@@ -34,7 +34,7 @@
                 style="@style/CardText" />
 
             <Button
-                android:id="@+id/installKeyboard"
+                android:id="@+id/downloadKeyboard"
                 style="@style/ActionButton"
                 android:visibility="gone" />
 
@@ -56,7 +56,7 @@
                 style="@style/CardText" />
 
             <Button
-                android:id="@+id/installUpdater"
+                android:id="@+id/downloadUpdater"
                 style="@style/ActionButton"
                 android:visibility="gone" />
         </LinearLayout>

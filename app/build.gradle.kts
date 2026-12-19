@@ -10,8 +10,8 @@ android {
         applicationId = "com.mirabelle.keyboard"
         minSdk = 26
         targetSdk = 36
-        versionCode = 53
-        versionName = "1.36.2"
+        versionCode = 54
+        versionName = "1.36.3"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
@@ -50,7 +50,7 @@ android {
             enableUnitTestCoverage = true
         }
         release {
-            // The APK the updater installs: shrunk, not debuggable. Signed like debug builds
+            // The APK the updater offers: shrunk, not debuggable. Signed like debug builds
             // (the personal key, else the debug key) so either installs over the other.
             signingConfig = signingConfigs.findByName("personal") ?: signingConfigs.getByName("debug")
             isMinifyEnabled = true

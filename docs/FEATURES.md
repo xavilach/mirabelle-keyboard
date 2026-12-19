@@ -81,7 +81,7 @@ What the keyboard does and where the code is. Paths are under
 | Test fields | Settings → Developer: one field per kind the keyboard treats differently (capitals, multi-line, no suggestions, incognito, email, URL, passwords, PIN, numbers, phone, date, time, Enter actions), each saying what the keyboard should do there. | `TestFields.kt`, `addTestFields()` |
 | Typing test | Settings → Typing test: continuous mini-game with three diversified sets (English, Français, EN+FR), Start/Pause/Stop controls, live match highlighting and auto-advance only when the typed text matches the target. Share, save, copy or delete the session log. | `TypingTest.kt`, `UsageLogger.kt` |
 | Logging & crashes | No general usage log. Input is logged in the no-backup folder only while a typing test session is running in its field, never persisted across restarts. A crash is recorded in `crash.jsonl` in the no-backup folder (types and code lines only) and shown in Settings → Developer. | `UsageLogger.kt`, `docs/USAGE_LOG.md` |
-| Builds | CI builds dictionaries, runs checks and tests (coverage and mutation score of the engine), and uploads the keyboard's release build `mirabelle-<version>.apk` (shrunk, not debuggable), the updater's release build `mirabelle-updater-<version>.apk` (not debuggable, unshrunk) and the keyboard's debug build `mirabelle-<version>-debug.apk`; a build on `main` releases all three. The updater installs only the release builds. | `.github/workflows/build-apk.yml`, `scripts/check_coverage.py`, `scripts/check_mutation.py` |
+| Builds | CI builds dictionaries, runs checks and tests (coverage and mutation score of the engine), and uploads the keyboard's release build `mirabelle-<version>.apk` (shrunk, not debuggable), the updater's release build `mirabelle-updater-<version>.apk` (not debuggable, unshrunk) and the keyboard's debug build `mirabelle-<version>-debug.apk`; a build on `main` releases all three. The updater offers only the release builds. | `.github/workflows/build-apk.yml`, `scripts/check_coverage.py`, `scripts/check_mutation.py` |
 
 ## Updater
 
@@ -90,9 +90,9 @@ A separate app, `Mirabelle updater` (`updater/`, `com.mirabelle.updater`). It is
 | Feature | Behaviour | Code |
 |---|---|---|
 | Release check | Reads this repository's latest GitHub release: `mirabelle-<version>.apk` is the keyboard, `mirabelle-updater-<version>.apk` the updater. Offers one when it is newer than the installed one, or not installed. | `Releases.kt`, `Updater.latest()`, `Releases.notes()` |
-| Screen | Installed and latest versions of both, Install buttons, the latest release's notes, Check now. | `UpdaterActivity.kt`, `activity_updater.xml` |
-| Install | Manual only: downloads the APK and hands it to Android's package installer, which asks for confirmation. | `Updater.downloadAndInstall()`, `InstallReceiver.kt` |
-| Permissions | `INTERNET` and `REQUEST_INSTALL_PACKAGES` only; no background jobs or silent updates. | `AndroidManifest.xml` |
+| Screen | Installed and latest versions of both, Download buttons, the latest release's notes, Check now. | `UpdaterActivity.kt`, `activity_updater.xml` |
+| Download | Manual and browser-assisted: validates the canonical HTTPS GitHub release asset URL and opens it in the system browser via `ACTION_VIEW` for the user to download and install. | `UpdaterActivity.kt`, `Releases.isAllowedAssetUrl()` |
+| Permissions | `INTERNET` only; no `REQUEST_INSTALL_PACKAGES`, broadcast receivers, background jobs or silent updates. | `AndroidManifest.xml` |
 
 ## How the engine ranks words
 

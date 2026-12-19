@@ -119,7 +119,8 @@ English/French Android keyboard with deterministic autocorrect. Target device: P
 ## Privacy and platform
 - The keyboard has no `INTERNET` permission, no telemetry. The separate updater app (`updater/`,
   `com.mirabelle.updater`) is the only part online: it reads this repo's latest GitHub release and
-  installs `mirabelle-<version>.apk` / `mirabelle-updater-<version>.apk` when newer, nothing else.
+  opens the validated release APK URL for `mirabelle-<version>.apk` / `mirabelle-updater-<version>.apk`
+  in the system browser when newer, nothing else.
 - A crash is recorded in `crash.jsonl` in `noBackupFilesDir` (exception types and code lines only,
   no messages); Settings → Developer shows the newest.
 - Typing-test log on the phone only (in `noBackupFilesDir`, excluded from Android backups);

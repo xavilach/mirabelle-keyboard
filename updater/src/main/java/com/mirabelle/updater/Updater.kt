@@ -1,31 +1,22 @@
 package com.mirabelle.updater
 
-import android.app.PendingIntent
 import android.content.Context
-import android.content.Intent
-import android.content.pm.PackageInstaller
 import android.content.pm.PackageManager
-import android.os.Build
 import java.io.ByteArrayOutputStream
-import java.io.File
 import java.io.InputStream
 import java.io.OutputStream
 import java.net.HttpURLConnection
 import java.net.URI
-import java.net.URL
 import javax.net.ssl.HttpsURLConnection
 
 /**
- * Checks this repository's latest GitHub release and installs the keyboard or updater APK it
- * holds (D-1, D-4). Network calls block: call them off the main thread.
+ * Checks this repository's latest GitHub release (D-1). Network calls block: call them off the
+ * main thread.
  */
 object Updater {
     private const val TIMEOUT_MS = 20_000
     private const val MAX_REDIRECTS = 5
     private const val MAX_JSON_BYTES = 1024L * 1024L
-    private const val MAX_APK_BYTES = 100L * 1024L * 1024L
-
-    private val installLock = Any()
 
     /** The installed version of [packageName], or null when it is not installed. */
     fun installedVersion(context: Context, packageName: String): String? = try {
@@ -51,54 +42,6 @@ object Updater {
         }
     }
 
-    /** Downloads [apk] from an allowed GitHub release URL and hands it to Android's package installer. */
-    fun downloadAndInstall(context: Context, apk: Apk, packageName: String) {
-        check(Releases.isAllowedAssetUrl(apk.url)) { "Refused download URL" }
-        synchronized(installLock) {
-            val file = File.createTempFile("update-$packageName-", ".apk", context.cacheDir)
-            try {
-                val connection = openFollowing(apk.url, Releases::isAllowedDownloadUrl)
-                try {
-                    check(connection.responseCode == HttpURLConnection.HTTP_OK) { "Download answered ${connection.responseCode}" }
-                    val length = connection.contentLengthLong
-                    check(length <= MAX_APK_BYTES) { "APK too large ($length bytes)" }
-                    connection.inputStream.use { input ->
-                        file.outputStream().use { out -> copyBounded(input, out, MAX_APK_BYTES) }
-                    }
-                } finally {
-                    connection.disconnect()
-                }
-                install(context, file, packageName)
-            } finally {
-                file.delete()
-            }
-        }
-    }
-
-    private fun install(context: Context, file: File, packageName: String) {
-        val installer = context.packageManager.packageInstaller
-        val params = PackageInstaller.SessionParams(PackageInstaller.SessionParams.MODE_FULL_INSTALL)
-        params.setAppPackageName(packageName)
-        val id = installer.createSession(params)
-        try {
-            installer.openSession(id).use { session ->
-                file.inputStream().use { input ->
-                    session.openWrite(packageName, 0, file.length()).use { out ->
-                        input.copyTo(out)
-                        session.fsync(out)
-                    }
-                }
-                val result = Intent(context, InstallReceiver::class.java).setPackage(context.packageName)
-                val flags = PendingIntent.FLAG_UPDATE_CURRENT or
-                    (if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) PendingIntent.FLAG_MUTABLE else 0)
-                session.commit(PendingIntent.getBroadcast(context, id, result, flags).intentSender)
-            }
-        } catch (t: Throwable) {
-            runCatching { installer.abandonSession(id) }
-            throw t
-        }
-    }
-
     private fun copyBounded(input: InputStream, output: OutputStream, maxBytes: Long) {
         val buf = ByteArray(16 * 1024)
         var total = 0L
@@ -116,16 +59,16 @@ object Updater {
         allow: (String) -> Boolean,
         configure: HttpsURLConnection.() -> Unit = {}
     ): HttpsURLConnection {
-        var current = initialUrl
+        var current = URI(initialUrl)
         for (hop in 0..MAX_REDIRECTS) {
-            check(allow(current)) { "Refused URL host or scheme" }
+            check(allow(current.toString())) { "Refused URL host or scheme" }
             val connection = open(current).apply(configure)
             val code = connection.responseCode
             if (code in setOf(301, 302, 303, 307, 308)) {
                 val location = connection.getHeaderField("Location")
                 connection.disconnect()
                 check(!location.isNullOrBlank()) { "Redirect missing Location" }
-                current = URI(current).resolve(location).toString()
+                current = current.resolve(location)
                 continue
             }
             return connection
@@ -133,8 +76,8 @@ object Updater {
         error("Too many redirects")
     }
 
-    private fun open(url: String): HttpsURLConnection {
-        val conn = URL(url).openConnection()
+    private fun open(uri: URI): HttpsURLConnection {
+        val conn = uri.toURL().openConnection()
         check(conn is HttpsURLConnection) { "HTTPS required" }
         return conn.apply {
             connectTimeout = TIMEOUT_MS

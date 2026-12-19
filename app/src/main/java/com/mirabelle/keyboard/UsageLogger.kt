@@ -7,7 +7,9 @@ import java.io.RandomAccessFile
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
+import java.util.concurrent.Callable
 import java.util.concurrent.CopyOnWriteArrayList
+import java.util.concurrent.ExecutionException
 import java.util.concurrent.Executors
 import org.json.JSONArray
 import org.json.JSONObject
@@ -120,7 +122,23 @@ class UsageLogger(context: Context) {
             writer.submit {}.get()
         }
 
+        private fun <T> runOnWriter(block: () -> T): T = try {
+            writer.submit(Callable { block() }).get()
+        } catch (e: ExecutionException) {
+            throw e.cause ?: e
+        }
+
         fun logDir(context: Context): File = File(context.noBackupFilesDir, "usage_log")
+
+        private fun exportDir(context: Context): File = File(context.cacheDir, "export")
+
+        /** Deletes leftover cached export files asynchronously on the log executor. */
+        fun clearExportCache(context: Context) {
+            val dir = exportDir(context)
+            writer.execute {
+                runCatching { dir.listFiles()?.forEach { it.delete() } }
+            }
+        }
 
         fun crashFile(context: Context): File = File(context.noBackupFilesDir, "crash.jsonl")
 
@@ -166,27 +184,38 @@ class UsageLogger(context: Context) {
             }
         }
 
-        fun totalBytes(context: Context): Long =
-            logDir(context).listFiles()?.sumOf { it.length() } ?: 0L
+        fun totalBytes(context: Context): Long {
+            val dir = logDir(context)
+            return runOnWriter { dir.listFiles()?.sumOf { it.length() } ?: 0L }
+        }
 
         /** Deletes all typing-test logs, any legacy log folder and cached exports; keeps crashes. */
         fun deleteAll(context: Context) {
-            logDir(context).listFiles()?.forEach { it.delete() }
-            File(context.filesDir, "usage_log").deleteRecursively()
-            File(context.cacheDir, "export").listFiles()?.forEach { it.delete() }
+            val dir = logDir(context)
+            val legacy = File(context.filesDir, "usage_log")
+            val exports = exportDir(context)
+            runOnWriter {
+                dir.listFiles()?.forEach { it.delete() }
+                legacy.deleteRecursively()
+                exports.listFiles()?.forEach { it.delete() }
+            }
         }
 
         /** Concatenates all day files into one export file and returns it. */
         fun buildExport(context: Context): File {
-            val outDir = File(context.cacheDir, "export").apply { mkdirs() }
-            outDir.listFiles()?.forEach { it.delete() }
-            val out = File(outDir, exportName())
-            out.bufferedWriter().use { w ->
-                logDir(context).listFiles()?.sortedBy { it.name }?.forEach { f ->
-                    f.bufferedReader().useLines { lines -> lines.forEach { w.write(it); w.newLine() } }
+            val dir = logDir(context)
+            val outDir = exportDir(context)
+            return runOnWriter {
+                outDir.mkdirs()
+                outDir.listFiles()?.forEach { it.delete() }
+                val out = File(outDir, exportName())
+                out.bufferedWriter().use { w ->
+                    dir.listFiles()?.sortedBy { it.name }?.forEach { f ->
+                        f.bufferedReader().useLines { lines -> lines.forEach { w.write(it); w.newLine() } }
+                    }
                 }
+                out
             }
-            return out
         }
 
         /** Export file name: plain .txt (one JSON object per line), which more apps accept than .jsonl. */
@@ -196,19 +225,22 @@ class UsageLogger(context: Context) {
         /** The newest whole lines of the log, at most [maxChars] characters (reads from the end). */
         fun tail(context: Context, maxChars: Int): String {
             if (maxChars <= 0) return ""
-            val lines = ArrayDeque<String>()
-            var size = 0
-            val budgetBytes = maxChars.toLong() * 4L + 1024L
-            for (f in logDir(context).listFiles()?.sortedByDescending { it.name }.orEmpty()) {
-                val chunk = readTailUtf8(f, budgetBytes)
-                for (line in chunk.lineSequence().toList().asReversed()) {
-                    if (line.isEmpty() && lines.isEmpty()) continue
-                    if (size + line.length + 1 > maxChars) return lines.joinToString("\n")
-                    lines.addFirst(line)
-                    size += line.length + 1
+            val dir = logDir(context)
+            return runOnWriter {
+                val lines = ArrayDeque<String>()
+                var size = 0
+                val budgetBytes = maxChars.toLong() * 4L + 1024L
+                for (f in dir.listFiles()?.sortedByDescending { it.name }.orEmpty()) {
+                    val chunk = readTailUtf8(f, budgetBytes)
+                    for (line in chunk.lineSequence().toList().asReversed()) {
+                        if (line.isEmpty() && lines.isEmpty()) continue
+                        if (size + line.length + 1 > maxChars) return@runOnWriter lines.joinToString("\n")
+                        lines.addFirst(line)
+                        size += line.length + 1
+                    }
                 }
+                lines.joinToString("\n")
             }
-            return lines.joinToString("\n")
         }
 
         private fun readTailUtf8(file: File, maxBytes: Long): String {

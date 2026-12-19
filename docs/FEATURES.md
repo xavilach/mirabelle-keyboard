@@ -68,9 +68,9 @@ What the keyboard does and where the code is. Paths are under
 
 | Feature | Behaviour | Code |
 |---|---|---|
-| Sensitive fields | Password, email, URL, number and phone fields: no suggestions, no swipe, no log. | `isSensitiveField` |
+| Sensitive fields | Password, email, URL, number and phone fields: no suggestions, no swipe, no log. Raw (`TYPE_NULL`) fields: no suggestions, no swipe, no learning. | `FieldPolicy.of()`, `isSensitiveField` |
 | Autofill | Password-manager chips (Bitwarden) show in the strip. | `onInlineSuggestionsResponse()` |
-| Offline | The keyboard has no internet permission. The only thing learnt on the phone is the personal dictionary, which stays there (out of backups and the log export). | `AndroidManifest.xml`, `DictionaryManager.personalFile()` |
+| Offline | The keyboard has no internet permission and disables Android backup (`android:allowBackup="false"`). The only thing learnt on the phone is the personal dictionary, which stays there (out of backups and the log export). | `AndroidManifest.xml`, `DictionaryManager.personalFile()` |
 
 ## App
 
@@ -80,7 +80,7 @@ What the keyboard does and where the code is. Paths are under
 | Release notes | Settings → Release notes: every release, newest first; tap a version to open its notes. Bundled from `res/raw/release_notes.txt`; CI publishes the newest as the GitHub release's notes. | `WhatsNew.kt`, `showReleaseNotes()` |
 | Test fields | Settings → Developer: one field per kind the keyboard treats differently (capitals, multi-line, no suggestions, incognito, email, URL, passwords, PIN, numbers, phone, date, time, Enter actions), each saying what the keyboard should do there. | `TestFields.kt`, `addTestFields()` |
 | Typing test | Settings → Typing test: continuous mini-game with three diversified sets (English, Français, EN+FR), Start/Pause/Stop controls, live match highlighting and auto-advance only when the typed text matches the target. Share, save, copy or delete the session log. | `TypingTest.kt`, `UsageLogger.kt` |
-| Logging & crashes | No general usage log. Input is logged in the no-backup folder only while a typing test session is running in its field, never persisted across restarts. A crash is recorded in `crash.jsonl` in the no-backup folder (types and code lines only) and shown in Settings → Developer. | `UsageLogger.kt`, `docs/USAGE_LOG.md` |
+| Logging & crashes | No general usage log. Input is logged in the no-backup folder only while a typing test session is running in its field, never persisted across restarts. Log reads, exports and deletes are serialized on the log executor, and leftover cached export files are cleared on startup. A crash is recorded in `crash.jsonl` in the no-backup folder (types and code lines only) and shown in Settings → Developer. | `UsageLogger.kt`, `MirabelleApplication.kt`, `docs/USAGE_LOG.md` |
 | Builds | CI builds dictionaries, runs checks and tests (coverage and mutation score of the engine), and uploads the keyboard's release build `mirabelle-<version>.apk` (shrunk, not debuggable), the updater's release build `mirabelle-updater-<version>.apk` (not debuggable, unshrunk) and the keyboard's debug build `mirabelle-<version>-debug.apk`; a build on `main` releases all three. The updater offers only the release builds. | `.github/workflows/build-apk.yml`, `scripts/check_coverage.py`, `scripts/check_mutation.py` |
 
 ## Updater

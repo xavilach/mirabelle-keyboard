@@ -1,3 +1,6 @@
+# 1.36.5
+- Hardened release signing and CI supply chain; releases publish only signed release builds.
+
 # 1.36.4
 - Disabled Android backups for the keyboard app.
 - Terminal and raw fields turn off suggestions, swipe and word learning.

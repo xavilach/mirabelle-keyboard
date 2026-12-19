@@ -129,7 +129,7 @@ to date, so the keyboard itself stays offline.
 | D-3 | Its screen shows, for the keyboard and the updater, the installed and the latest version, with a Download button when there is a newer one, and a "Check now" button. | U, P |
 | D-4 | Updates are manual and browser-assisted: tapping Download validates the release asset URL (D-1) and opens it with `ACTION_VIEW` in the system browser so the user downloads and installs the APK themselves; if no browser is available, the screen shows an error. | U, P |
 | D-5 | No background updates and minimal permissions: the manifest asks only for `INTERNET` (no `REQUEST_INSTALL_PACKAGES`, background job, boot, notification or silent-update permission) and declares no broadcast receivers or services. | U |
-| D-6 | Each build on `main` releases the keyboard's release build (shrunk, not debuggable), the updater's release build (not debuggable, unshrunk) and the keyboard's debug build as `mirabelle-<version>-debug.apk`, all signed with the same key, so each installs over the last. | L |
+| D-6 | Each build on `main` signs and releases only the keyboard's release build (`mirabelle-<version>.apk`, shrunk, not debuggable) and the updater's release build (`mirabelle-updater-<version>.apk`, not debuggable, unshrunk) in the `release` job with the personal signing key, so each release installs over the last; debug builds use Android's debug key and are not published on releases. | L |
 | D-7 | Its screen shows the latest release's notes under the keyboard ("What's new in <version>"): the `- ` lines of the release's body, nothing else of it. | U |
 
 ## Quality gates (CI)

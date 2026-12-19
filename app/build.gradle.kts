@@ -10,8 +10,8 @@ android {
         applicationId = "com.mirabelle.keyboard"
         minSdk = 26
         targetSdk = 36
-        versionCode = 55
-        versionName = "1.36.4"
+        versionCode = 56
+        versionName = "1.36.5"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
@@ -20,10 +20,11 @@ android {
         buildConfig = true
     }
 
-    // Personal signing key, so every new APK installs as an update over the previous one.
-    // CI decodes the SIGNING_KEYSTORE_B64 repo secret to the path in MIRABELLE_KEYSTORE, passes the
-    // SIGNING_KEYSTORE_PASSWORD secret as MIRABELLE_KEYSTORE_PASSWORD and the key's alias as
-    // MIRABELLE_KEY_ALIAS. Without them, Android's throwaway debug key is used.
+    // Personal signing key for release builds, so every new release APK installs as an update
+    // over the previous one. CI decodes the SIGNING_KEYSTORE_B64 repo secret to the path in
+    // MIRABELLE_KEYSTORE, passes the SIGNING_KEYSTORE_PASSWORD secret as
+    // MIRABELLE_KEYSTORE_PASSWORD and the key's alias as MIRABELLE_KEY_ALIAS. Without them,
+    // release builds remain unsigned; debug builds always use Android's debug key.
     val personalKeystorePassword = System.getenv("MIRABELLE_KEYSTORE_PASSWORD")?.takeIf { it.isNotEmpty() }
     val personalKeyAlias = System.getenv("MIRABELLE_KEY_ALIAS")?.takeIf { it.isNotEmpty() }
     val personalKeystore =
@@ -44,15 +45,14 @@ android {
 
     buildTypes {
         debug {
-            if (personalKeystore != null) signingConfig = signingConfigs.getByName("personal")
             // JaCoCo report of the JVM tests: createDebugUnitTestCoverageReport
             // (checked by scripts/check_coverage.py in CI).
             enableUnitTestCoverage = true
         }
         release {
-            // The APK the updater offers: shrunk, not debuggable. Signed like debug builds
-            // (the personal key, else the debug key) so either installs over the other.
-            signingConfig = signingConfigs.findByName("personal") ?: signingConfigs.getByName("debug")
+            // The APK the updater offers: shrunk, not debuggable, signed with the personal key
+            // when configured (unsigned otherwise).
+            if (personalKeystore != null) signingConfig = signingConfigs.getByName("personal")
             isMinifyEnabled = true
             proguardFiles(
                 getDefaultProguardFile("proguard-android-optimize.txt"),

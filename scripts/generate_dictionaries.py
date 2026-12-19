@@ -1,7 +1,7 @@
 # /// script
 # requires-python = ">=3.11"
 # dependencies = [
-#   "wordfreq>=3.1.1",
+#   "wordfreq==3.1.1",
 # ]
 # ///
 """Builds app/src/main/res/raw/{en,fr}_words.txt (word<TAB>score, most frequent first).

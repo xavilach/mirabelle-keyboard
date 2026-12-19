@@ -1,10 +1,13 @@
-name: Build Mirabelle Debug APK
+name: Build Mirabelle APKs
 
 on:
   push:
     branches: [ main, master ]
   pull_request:
   workflow_dispatch:
+
+permissions:
+  contents: read
 
 jobs:
   # Pitest on the word engine, next to the build. It runs on the seed dictionaries in the repo,
@@ -13,23 +16,23 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - name: Checkout repository
-        uses: actions/checkout@v4
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
 
       - name: Set up JDK 17
-        uses: actions/setup-java@v4
+        uses: actions/setup-java@cf277c60eb25467037889841efdb72551f06f6c3 # v4
         with:
           distribution: temurin
           java-version: 17
 
       - name: Set up Gradle 9.3.1
-        uses: gradle/actions/setup-gradle@v4
+        uses: gradle/actions/setup-gradle@ed408507eac070d1f99cc633dbcf757c94c7933a # v4
         with:
           gradle-version: 9.3.1
 
       # Robolectric's Android jars come from Maven Central, which rate-limits (HTTP 429):
       # share the build job's copy.
       - name: Cache Robolectric Android jars
-        uses: actions/cache@v4
+        uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4
         with:
           path: ~/.m2/repository/org/robolectric
           key: robolectric-${{ hashFiles('app/build.gradle.kts') }}
@@ -43,7 +46,7 @@ jobs:
 
       - name: Upload mutation report
         if: always()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
           name: mirabelle-mutation
           path: app/build/reports/pitest/
@@ -51,22 +54,18 @@ jobs:
 
   build:
     runs-on: ubuntu-latest
-    outputs:
-      version: ${{ steps.name_apks.outputs.version }}
-      apk_name: ${{ steps.name_apks.outputs.apk_name }}
-
     steps:
       - name: Checkout repository
-        uses: actions/checkout@v4
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
 
       - name: Set up JDK 17
-        uses: actions/setup-java@v4
+        uses: actions/setup-java@cf277c60eb25467037889841efdb72551f06f6c3 # v4
         with:
           distribution: temurin
           java-version: 17
 
       - name: Install uv
-        uses: astral-sh/setup-uv@v4
+        uses: astral-sh/setup-uv@38f3f104447c67c051c4a08e39b64a148898af3a # v4
 
       - name: Generate 25k EN/FR Offline Dictionaries
         run: uv run scripts/generate_dictionaries.py
@@ -75,7 +74,7 @@ jobs:
         run: uv run scripts/generate_bigrams.py --holdout "${{ github.workspace }}/build/heldout"
 
       - name: Set up Gradle 9.3.1
-        uses: gradle/actions/setup-gradle@v4
+        uses: gradle/actions/setup-gradle@ed408507eac070d1f99cc633dbcf757c94c7933a # v4
         with:
           gradle-version: 9.3.1
 
@@ -91,7 +90,7 @@ jobs:
       # Robolectric's Android jars come from Maven Central, which rate-limits (HTTP 429):
       # keep them between runs.
       - name: Cache Robolectric Android jars
-        uses: actions/cache@v4
+        uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4
         with:
           path: ~/.m2/repository/org/robolectric
           key: robolectric-${{ hashFiles('app/build.gradle.kts') }}
@@ -112,7 +111,7 @@ jobs:
 
       - name: Upload test, coverage and lint reports
         if: always()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
           name: mirabelle-reports
           path: |
@@ -120,61 +119,23 @@ jobs:
             updater/build/reports/
           if-no-files-found: ignore
 
-      - name: Build debug and release APKs
-        env:
-          KEYSTORE_B64: ${{ secrets.SIGNING_KEYSTORE_B64 }}
-          KEYSTORE_PASSWORD: ${{ secrets.SIGNING_KEYSTORE_PASSWORD }}
-        run: |
-          if [ -n "$KEYSTORE_B64" ] && [ -z "$KEYSTORE_PASSWORD" ]; then
-            echo "::error::SIGNING_KEYSTORE_PASSWORD secret not set; it is needed to use SIGNING_KEYSTORE_B64."
-            exit 1
-          fi
-          if [ -n "$KEYSTORE_B64" ]; then
-            echo "$KEYSTORE_B64" | base64 -d > "$RUNNER_TEMP/personal.p12"
-            trap 'rm -f "$RUNNER_TEMP/personal.p12"' EXIT
-            ALIAS=$(keytool -list -storetype pkcs12 -keystore "$RUNNER_TEMP/personal.p12" -storepass:env KEYSTORE_PASSWORD \
-              | awk -F, '/PrivateKeyEntry/ { print $1; exit }')
-            if [ -z "$ALIAS" ]; then
-              echo "::error::No private key found in SIGNING_KEYSTORE_B64 with SIGNING_KEYSTORE_PASSWORD."
-              exit 1
-            fi
-            echo "Signing with the personal key."
-            MIRABELLE_KEYSTORE="$RUNNER_TEMP/personal.p12" \
-              MIRABELLE_KEYSTORE_PASSWORD="$KEYSTORE_PASSWORD" \
-              MIRABELLE_KEY_ALIAS="$ALIAS" \
-              gradle assembleDebug assembleRelease
-          elif [ "${{ github.event_name }}" = "push" ] && [ "${{ github.ref }}" = "refs/heads/main" ]; then
-            echo "::error::SIGNING_KEYSTORE_B64 secret is required to release from main."
-            exit 1
-          else
-            echo "::warning::SIGNING_KEYSTORE_B64 secret not set; the APK is signed with a throwaway debug key."
-            gradle assembleDebug assembleRelease
-          fi
+      # Verify debug builds and release R8/ProGuard shrinking without signing secrets.
+      - name: Build debug and unsigned release APKs
+        run: gradle assembleDebug assembleRelease
 
-      # The release builds carry the plain names the updater installs; the keyboard's debug
-      # build is released as mirabelle-<version>-debug.apk, which the updater never offers.
-      - name: Name the APKs after the app and version
-        id: name_apks
-        run: |
-          VERSION=$(sed -n 's/.*versionName = "\(.*\)".*/\1/p' app/build.gradle.kts)
-          UPDATER_VERSION=$(sed -n 's/.*versionName = "\(.*\)".*/\1/p' updater/build.gradle.kts)
-          mkdir -p dist
-          cp app/build/outputs/apk/release/app-release.apk "dist/mirabelle-$VERSION.apk"
-          cp app/build/outputs/apk/debug/app-debug.apk "dist/mirabelle-$VERSION-debug.apk"
-          cp updater/build/outputs/apk/release/updater-release.apk "dist/mirabelle-updater-$UPDATER_VERSION.apk"
-          echo "APK_NAME=mirabelle-$VERSION" >> "$GITHUB_ENV"
-          echo "version=$VERSION" >> "$GITHUB_OUTPUT"
-          echo "apk_name=mirabelle-$VERSION" >> "$GITHUB_OUTPUT"
-          ls -l dist
-
-      - name: Upload the APKs
-        uses: actions/upload-artifact@v4
+      - name: Upload generated dictionaries and chains
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
-          name: ${{ env.APK_NAME }}
-          path: dist/*.apk
+          name: mirabelle-generated-raw
+          path: |
+            app/src/main/res/raw/en_words.txt
+            app/src/main/res/raw/fr_words.txt
+            app/src/main/res/raw/en_next.txt
+            app/src/main/res/raw/fr_next.txt
+          if-no-files-found: error
 
-  # Each version built on main gets a tag (v<version>) and a release only after both build and
-  # mutation testing succeed. Scoped contents:write keeps the build/test job read-only.
+  # Each version built on main gets signed, tagged (v<version>), and released only after both build
+  # and mutation testing succeed. Signing secrets and contents:write stay scoped to this job.
   release:
     needs: [build, mutation]
     if: github.event_name == 'push' && github.ref == 'refs/heads/main'
@@ -183,18 +144,77 @@ jobs:
       contents: write
     steps:
       - name: Checkout repository
-        uses: actions/checkout@v4
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
 
-      - name: Download built APKs
-        uses: actions/download-artifact@v4
+      - name: Set up JDK 17
+        uses: actions/setup-java@cf277c60eb25467037889841efdb72551f06f6c3 # v4
         with:
-          name: ${{ needs.build.outputs.apk_name }}
-          path: dist
+          distribution: temurin
+          java-version: 17
+
+      - name: Set up Gradle 9.3.1
+        uses: gradle/actions/setup-gradle@ed408507eac070d1f99cc633dbcf757c94c7933a # v4
+        with:
+          gradle-version: 9.3.1
+
+      - name: Download generated dictionaries and chains
+        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
+        with:
+          name: mirabelle-generated-raw
+          path: app/src/main/res/raw
+
+      - name: Build signed release APKs
+        env:
+          KEYSTORE_B64: ${{ secrets.SIGNING_KEYSTORE_B64 }}
+          KEYSTORE_PASSWORD: ${{ secrets.SIGNING_KEYSTORE_PASSWORD }}
+        run: |
+          if [ -z "$KEYSTORE_B64" ] || [ -z "$KEYSTORE_PASSWORD" ]; then
+            echo "::error::SIGNING_KEYSTORE_B64 and SIGNING_KEYSTORE_PASSWORD secrets are required to release from main."
+            exit 1
+          fi
+          for f in en_words.txt fr_words.txt en_next.txt fr_next.txt; do
+            if [ ! -s "app/src/main/res/raw/$f" ]; then
+              echo "::error::Missing generated resource app/src/main/res/raw/$f"
+              exit 1
+            fi
+          done
+          umask 077
+          echo "$KEYSTORE_B64" | base64 -d > "$RUNNER_TEMP/personal.p12"
+          trap 'rm -f "$RUNNER_TEMP/personal.p12"' EXIT
+          ALIAS=$(keytool -list -storetype pkcs12 -keystore "$RUNNER_TEMP/personal.p12" -storepass:env KEYSTORE_PASSWORD \
+            | awk -F, '/PrivateKeyEntry/ { print $1; exit }')
+          if [ -z "$ALIAS" ]; then
+            echo "::error::No private key found in SIGNING_KEYSTORE_B64 with SIGNING_KEYSTORE_PASSWORD."
+            exit 1
+          fi
+          MIRABELLE_KEYSTORE="$RUNNER_TEMP/personal.p12" \
+            MIRABELLE_KEYSTORE_PASSWORD="$KEYSTORE_PASSWORD" \
+            MIRABELLE_KEY_ALIAS="$ALIAS" \
+            gradle assembleRelease
+
+      # Only the keyboard and updater release APKs are published on releases.
+      - name: Name the release APKs
+        id: name_apks
+        run: |
+          VERSION=$(sed -n 's/.*versionName = "\(.*\)".*/\1/p' app/build.gradle.kts)
+          UPDATER_VERSION=$(sed -n 's/.*versionName = "\(.*\)".*/\1/p' updater/build.gradle.kts)
+          mkdir -p dist
+          cp app/build/outputs/apk/release/app-release.apk "dist/mirabelle-$VERSION.apk"
+          cp updater/build/outputs/apk/release/updater-release.apk "dist/mirabelle-updater-$UPDATER_VERSION.apk"
+          echo "version=$VERSION" >> "$GITHUB_OUTPUT"
+          echo "apk_name=mirabelle-$VERSION" >> "$GITHUB_OUTPUT"
+          ls -l dist
+
+      - name: Upload signed release APKs
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: ${{ steps.name_apks.outputs.apk_name }}
+          path: dist/*.apk
 
       - name: Release the version built on main
         env:
           GH_TOKEN: ${{ github.token }}
-          VERSION: ${{ needs.build.outputs.version }}
+          VERSION: ${{ steps.name_apks.outputs.version }}
         run: |
           if gh release view "v$VERSION" > /dev/null 2>&1; then
             echo "v$VERSION is already released."

@@ -16,8 +16,9 @@ android {
         versionName = "1.3.0"
     }
 
-    // The same personal key as the keyboard (see app/build.gradle.kts), so each build installs
-    // over the last. Without it, Android's throwaway debug key is used.
+    // The same personal key as the keyboard (see app/build.gradle.kts), so each release build
+    // installs over the last. Without it, release builds remain unsigned; debug builds always use
+    // Android's debug key.
     val personalKeystorePassword = System.getenv("MIRABELLE_KEYSTORE_PASSWORD")?.takeIf { it.isNotEmpty() }
     val personalKeyAlias = System.getenv("MIRABELLE_KEY_ALIAS")?.takeIf { it.isNotEmpty() }
     val personalKeystore =
@@ -37,12 +38,10 @@ android {
     }
 
     buildTypes {
-        debug {
-            if (personalKeystore != null) signingConfig = signingConfigs.getByName("personal")
-        }
-        // The APK that is released and installed: not debuggable, unshrunk, same key as debug builds.
+        // The APK that is released and installed: not debuggable, unshrunk, signed with the
+        // personal key when configured (unsigned otherwise).
         release {
-            signingConfig = signingConfigs.findByName("personal") ?: signingConfigs.getByName("debug")
+            if (personalKeystore != null) signingConfig = signingConfigs.getByName("personal")
         }
     }
 

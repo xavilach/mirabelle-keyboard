@@ -6,14 +6,11 @@
     <string name="intro">Keeps the keyboard up to date from its GitHub releases. The keyboard itself never goes online.</string>
     <string name="versions">Installed %1$s · latest %2$s</string>
     <string name="not_installed">none</string>
-    <string name="install">Install %1$s</string>
+    <string name="download">Download %1$s</string>
     <string name="whats_new">What\'s new in %1$s\n%2$s</string>
     <string name="check_now">Check now</string>
     <string name="checking">Checking…</string>
-    <string name="downloading">Downloading %1$s…</string>
-    <string name="installed_done">%1$s updated.</string>
-    <string name="install_failed">%1$s not installed: %2$s</string>
     <string name="check_failed">Could not check: %1$s</string>
-    <string name="confirm_failed">Could not open the installer; tap Install again.</string>
-    <string name="allow_text">Allow the updater to install apps, then tap Install.</string>
+    <string name="browser_failed">Could not open a browser to download %1$s.</string>
+    <string name="invalid_url">Refused download URL.</string>
 </resources>

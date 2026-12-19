@@ -34,24 +34,55 @@ class ReleasesTest {
     fun rejectsNonHttpsWrongHostAndNullAssets() {
         // Spec: D-1, D-2
         assertFalse(Releases.isAllowedAssetUrl("http://github.com/xavilach/mirabelle-keyboard/releases/download/v1/a.apk"))
-        assertFalse(Releases.isAllowedAssetUrl("https://example.org/mirabelle-1.18.0.apk"))
+        assertFalse(Releases.isAllowedAssetUrl("ftp://github.com/xavilach/mirabelle-keyboard/releases/download/v1/a.apk"))
+        assertFalse(Releases.isAllowedAssetUrl("https://example.org/xavilach/mirabelle-keyboard/releases/download/v1/a.apk"))
+        assertFalse(Releases.isAllowedAssetUrl("https://github.com.evil.example/xavilach/mirabelle-keyboard/releases/download/v1/a.apk"))
         assertFalse(Releases.isAllowedAssetUrl("https://github.com/other/repo/releases/download/v1/a.apk"))
-        assertFalse(Releases.isAllowedDownloadUrl("http://objects.githubusercontent.com/a.apk"))
-        assertFalse(Releases.isAllowedDownloadUrl("https://evil.example/a.apk"))
-        assertTrue(Releases.isAllowedDownloadUrl("https://objects.githubusercontent.com/a.apk"))
-        assertTrue(Releases.isAllowedDownloadUrl("https://release-assets.githubusercontent.com/a.apk"))
+        assertFalse(Releases.isAllowedAssetUrl("https://github.com/xavilach/mirabelle-keyboard/archive/v1.zip"))
 
         val bad = """
             {"body": null, "assets": [
               "not-an-object",
               {"name": "mirabelle-2.0.0.apk", "browser_download_url": null},
-              {"name": "mirabelle-2.0.0.apk", "browser_download_url": "https://example.org/k.apk"}
+              {"name": "mirabelle-2.0.0.apk", "browser_download_url": "https://example.org/k.apk"},
+              {"name": "mirabelle-2.0.0.apk", "browser_download_url": "$base/../../other/repo/a.apk"}
             ]}
         """.trimIndent()
         val parsed = Releases.parse(bad)
         assertNull(parsed.keyboard)
         assertNull(parsed.updater)
         assertEquals("", parsed.notes)
+    }
+
+    @Test
+    fun rejectsPathTraversalExplicitPortsAndUserInfo() {
+        // Spec: D-1
+        assertTrue(Releases.isAllowedAssetUrl("$base/mirabelle-1.18.0.apk"))
+        assertTrue(
+            Releases.isAllowedAssetUrl(
+                "HTTPS://GITHUB.COM/xavilach/mirabelle-keyboard/releases/download/v1.18.0/mirabelle-1.18.0.apk"
+            )
+        )
+
+        val rejected = listOf(
+            "$base/../other/a.apk",
+            "$base/../../other/repo/releases/download/v1/a.apk",
+            "$base/./a.apk",
+            "https://github.com/xavilach/mirabelle-keyboard/releases/download/%2e%2e/a.apk",
+            "https://github.com/xavilach/mirabelle-keyboard/releases/download/%2E%2E/a.apk",
+            "https://github.com/xavilach/mirabelle-keyboard/releases/download/v1/%2e/a.apk",
+            "https://github.com/xavilach/mirabelle-keyboard/releases/download/v1/..%2fa.apk",
+            "https://github.com:8443/xavilach/mirabelle-keyboard/releases/download/v1/a.apk",
+            "https://github.com:443/xavilach/mirabelle-keyboard/releases/download/v1/a.apk",
+            "https://github.com:/xavilach/mirabelle-keyboard/releases/download/v1/a.apk",
+            "https://user@github.com/xavilach/mirabelle-keyboard/releases/download/v1/a.apk",
+            "https://user:pass@github.com/xavilach/mirabelle-keyboard/releases/download/v1/a.apk",
+            "https://@github.com/xavilach/mirabelle-keyboard/releases/download/v1/a.apk",
+            "not a valid uri"
+        )
+        for (url in rejected) {
+            assertFalse("Expected rejection for: $url", Releases.isAllowedAssetUrl(url))
+        }
     }
 
     @Test

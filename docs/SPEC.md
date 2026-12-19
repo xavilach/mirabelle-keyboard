@@ -124,11 +124,11 @@ to date, so the keyboard itself stays offline.
 
 | ID | Requirement | Check |
 |---|---|---|
-| D-1 | The updater is the only part with `INTERNET`. It talks only to this repository's latest GitHub release (`api.github.com`) and its APK downloads; it sends nothing about the phone or the typing. | U, R |
+| D-1 | The updater is the only part with `INTERNET`. It reads only this repository's latest GitHub release (`api.github.com`) and accepts only canonical HTTPS release asset URLs on `github.com` under `/xavilach/mirabelle-keyboard/releases/download/` (no userinfo, explicit port or path traversal); it sends nothing about the phone or the typing. | U, R |
 | D-2 | It reads the release's assets: `mirabelle-<version>.apk` is the keyboard, `mirabelle-updater-<version>.apk` the updater. An asset is offered when its version is newer than the installed one (versions compared number by number: 1.10.0 > 1.9.2), or when that app is not installed. A release without the asset offers nothing, and a debug build (`mirabelle-<version>-debug.apk`) is never offered. | U |
-| D-3 | Its screen shows, for the keyboard and the updater, the installed and the latest version, with an Install button when there is a newer one, and a "Check now" button. | U, P |
-| D-4 | Installing is manual: tapping Install downloads the APK and hands it to Android's package installer, which asks for confirmation. The first time, Android asks to allow installs from the updater. | P |
-| D-5 | No background updates and minimal permissions: the manifest asks only for `INTERNET` and `REQUEST_INSTALL_PACKAGES` (no background job, boot, notification or silent-update permission). | U |
+| D-3 | Its screen shows, for the keyboard and the updater, the installed and the latest version, with a Download button when there is a newer one, and a "Check now" button. | U, P |
+| D-4 | Updates are manual and browser-assisted: tapping Download validates the release asset URL (D-1) and opens it with `ACTION_VIEW` in the system browser so the user downloads and installs the APK themselves; if no browser is available, the screen shows an error. | U, P |
+| D-5 | No background updates and minimal permissions: the manifest asks only for `INTERNET` (no `REQUEST_INSTALL_PACKAGES`, background job, boot, notification or silent-update permission) and declares no broadcast receivers or services. | U |
 | D-6 | Each build on `main` releases the keyboard's release build (shrunk, not debuggable), the updater's release build (not debuggable, unshrunk) and the keyboard's debug build as `mirabelle-<version>-debug.apk`, all signed with the same key, so each installs over the last. | L |
 | D-7 | Its screen shows the latest release's notes under the keyboard ("What's new in <version>"): the `- ` lines of the release's body, nothing else of it. | U |
 

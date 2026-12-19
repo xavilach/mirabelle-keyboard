@@ -6,15 +6,14 @@ import android.net.Uri
 import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
-import android.provider.Settings
 import android.view.View
 import android.widget.Button
 import android.widget.TextView
-import java.lang.ref.WeakReference
 
 /**
  * The updater's screen (D-3): installed and latest versions of the keyboard and of the updater,
- * Install buttons, the latest release's notes (D-7) and "Check now".
+ * Download buttons opening the validated APK URL in the system browser (D-4), the latest
+ * release's notes (D-7) and "Check now".
  */
 class UpdaterActivity : Activity() {
     private val main = Handler(Looper.getMainLooper())
@@ -27,22 +26,14 @@ class UpdaterActivity : Activity() {
         setContentView(R.layout.activity_updater)
         status = findViewById(R.id.status)
         findViewById<Button>(R.id.checkNow).setOnClickListener { check() }
-        findViewById<Button>(R.id.installKeyboard).setOnClickListener {
-            install(release?.keyboard, Releases.KEYBOARD_PACKAGE)
-        }
-        findViewById<Button>(R.id.installUpdater).setOnClickListener { install(release?.updater, packageName) }
+        findViewById<Button>(R.id.downloadKeyboard).setOnClickListener { openDownload(release?.keyboard) }
+        findViewById<Button>(R.id.downloadUpdater).setOnClickListener { openDownload(release?.updater) }
         check()
     }
 
     override fun onResume() {
         super.onResume()
-        current = WeakReference(this)
         show()
-    }
-
-    override fun onPause() {
-        current = WeakReference(null)
-        super.onPause()
     }
 
     /** Shows [release] as if it had just been read (tests). */
@@ -67,30 +58,23 @@ class UpdaterActivity : Activity() {
         }.start()
     }
 
-    private fun install(apk: Apk?, packageName: String) {
+    private fun openDownload(apk: Apk?) {
         apk ?: return
-        if (!packageManager.canRequestPackageInstalls()) {
-            status.setText(R.string.allow_text)
-            startActivity(Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES, Uri.parse("package:${this.packageName}")))
+        if (!Releases.isAllowedAssetUrl(apk.url)) {
+            status.setText(R.string.invalid_url)
             return
         }
-        val btn = findViewById<Button>(if (packageName == this.packageName) R.id.installUpdater else R.id.installKeyboard)
-        btn.isEnabled = false
-        status.text = getString(R.string.downloading, apk.version)
-        Thread {
-            val result = runCatching { Updater.downloadAndInstall(applicationContext, apk, packageName) }
-            main.post {
-                if (isDestroyed || isFinishing) return@post
-                btn.isEnabled = true
-                result.onFailure { status.text = getString(R.string.check_failed, it.message ?: it.javaClass.simpleName) }
-            }
-        }.start()
+        status.text = ""
+        val intent = Intent(Intent.ACTION_VIEW, Uri.parse(apk.url))
+        runCatching { startActivity(intent) }.onFailure {
+            status.text = getString(R.string.browser_failed, apk.version)
+        }
     }
 
     /** Fills in both rows from the installed versions and the last release read. */
     private fun show() {
-        row(Releases.KEYBOARD_PACKAGE, release?.keyboard, R.id.keyboardVersions, R.id.installKeyboard)
-        row(packageName, release?.updater, R.id.updaterVersions, R.id.installUpdater)
+        row(Releases.KEYBOARD_PACKAGE, release?.keyboard, R.id.keyboardVersions, R.id.downloadKeyboard)
+        row(packageName, release?.updater, R.id.updaterVersions, R.id.downloadUpdater)
         val notes = release?.notes.orEmpty()
         findViewById<TextView>(R.id.releaseNotes).apply {
             visibility = if (notes.isBlank()) View.GONE else View.VISIBLE
@@ -108,25 +92,12 @@ class UpdaterActivity : Activity() {
         val newer = Releases.newer(latest, installed)
         findViewById<Button>(buttonId).apply {
             visibility = if (newer != null) View.VISIBLE else View.GONE
-            text = getString(R.string.install, newer?.version ?: "")
+            text = getString(R.string.download, newer?.version ?: "")
         }
     }
 
     companion object {
         @Volatile
         internal var fetchLatest: () -> Release = Updater::latest
-
-        @Volatile
-        private var current = WeakReference<UpdaterActivity>(null)
-
-        /** Shows [message] on the screen if it is open, and refreshes the versions. */
-        fun report(message: String) {
-            val activity = current.get() ?: return
-            activity.main.post {
-                if (activity.isDestroyed || activity.isFinishing) return@post
-                activity.status.text = message
-                activity.show()
-            }
-        }
     }
 }

@@ -18,25 +18,25 @@ object Releases {
     const val KEYBOARD_PREFIX = "mirabelle-"
     const val UPDATER_PREFIX = "mirabelle-updater-"
 
-    private val ALLOWED_DOWNLOAD_HOSTS = setOf(
-        "github.com",
-        "objects.githubusercontent.com",
-        "release-assets.githubusercontent.com"
-    )
     private val VERSION = Regex("""\d+(\.\d+)*""")
 
-    /** True only for HTTPS release asset URLs belonging directly to [REPO] on github.com (D-1). */
+    /** True only for canonical HTTPS release asset URLs belonging directly to [REPO] on github.com (D-1). */
     fun isAllowedAssetUrl(url: String): Boolean {
         val uri = runCatching { URI(url) }.getOrNull() ?: return false
-        return uri.scheme == "https" &&
-            uri.host == "github.com" &&
-            uri.path?.startsWith("/$REPO/releases/download/") == true
-    }
-
-    /** True only for HTTPS URLs hosted on GitHub's release download domains (including redirects). */
-    fun isAllowedDownloadUrl(url: String): Boolean {
-        val uri = runCatching { URI(url) }.getOrNull() ?: return false
-        return uri.scheme == "https" && uri.host in ALLOWED_DOWNLOAD_HOSTS
+        val rawPath = uri.rawPath ?: return false
+        if (!uri.scheme.equals("https", ignoreCase = true)) return false
+        if (!uri.host.equals("github.com", ignoreCase = true)) return false
+        if (uri.port != -1 || uri.userInfo != null) return false
+        if (!uri.rawAuthority.equals("github.com", ignoreCase = true)) return false
+        if (uri.normalize().rawPath != rawPath) return false
+        if (rawPath.split('/').any { it == "." || it == ".." }) return false
+        if (rawPath.contains("%2e", ignoreCase = true) ||
+            rawPath.contains("%2f", ignoreCase = true) ||
+            rawPath.contains("%5c", ignoreCase = true)
+        ) {
+            return false
+        }
+        return uri.path?.startsWith("/$REPO/releases/download/") == true
     }
 
     /** The keyboard and updater APKs and the notes of the release JSON from [LATEST_URL]. */

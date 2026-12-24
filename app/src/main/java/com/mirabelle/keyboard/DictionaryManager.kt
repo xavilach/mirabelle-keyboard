@@ -12,6 +12,7 @@ import com.mirabelle.keyboard.engine.Sequences
 import com.mirabelle.keyboard.engine.SpaceRule
 import com.mirabelle.keyboard.engine.WordEntry
 import java.io.File
+import java.io.IOException
 import java.util.concurrent.atomic.AtomicLong
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -51,32 +52,37 @@ class DictionaryManager(private val context: Context) {
     /** The file's (lastModified, length) when [personal] was read; catches out-of-process changes. */
     private var seenStamp: Pair<Long, Long> = -2L to -2L
 
-    /** Reads the personal dictionary again if its file changed (Settings edits it), for both predictors. */
-    fun refreshPersonal() {
+    /**
+     * Reads the personal dictionary again if its file changed (Settings edits it), for both
+     * predictors. False when the file could not be read: the words last read stay in use.
+     */
+    fun refreshPersonal(): Boolean {
         synchronized(personalLock) {
             val file = personalFile(context)
             val version = personalVersion.get()
             val stamp = if (file.exists()) file.lastModified() to file.length() else -1L to -1L
-            if (version == seenVersion && stamp == seenStamp) return
+            if (version == seenVersion && stamp == seenStamp) return true
+            personal = runCatching { readPersonalLocked(context) }.getOrElse { return false }
             seenVersion = version
             seenStamp = stamp
-            personal = readPersonalLocked(context)
             applyPersonal()
+            return true
         }
     }
 
     /**
      * [token] was committed [how] in the field opened at [field] (W-16): counts it, and learns it
-     * when the rule says so. Returns the word learnt, or null. Called off the main thread.
+     * when the rule says so. Returns the word learnt, or null. Nothing is counted while the file
+     * cannot be read, so it is never overwritten with less. Called off the main thread.
      */
     fun learn(token: String, how: Commit, field: Long, elision: Boolean): Learnt? = synchronized(personalLock) {
-        refreshPersonal()
+        if (!refreshPersonal()) return null
         val before = personal.serialize()
         val learnt = personal.committed(token, how, field, elision) { enPredictor.isWord(it) || frPredictor.isWord(it) }
         if (learnt != null) applyPersonal()
         val after = personal.serialize()
         if (after != before) {
-            writePersonalLocked(context, after)
+            runCatching { writePersonalLocked(context, after) }
             seenVersion = personalVersion.get()
             val file = personalFile(context)
             seenStamp = if (file.exists()) file.lastModified() to file.length() else -1L to -1L
@@ -145,31 +151,43 @@ class DictionaryManager(private val context: Context) {
         /** Kept out of Android backups and of the usage log export (W-19). */
         fun personalFile(context: Context) = File(context.noBackupFilesDir, "personal_words.tsv")
 
-        fun readPersonal(context: Context): PersonalWords = synchronized(personalLock) { readPersonalLocked(context) }
+        /** The stored words, for showing them; none when the file cannot be read. */
+        fun readPersonal(context: Context): PersonalWords = synchronized(personalLock) {
+            runCatching { readPersonalLocked(context) }.getOrElse { PersonalWords() }
+        }
+
+        /**
+         * Reads the personal dictionary, applies [mutate] and stores the result, as one step no
+         * other change can come between (W-19). False when it could not be read or stored; the
+         * file is then as it was.
+         */
+        fun editPersonal(context: Context, mutate: (PersonalWords) -> Unit): Boolean = synchronized(personalLock) {
+            runCatching {
+                val words = readPersonalLocked(context)
+                val before = words.serialize()
+                mutate(words)
+                val after = words.serialize()
+                if (after != before) writePersonalLocked(context, after)
+            }.isSuccess
+        }
 
         private fun readPersonalLocked(context: Context): PersonalWords {
             val file = personalFile(context)
             if (!file.exists()) return PersonalWords()
-            return runCatching { PersonalWords.parse(file.readText()) }.getOrElse { PersonalWords() }
+            return PersonalWords.parse(file.readText())
         }
 
-        /** Writes the whole file atomically via a unique temp file so concurrent callers never collide. */
-        fun writePersonal(context: Context, words: PersonalWords) = synchronized(personalLock) {
-            writePersonalLocked(context, words.serialize())
-        }
-
+        /** Replaces the whole file at once, through a temp file; throws when it cannot. */
         private fun writePersonalLocked(context: Context, text: String) {
             val file = personalFile(context)
-            val parent = file.parentFile ?: return
-            parent.mkdirs()
-            runCatching {
-                val tmp = File.createTempFile("personal_words", ".tmp", parent)
+            file.parentFile?.mkdirs()
+            val tmp = File(file.path + ".tmp")
+            try {
                 tmp.writeText(text)
-                if (!tmp.renameTo(file)) {
-                    file.writeText(text)
-                    tmp.delete()
-                }
+                if (!tmp.renameTo(file)) throw IOException("Could not replace ${file.name}")
                 personalVersion.incrementAndGet()
+            } finally {
+                tmp.delete()
             }
         }
     }

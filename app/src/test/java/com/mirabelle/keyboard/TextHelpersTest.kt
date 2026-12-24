@@ -1,6 +1,7 @@
 package com.mirabelle.keyboard
 
 import com.mirabelle.keyboard.engine.DeterministicPredictor
+import com.mirabelle.keyboard.engine.KeyLayouts
 import com.mirabelle.keyboard.engine.PersonalWords
 import com.mirabelle.keyboard.engine.WordEntry
 import org.junit.Assert.assertArrayEquals
@@ -65,5 +66,19 @@ class TextHelpersTest {
         }
         assertEquals(setOf('l'), TextHelpers.letterProbabilities("Quoiqu’e", french = true, predictor = p).keys)
         assertEquals(emptySet<Char>(), TextHelpers.letterProbabilities("quoiqu'e", french = false, predictor = p).keys)
+    }
+
+    @Test
+    fun redactsEveryEmojiPageKeyAndEachPartOfAnEmoji() {
+        // Spec: K-8, P-2
+        assertEquals("", TextHelpers.redactSurrogates("❤️"))
+        assertEquals("", TextHelpers.redactSurrogates("✨"))
+        assertEquals("", TextHelpers.redactSurrogates("ok ✨"))
+        for (key in KeyLayouts.EMOJI.flatten() - setOf("⇧", "⌫")) assertEquals(key, "", TextHelpers.redactSurrogates(key))
+        // Backspace logs one char: the last of "❤️" is the variation selector.
+        for (part in listOf("❤", "\uFE0F", "\u200D")) assertEquals("", TextHelpers.redactSurrogates(part))
+        for (text in listOf("", "é", "'", "l'été", "(ok)", "10 €", "3 < 4")) {
+            assertEquals(text, TextHelpers.redactSurrogates(text))
+        }
     }
 }

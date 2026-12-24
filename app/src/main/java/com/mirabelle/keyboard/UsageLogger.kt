@@ -3,14 +3,17 @@ package com.mirabelle.keyboard
 import android.content.Context
 import android.view.inputmethod.EditorInfo
 import java.io.File
+import java.io.OutputStream
 import java.io.RandomAccessFile
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
+import java.util.UUID
 import java.util.concurrent.Callable
 import java.util.concurrent.CopyOnWriteArrayList
 import java.util.concurrent.ExecutionException
 import java.util.concurrent.Executors
+import kotlin.math.abs
 import org.json.JSONArray
 import org.json.JSONObject
 
@@ -70,6 +73,8 @@ class UsageLogger(context: Context) {
 
         private const val MAX_BYTES = 50L * 1024 * 1024
         private const val TRIM_EVERY = 500
+        private const val EXPORT_MAX_AGE_MS = 60L * 60 * 1000
+        private const val LEGACY_PREF_PREFIX = "usage_log_"
         private const val MAX_CRASH_BYTES = 256L * 1024L
         private const val MAX_CRASH_LINES = 100
 
@@ -130,13 +135,36 @@ class UsageLogger(context: Context) {
 
         fun logDir(context: Context): File = File(context.noBackupFilesDir, "usage_log")
 
+        /** A usage log folder outside the no-backup storage; only ever deleted. */
+        private fun legacyLogDir(context: Context): File = File(context.filesDir, "usage_log")
+
         private fun exportDir(context: Context): File = File(context.cacheDir, "export")
 
-        /** Deletes leftover cached export files asynchronously on the log executor. */
-        fun clearExportCache(context: Context) {
+        /**
+         * Deletes the cached exports over an hour old, on the log executor. Newer ones
+         * stay: the app picked in Share may still be reading its file.
+         */
+        fun clearOldExports(context: Context) {
             val dir = exportDir(context)
+            writer.execute { runCatching { deleteOldExports(dir) } }
+        }
+
+        private fun deleteOldExports(dir: File) {
+            val now = System.currentTimeMillis()
+            // The distance either way: a clock set back must not keep a file for longer.
+            dir.listFiles()?.filter { abs(now - it.lastModified()) > EXPORT_MAX_AGE_MS }?.forEach { it.delete() }
+        }
+
+        /** Deletes a usage log folder and settings that no session writes, on the log executor (P-2). */
+        fun deleteLegacyLogs(context: Context) {
+            val dir = legacyLogDir(context)
             writer.execute {
-                runCatching { dir.listFiles()?.forEach { it.delete() } }
+                runCatching { dir.deleteRecursively() }
+                runCatching {
+                    val prefs = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+                    val keys = prefs.all.keys.filter { it.startsWith(LEGACY_PREF_PREFIX) }
+                    if (keys.isNotEmpty()) prefs.edit().also { edit -> keys.forEach(edit::remove) }.apply()
+                }
             }
         }
 
@@ -192,7 +220,7 @@ class UsageLogger(context: Context) {
         /** Deletes all typing-test logs, any legacy log folder and cached exports; keeps crashes. */
         fun deleteAll(context: Context) {
             val dir = logDir(context)
-            val legacy = File(context.filesDir, "usage_log")
+            val legacy = legacyLogDir(context)
             val exports = exportDir(context)
             runOnWriter {
                 dir.listFiles()?.forEach { it.delete() }
@@ -201,26 +229,41 @@ class UsageLogger(context: Context) {
             }
         }
 
-        /** Concatenates all day files into one export file and returns it. */
+        /** Concatenates all day files into an export file of its own and returns it; none is left on failure. */
         fun buildExport(context: Context): File {
             val dir = logDir(context)
             val outDir = exportDir(context)
             return runOnWriter {
                 outDir.mkdirs()
-                outDir.listFiles()?.forEach { it.delete() }
-                val out = File(outDir, exportName())
-                out.bufferedWriter().use { w ->
-                    dir.listFiles()?.sortedBy { it.name }?.forEach { f ->
-                        f.bufferedReader().useLines { lines -> lines.forEach { w.write(it); w.newLine() } }
-                    }
+                deleteOldExports(outDir)
+                val file = File(outDir, exportName("-" + UUID.randomUUID().toString().take(8)))
+                try {
+                    file.outputStream().use { copyLog(dir, it) }
+                } catch (e: Exception) {
+                    file.delete()
+                    throw e
                 }
-                out
+                file
             }
         }
 
+        /** Writes all day files to [out], which stays open. */
+        fun writeExport(context: Context, out: OutputStream) {
+            val dir = logDir(context)
+            runOnWriter { copyLog(dir, out) }
+        }
+
+        private fun copyLog(dir: File, out: OutputStream) {
+            val w = out.bufferedWriter()
+            dir.listFiles()?.sortedBy { it.name }?.forEach { f ->
+                f.bufferedReader().useLines { lines -> lines.forEach { w.write(it); w.newLine() } }
+            }
+            w.flush()
+        }
+
         /** Export file name: plain .txt (one JSON object per line), which more apps accept than .jsonl. */
-        fun exportName(): String =
-            "mirabelle-usage-${SimpleDateFormat("yyyyMMdd-HHmm", Locale.US).format(Date())}.txt"
+        fun exportName(suffix: String = ""): String =
+            "mirabelle-usage-${SimpleDateFormat("yyyyMMdd-HHmm", Locale.US).format(Date())}$suffix.txt"
 
         /** The newest whole lines of the log, at most [maxChars] characters (reads from the end). */
         fun tail(context: Context, maxChars: Int): String {

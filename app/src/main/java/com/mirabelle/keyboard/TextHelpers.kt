@@ -4,6 +4,7 @@ import android.icu.text.BreakIterator
 import android.text.InputType
 import android.view.inputmethod.EditorInfo
 import com.mirabelle.keyboard.engine.DeterministicPredictor
+import com.mirabelle.keyboard.engine.KeyLayouts
 import com.mirabelle.keyboard.engine.PersonalWords
 import java.util.Locale
 
@@ -130,6 +131,16 @@ internal object TextHelpers {
         return if (stem.isEmpty()) emptyMap() else predictor.nextLetterProbabilities(stem)
     }
 
-    /** Redacts strings containing UTF-16 surrogates (emoji) before writing to the log (P-2, K-8). */
-    fun redactSurrogates(text: String): String = if (text.any { Character.isSurrogate(it) }) "" else text
+    /** The emoji page's faces and emoji, without its ⇧ and ⌫ keys. */
+    private val EMOJI_KEYS = KeyLayouts.EMOJI.flatten() - setOf("⇧", "⌫")
+
+    /**
+     * [text], or nothing when it holds an emoji or a part of one (P-2, K-8): a key of the emoji
+     * page, a surrogate, a pictograph written as one char, a variation selector or a joiner.
+     */
+    fun redactSurrogates(text: String): String =
+        if (text.any(::isEmojiPart) || EMOJI_KEYS.any { it in text }) "" else text
+
+    private fun isEmojiPart(c: Char): Boolean =
+        c.isSurrogate() || c == '\uFE0F' || c == '\u200D' || Character.getType(c) == Character.OTHER_SYMBOL.toInt()
 }

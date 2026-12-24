@@ -51,7 +51,8 @@ English/French Android keyboard with deterministic autocorrect. Target device: P
   faces and the most used emoji (`KeyLayouts.EMOJI`).
   Number, PIN, phone and date/time fields show only a dedicated keypad (`KeypadKind`, `KeyLayouts.keypad`);
   email and URL fields put `@` or `/` in place of `,` on the bottom row on the letter page (`KeyLayouts.bottomLeftKey`);
-  text fields open on the page last used in a text field.
+  text fields open on the page last used in a text field (the typing test field opens on letters
+  without overwriting that remembered page).
 - The mirabelle key held opens Settings; there is no menu on the keyboard. While a typing test
   session is running in its field the mirabelle key is gold-tinted (`kb_log_key`); nothing else marks it.
 - Space shows `◂ EN ▸` / `◂ FR ▸` (`◂ ▸` for both), or `␣ ›word` when it will
@@ -82,7 +83,7 @@ English/French Android keyboard with deterministic autocorrect. Target device: P
   correction restores the typed word. Settings' Correction level (Off, Gentle, Normal, Bold,
   Custom) is a fixed margin and tap slack (`engine/Correction.kt`); no other constant is a setting.
 - Space never corrects a word of the other language (adding an apostrophe or accents is
-  allowed), never removes a typed apostrophe or accent, never drops the first letter typed, and never picks a correction when another is
+  allowed), never removes a typed apostrophe, hyphen or accent, never drops the first letter typed, and never picks a correction when another is
   closer to the taps by more than `SPACE_COST_SLACK`. English `i`/`i'm` get `›I`/`›I'm`.
 - The engine runs off the main thread; Space applies only a correction shown for the word as
   typed. Keep per-keystroke main-thread work small.

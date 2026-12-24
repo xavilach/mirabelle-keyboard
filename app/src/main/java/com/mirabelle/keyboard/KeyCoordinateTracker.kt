@@ -58,7 +58,7 @@ class KeyCoordinateTracker {
         return KeyTouch(t.x / px, t.y / py, t.primaryChar)
     }
 
-    fun registerKey(button: Button, char: Char) {
+    fun registerKey(button: Button, char: Char, bottomExtra: Int = 0) {
         val gen = generation
         button.post {
             if (gen == generation && button.isAttachedToWindow && button.width > 0 && button.height > 0) {
@@ -67,7 +67,8 @@ class KeyCoordinateTracker {
                 val rect = KeyRect(loc[0].toFloat(), loc[1].toFloat(), button.width.toFloat(), button.height.toFloat())
                 val key = char.lowercaseChar()
                 rects[key] = rect
-                centers[key] = rect.centerX to rect.centerY
+                val visualCenterY = rect.top + (rect.height - bottomExtra).coerceAtLeast(1f) / 2f
+                centers[key] = rect.centerX to visualCenterY
                 averageKeyWidthPx = button.width.toFloat()
                 unitCache = null
             }

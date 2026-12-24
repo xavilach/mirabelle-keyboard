@@ -371,4 +371,61 @@ class PredictorRulesTest {
             java.util.Locale.setDefault(prev)
         }
     }
+
+    @Test
+    fun hyphenatedWordsKeepPrefixAndNeverStripHyphen() {
+        // Spec: W-2, W-9
+        val en = dict(
+            "fast" to 6000,
+            "track" to 6000,
+            "up" to 7000,
+            "to" to 7000,
+            "date" to 6000,
+            "board" to 6000,
+            "co-op" to 5000,
+            "glooped" to 5000,
+            "gloop" to 5000
+        )
+        assertEquals("fast-track", en.en("fast-trcak").spaceWord)
+        val valid = en.en("fast-track")
+        assertTrue(valid.typedIsWord)
+        assertEquals(-1, valid.spaceIndex)
+        assertEquals("up-to-date", en.en("up-to-datr").spaceWord)
+        val inDict = en.en("co-op")
+        assertTrue(inDict.typedIsWord)
+        assertEquals(-1, inDict.spaceIndex)
+
+        // Trailing hyphen offers nothing and never strips the hyphen.
+        val trailing = en.en("fast-")
+        assertTrue(trailing.candidates.isEmpty())
+        assertEquals(-1, trailing.spaceIndex)
+        val unknownTrailing = en.en("zxq-")
+        assertTrue(unknownTrailing.candidates.isEmpty())
+        assertEquals(-1, unknownTrailing.spaceIndex)
+
+        // Non-word prefix never has its hyphen removed by Space, and multi-hyphen words never lose one.
+        assertNull(en.en("glo-op").spaceWord)
+        val multi = dict("a-bc" to 6000)
+        assertNull(multi.en("a-b-c").spaceWord)
+        // First-letter drop rule still applies to the segment after the hyphen.
+        assertEquals(-1, en.en("fast-gboard").spaceIndex)
+        // Whole-dictionary hyphenated entries win over segment splitting even when each part is a word.
+        val fr = dict(
+            "peut" to 6000,
+            "etr" to 4000,
+            "être" to 6500,
+            "peut-être" to 6200,
+            "la" to 7000,
+            "bas" to 6000,
+            "là-bas" to 6000,
+            "vis" to 5500,
+            "a" to 7000,
+            "vis-à-vis" to 5500,
+            "école" to 6000
+        )
+        assertEquals("là-bas", fr.fr("la-bas").spaceWord)
+        assertEquals("vis-à-vis", fr.fr("vis-a-vis").spaceWord)
+        assertEquals("peut-être", fr.fr("peut-etr").spaceWord)
+        assertEquals("peut-l'école", fr.fr("peut-l'ecole").spaceWord)
+    }
 }

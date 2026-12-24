@@ -228,8 +228,9 @@ class DeterministicPredictor {
     }
 
     /** Like [frequency]; with [elision], an elision counts as its stem: "l'école" as "école". */
-    fun frequencyWithElision(token: String, elision: Boolean): Int {
-        val snap = state
+    fun frequencyWithElision(token: String, elision: Boolean): Int = frequencyWithElision(state, token, elision)
+
+    private fun frequencyWithElision(snap: State, token: String, elision: Boolean): Int {
         val whole = frequency(snap, token)
         if (whole > 0) return whole
         val i = elisionIndex(token, elision)
@@ -336,7 +337,28 @@ class DeterministicPredictor {
     ): Suggestions {
         if (typed.isEmpty()) return Suggestions.EMPTY
         val snap = state
-        val cut = elisionIndex(typed, elision)
+        if (typed.endsWith('-') && frequency(snap, typed) == 0) return Suggestions(emptyList(), -1, false)
+        val whole = suggestWithPrefix(snap, typed, touches, keyCenters, elision, limit, previous, hyphenCut = 0)
+        if (whole.typedIsWord || '-' !in typed) return whole
+        val hyphens = typed.count { it == '-' }
+        if (whole.candidates.any { it.kind == Kind.CORRECTION && it.word.count { c -> c == '-' } >= hyphens }) return whole
+        val hyphenCut = hyphenPrefixIndex(snap, typed, elision)
+        if (hyphenCut == 0) return whole
+        return suggestWithPrefix(snap, typed, touches, keyCenters, elision, limit, previous, hyphenCut)
+    }
+
+    private fun suggestWithPrefix(
+        snap: State,
+        typed: String,
+        touches: List<KeyTouch>,
+        keyCenters: KeyCenters,
+        elision: Boolean,
+        limit: Int,
+        previous: List<String>?,
+        hyphenCut: Int
+    ): Suggestions {
+        val elisionCut = elisionIndex(typed.substring(hyphenCut), elision)
+        val cut = hyphenCut + elisionCut
         val prefix = typed.substring(0, cut)
         val stem = typed.substring(cut)
         val typedIsWord = frequency(snap, typed) > 0 || (cut > 0 && frequency(snap, stem) > 0)
@@ -347,7 +369,8 @@ class DeterministicPredictor {
         val model = nextWords
         val context = when {
             model == null -> emptyMap()
-            cut > 0 -> model.followers((previous ?: emptyList()) + normalizeKey(prefix))
+            elisionCut > 0 -> model.followers((previous ?: emptyList()) + normalizeKey(typed.substring(hyphenCut, cut)))
+            hyphenCut > 0 -> emptyMap()
             else -> model.followers(previous)
         }
         val sequel = if (cut > 0) null else model?.sequel(previous)
@@ -366,7 +389,7 @@ class DeterministicPredictor {
             return Suggestions((listOf(fix) + ranked.filter { it.word != capital }).take(limit), if (limit > 0) 0 else -1, typedIsWord)
         }
         // Check Space rules against the full ranked list so completions cannot push closer corrections past limit (W-3, W-9).
-        val chosen = if (typedIsWord) -1 else spaceChoice(allRanked, typed, foreign)
+        val chosen = if (typedIsWord) -1 else spaceChoice(allRanked, typed, foreign, prefix.length)
         val space = if (chosen in 0 until limit) chosen else -1
         return Suggestions(ranked, space, typedIsWord)
     }
@@ -392,7 +415,7 @@ class DeterministicPredictor {
      * Index of the correction Space may apply: clearly best, close in length, within budget.
      * [stem] is the whole token as typed, elision included, like the ranked words.
      */
-    private fun spaceChoice(ranked: List<Candidate>, stem: String, foreign: Boolean): Int {
+    private fun spaceChoice(ranked: List<Candidate>, stem: String, foreign: Boolean, prefixLen: Int = 0): Int {
         val rule = spaceRule
         val typedKey = stem.lettersKey()
         val typedLetters = typedKey.length
@@ -402,9 +425,12 @@ class DeterministicPredictor {
         // A word of the other language may only gain an apostrophe or accents ("dont" -> "don't").
         if (foreign && bestKey != typedKey) return -1
         // Never drop the first letter typed ("gboard" -> "board"): it was meant.
-        if (typedKey.length == bestKey.length + 1 && typedKey.substring(1) == bestKey) return -1
-        // Never take away an apostrophe the user typed ("J'ai" -> "Jai").
+        val typedPart = stem.substring(prefixLen).lettersKey()
+        val bestPart = best.value.word.substring(min(prefixLen, best.value.word.length)).lettersKey()
+        if (typedPart.length == bestPart.length + 1 && typedPart.substring(1) == bestPart) return -1
+        // Never take away an apostrophe or hyphen the user typed ("J'ai" -> "Jai", "a-b" -> "ab").
         if (stem.any { it == '\'' || it == '’' } && best.value.word.none { it == '\'' || it == '’' }) return -1
+        if (best.value.word.count { it == '-' } < stem.count { it == '-' }) return -1
         // Never take away an accent the user typed ("Â" -> "A"): it was picked. Changing it is
         // a slip like any other ("aprés" -> "après").
         if (accented(best.value.word) < accented(stem)) return -1
@@ -675,6 +701,13 @@ class DeterministicPredictor {
             if (ch !in w) count++
         }
         return count * TuningConfig.ACCENT_MISMATCH
+    }
+
+    private fun hyphenPrefixIndex(snap: State, typed: String, elision: Boolean): Int {
+        val dash = typed.lastIndexOf('-')
+        if (dash <= 0 || frequency(snap, typed) > 0) return 0
+        val head = typed.substring(0, dash)
+        return if (head.split('-').all { it.isNotEmpty() && frequencyWithElision(snap, it, elision) > 0 }) dash + 1 else 0
     }
 
     private fun elisionIndex(token: String, elision: Boolean): Int {

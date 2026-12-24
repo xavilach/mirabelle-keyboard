@@ -162,6 +162,10 @@ class AutocorrectCorpusTest {
             // More slips, and words of the other language left alone
             Case("plin", "plein", Expect.SPACE),
             Case("rempace", "remplace", Expect.CHIP),
+            Case("la-bas", "là-bas", Expect.SPACE),
+            Case("vis-a-vis", "vis-à-vis", Expect.SPACE),
+            Case("est-cr", "est-ce", Expect.SPACE),
+            Case("peut-etr", "peut-être", Expect.SPACE),
             Case("Remove", "Remove", Expect.KEEP),
             Case("azerty", "azerty", Expect.KEEP)
         )

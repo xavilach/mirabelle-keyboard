@@ -53,6 +53,13 @@ class KeyButton @JvmOverloads constructor(
                 invalidate()
             }
         }
+    var insetBottom = 0
+        set(value) {
+            if (field != value) {
+                field = value
+                invalidate()
+            }
+        }
 
     /** Drawn in the middle of the key in place of a text label (the 123 key's mirabelle). */
     var centerIcon: Drawable? = null
@@ -72,10 +79,12 @@ class KeyButton @JvmOverloads constructor(
 
     override fun onDraw(canvas: Canvas) {
         super.onDraw(canvas)
+        val bottom = if (insetBottom > 0) insetBottom else insetY
         centerIcon?.let { icon ->
-            val size = (minOf(width - 2 * insetX, height - 2 * insetY) * iconScale).toInt()
+            val drawHeight = height - insetY - bottom
+            val size = (minOf(width - 2 * insetX, drawHeight) * iconScale).toInt()
             val left = (width - size) / 2
-            val top = (height - size) / 2
+            val top = insetY + (drawHeight - size) / 2
             icon.setBounds(left, top, left + size, top + size)
             icon.draw(canvas)
         }

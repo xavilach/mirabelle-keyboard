@@ -8,9 +8,11 @@ import java.util.Locale
  * right without the accent are handled, and only once the next word is typed:
  *
  *  - "a" + a set phrase word or an infinitive -> "à" ("a côté" -> "à côté", "a faire" ->
- *    "à faire"), unless a subject comes just before ("il a ...").
+ *    "à faire"), unless a subject or a pronoun comes just before ("il a ...", "il nous a ...").
+ *    Words that follow the verb as well ("a peu", "a plusieurs") only at the start of a clause
+ *    ("A quelle heure"), where "a" cannot be the verb.
  *  - "<avoir> du" + an infinitive -> "dû" ("j'ai du dormir" -> "j'ai dû dormir").
- *  - "ou" after "là", "par", "partout", "n'importe" -> "où"; "d'ou", "jusqu'ou" -> "d'où", "jusqu'où".
+ *  - "ou" after "là", "par", "partout", "n'importe" -> "où" (not "partout ou presque"); "d'ou", "jusqu'ou" -> "d'où", "jusqu'où".
  *  - "sur" -> "sûr" in "bien sur" (unless an article follows: "bien sur la table"), and after
  *    "pas" or a form of "être" when "que" or "de" follows ("je suis sur que" -> "sûr que").
  *
@@ -36,20 +38,22 @@ object ContextAccents {
         val next = typed.lowercase(Locale.ROOT).replace('’', '\'')
 
         if (prev == "a" || prev == "A") {
-            if (prevPrev != null && prevPrev in SUBJECTS) return null
-            if (next in A_PHRASES || isInfinitive(next, isWord)) {
+            if (prevPrev != null && prevPrev in BEFORE_VERB_A) return null
+            val clauseStart = prevPrev == null || prevPrev.last() in CLAUSE_END
+            if (next in A_PHRASES || (clauseStart && next in A_PHRASES_AT_START) || isInfinitive(next, isWord)) {
                 return Fix("$prev ", if (prev == "A") "À " else "à ")
             }
         }
         if (prev.equals("du", ignoreCase = true) &&
             prevPrev != null &&
             prevPrev in AVOIR &&
+            next !in NOUN_INFINITIVES &&
             isInfinitive(next, isWord)
         ) {
             return Fix("$prev ", accentLast(prev, 'û') + " ")
         }
         val prevLower = prev.lowercase(Locale.ROOT).replace('’', '\'')
-        if (prevLower == "ou" && prevPrev != null && prevPrev in OU_PLACE) {
+        if (prevLower == "ou" && prevPrev != null && prevPrev in OU_PLACE && !(prevPrev == "partout" && next == "presque")) {
             return Fix("$prev ", accentLast(prev, 'ù') + " ")
         }
         if (prevLower == "d'ou" || prevLower == "jusqu'ou") {
@@ -80,13 +84,24 @@ object ContextAccents {
         return if (i in 0 until w.lastIndex) w.substring(i + 1) else w
     }
 
-    fun isInfinitive(w: String, isWord: (String) -> Boolean): Boolean =
-        w.length >= 4 && INFINITIVE_ENDINGS.any { w.endsWith(it) } && w !in NOT_INFINITIVES && isWord(w)
+    /**
+     * [w] is an infinitive. The endings alone do not tell: "encore", "octobre", "pouvoir" and
+     * "papier" have them too. An "-er" verb also has its participle in the dictionary
+     * ("manger", "mangé"); the "-ir" and "-re" verbs are listed.
+     */
+    fun isInfinitive(w: String, isWord: (String) -> Boolean): Boolean = when {
+        w.endsWith("er") -> w.length >= 4 && w !in NOT_ER_VERBS && isWord(w) && isWord(w.dropLast(2) + "é")
+        else -> w in IR_VERBS || w in RE_VERBS
+    }
 
-    private val INFINITIVE_ENDINGS = listOf("er", "ir", "re")
+    /** Words just before "a" that make it the verb: its subject or a pronoun ("il a", "il nous a"). */
+    private val BEFORE_VERB_A = setOf(
+        "il", "elle", "on", "qui", "ça", "ca", "cela", "ce", "y", "tout", "personne", "rien",
+        "nous", "vous", "lui", "leur"
+    )
 
-    /** Words after which "a" is the verb ("il a ..."). */
-    private val SUBJECTS = setOf("il", "elle", "on", "qui", "ça", "ca", "cela", "ce", "y", "tout", "personne", "rien")
+    /** A word ending with one of these closes its clause: "Bonjour, a quelle heure". */
+    private const val CLAUSE_END = ".,;:!?…("
 
     private val AVOIR = setOf(
         "ai", "as", "a", "avons", "avez", "ont", "avais", "avait", "avions", "aviez", "avaient",
@@ -113,29 +128,63 @@ object ContextAccents {
 
     /** Words that follow "à" in set phrases (and never the verb "a"). */
     private val A_PHRASES = setOf(
-        "côté", "cause", "travers", "peine", "peu", "nouveau", "part", "droite", "gauche",
-        "condition", "propos", "moins", "pied", "temps", "mesure", "priori", "posteriori",
-        "jamais", "demain", "bientôt", "toi", "moi", "lui", "eux", "elles", "nous", "vous",
-        "chaque", "chacun", "plusieurs", "quel", "quelle", "quels", "quelles", "partir",
-        "vélo", "cheval", "midi", "minuit", "paris"
+        "côté", "cause", "travers", "peine", "nouveau", "part", "droite", "gauche",
+        "condition", "propos", "pied", "temps", "mesure", "priori", "posteriori",
+        "demain", "bientôt", "toi", "moi", "lui", "eux", "elles", "nous", "vous",
+        "partir", "vélo", "cheval", "midi", "minuit", "paris"
     )
 
-    /** Common words with an infinitive ending that are not verbs. */
-    private val NOT_INFINITIVES = setOf(
-        "hier", "cher", "fier", "hiver", "premier", "dernier", "entier", "léger",
-        "plaisir", "désir", "avenir", "souvenir", "loisir", "soir", "noir", "espoir", "miroir",
-        "couloir", "trottoir", "frère", "père", "mère", "autre", "notre", "votre", "lettre",
-        "livre", "libre", "centre", "contre", "entre", "ordre", "nombre", "membre", "titre",
-        "prière", "manière", "matière", "lumière", "guerre", "terre", "pierre", "verre", "genre",
-        "quatre", "propre", "chambre", "ombre", "rivière", "carrière", "frontière", "première",
-        "dernière", "chaire", "affaire", "salaire", "histoire", "gloire", "mémoire", "victoire",
-        "foire", "poire", "dossier", "papier", "métier", "quartier", "chantier",
-        "panier", "escalier", "janvier", "février", "acier", "bouclier",
-        "pire", "sire", "empire", "navire", "cire", "sourire",
-        "super", "laser", "poker", "user", "power", "timer", "hacker", "leader", "manager",
-        "never", "over", "ever", "other", "water", "after", "under", "paper", "letter",
-        "nature", "culture", "voiture", "aventure", "structure", "lecture", "écriture", "ouverture",
-        "heure", "beurre", "meilleure", "intérieure", "extérieure", "supérieure", "mesure",
-        "barre"
+    /** Words that follow "à" in set phrases and the verb "a" as well ("Marie a plusieurs amis"). */
+    private val A_PHRASES_AT_START = setOf(
+        "peu", "moins", "jamais", "chaque", "chacun", "plusieurs", "quel", "quelle", "quels", "quelles"
+    )
+
+    /** Words that look like an "-er" verb beside its participle, but are mostly something else. */
+    private val NOT_ER_VERBS = setOf(
+        "cher", "officier", "berger", "boucher", "amer", "river", "inter", "user", "booster", "trainer", "hacker"
+    )
+
+    /** Infinitives that are nouns after "du" ("il y a du rire"). */
+    private val NOUN_INFINITIVES = setOf(
+        "savoir", "devoir", "rire", "sourire", "dîner", "déjeuner", "goûter", "souper", "poster", "scanner"
+    )
+
+    private fun words(list: String): Set<String> = list.split(' ').toHashSet()
+
+    /** The common verbs in "-ir"; "pouvoir" is left out, as it is mostly a noun after "a" and "du". */
+    private val IR_VERBS = words(
+        "avoir voir savoir vouloir recevoir devoir revoir prévoir entrevoir concevoir apercevoir " +
+            "percevoir décevoir promouvoir émouvoir pourvoir valoir pleuvoir asseoir partir repartir sortir " +
+            "ressortir venir devenir redevenir revenir prévenir intervenir parvenir survenir subvenir " +
+            "convenir tenir obtenir soutenir maintenir retenir contenir entretenir détenir appartenir " +
+            "abstenir ouvrir rouvrir couvrir recouvrir découvrir redécouvrir offrir souffrir courir parcourir " +
+            "recourir secourir concourir mourir servir dormir endormir rendormir sentir ressentir mentir " +
+            "démentir vêtir revêtir fuir enfuir bouillir cueillir accueillir recueillir acquérir conquérir " +
+            "reconquérir finir choisir réfléchir fournir établir rétablir réussir remplir investir réinvestir " +
+            "saisir subir définir redéfinir nourrir réagir agir interagir garantir réunir accomplir grandir " +
+            "agrandir franchir bâtir guérir aboutir punir enrichir convertir vomir ralentir élargir jouir " +
+            "réjouir obéir désobéir avertir unir approfondir envahir trahir pourrir affaiblir faiblir " +
+            "atterrir vieillir rajeunir applaudir abolir maigrir refroidir répartir démolir éclaircir " +
+            "rebondir divertir rafraîchir ravir rougir épanouir blanchir surgir embellir fleurir assouvir " +
+            "adoucir évanouir périr raccourcir durcir arrondir bénir garnir jaillir mûrir frémir assouplir " +
+            "alourdir engloutir gémir ternir pâlir chérir rétrécir enfouir polir noircir rôtir éblouir " +
+            "attendrir"
+    )
+
+    /** The common verbs in "-re". */
+    private val RE_VERBS = words(
+        "être faire refaire défaire satisfaire distraire extraire soustraire dire redire interdire " +
+            "contredire prédire lire relire élire écrire réécrire décrire inscrire prescrire souscrire rire " +
+            "sourire survivre vivre revivre suivre poursuivre prendre reprendre apprendre comprendre " +
+            "surprendre entreprendre rendre vendre revendre attendre entendre étendre détendre prétendre " +
+            "défendre descendre redescendre dépendre suspendre pendre répandre fendre fondre confondre " +
+            "répondre correspondre tondre perdre mordre tordre coudre résoudre dissoudre peindre repeindre " +
+            "éteindre atteindre craindre plaindre contraindre restreindre feindre enfreindre joindre " +
+            "rejoindre mettre remettre admettre permettre promettre compromettre soumettre commettre " +
+            "transmettre émettre omettre battre abattre combattre débattre rabattre rompre interrompre " +
+            "corrompre connaître reconnaître paraître apparaître disparaître comparaître naître renaître " +
+            "croître accroître croire boire conduire reconduire produire reproduire construire reconstruire " +
+            "détruire réduire traduire introduire séduire instruire déduire induire nuire cuire luire " +
+            "conclure inclure exclure clore plaire taire vaincre convaincre foutre"
     )
 }

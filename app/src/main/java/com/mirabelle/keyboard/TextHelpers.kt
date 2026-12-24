@@ -4,12 +4,11 @@ import android.icu.text.BreakIterator
 import android.text.InputType
 import android.view.inputmethod.EditorInfo
 import com.mirabelle.keyboard.engine.DeterministicPredictor
+import com.mirabelle.keyboard.engine.PersonalWords
 import java.util.Locale
 
 /** Pure text, cursor-range and field-label helpers extracted from [BilingualImeService]. */
 internal object TextHelpers {
-
-    private val FRENCH_ELISIONS = setOf("l", "d", "j", "m", "n", "s", "t", "c", "qu", "jusqu", "lorsqu", "puisqu")
 
     fun isWordChar(c: Char): Boolean = c.isLetter() || c == '\'' || c == '’' || c == '-'
 
@@ -120,7 +119,7 @@ internal object TextHelpers {
     private fun stemProbabilities(typed: String, french: Boolean, predictor: DeterministicPredictor): Map<Char, Double> {
         val stem = if (french) {
             val cut = typed.indexOfFirst { it == '\'' || it == '’' }
-            if (cut > 0 && typed.substring(0, cut).lowercase(Locale.ROOT) in FRENCH_ELISIONS) {
+            if (cut > 0 && typed.substring(0, cut).lowercase(Locale.ROOT) in PersonalWords.ELISIONS) {
                 typed.substring(cut + 1)
             } else {
                 typed

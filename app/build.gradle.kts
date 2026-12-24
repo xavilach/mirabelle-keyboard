@@ -10,8 +10,8 @@ android {
         applicationId = "com.mirabelle.keyboard"
         minSdk = 26
         targetSdk = 36
-        versionCode = 60
-        versionName = "1.36.9"
+        versionCode = 61
+        versionName = "1.36.10"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }

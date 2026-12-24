@@ -1,3 +1,11 @@
+# 1.36.10
+- Space keeps more real words that look like a typo, in English and in French.
+- French accents from context no longer change ordinary nouns and adverbs.
+- With both languages, common English words at the start of a sentence stay English.
+- Swapped two-letter words are found, and a first letter typed twice is fixed.
+- Suggestions come faster on long words.
+- A French or English word added to your personal words stays in its language.
+
 # 1.36.9
 - Suggestions from the words before are cleaner around numbers, symbols and hyphenated words.
 - Safer builds: each release is checked for internet permission and signed in a separate step.

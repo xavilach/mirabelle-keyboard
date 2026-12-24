@@ -37,6 +37,8 @@ class DictionaryManager(private val context: Context) {
         enPredictor.isForeignWord = { frPredictor.isWordWithElision(it, elision = true) }
         frPredictor.isForeignWord = { enPredictor.isWord(it) }
         refreshPersonal()
+        // Words given before the dictionaries were loaded are shared out again: each language's own words count.
+        synchronized(personalLock) { applyPersonal() }
         isLoaded = true
     }
 
@@ -84,8 +86,8 @@ class DictionaryManager(private val context: Context) {
 
     private fun applyPersonal() {
         val words = personal.words
-        enPredictor.setPersonal(words)
-        frPredictor.setPersonal(words)
+        enPredictor.setPersonal(words, other = frPredictor)
+        frPredictor.setPersonal(words, other = enPredictor)
     }
 
     /** Series continue (N-4) when on (Settings → Developer). */

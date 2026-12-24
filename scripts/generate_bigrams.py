@@ -38,7 +38,10 @@ MIN_TOTAL_2 = 12
 START = "<s>"
 HOLDOUT_EVERY = 50     # with --holdout: every 50th sentence is set aside for testing
 
-ELISIONS = ("l'", "d'", "j'", "n'", "s'", "m'", "t'", "c'", "qu'", "jusqu'", "lorsqu'", "puisqu'")
+ELISIONS = (
+    "l'", "d'", "j'", "n'", "s'", "m'", "t'", "c'", "qu'", "jusqu'", "lorsqu'", "puisqu'",
+    "quoiqu'",
+)
 LETTERS = "[a-zà-öø-ÿœæ]+"
 # In order: anything holding a digit ("3", "3rd", "20:30", "1,000"), a word with its inner
 # apostrophes and hyphens, a sentence end, any other mark but the comma.

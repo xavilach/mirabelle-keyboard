@@ -37,6 +37,24 @@ FRAGMENTS = {
 # word next to them on the keyboard ("ne" for "me", "nr" for "mr").
 NOT_WORDS = {"en": {"ne", "nr"}, "fr": set()}
 
+# Everyday words that look like a misspelling of a far more common one ("ill" for "I'll", "tas"
+# for "t'as", "prefect" for "perfect", "utilises" for "utilisés"). The two passes below keep
+# them, so Space never changes them, and the script fails if one is missing from the result.
+REAL_WORDS = {
+    "en": {
+        "ill", "id", "wed", "prefect", "urn", "stoop", "veer", "bellow", "hiss",
+        "carer", "hoot", "lien", "oof", "putt", "tsar",
+    },
+    "fr": {
+        "quelle", "quelles", "tas", "dune", "lest", "datte", "conter", "cancre", "serrait",
+        # present-tense verbs whose participle is more common ("tu utilises", "je publie")
+        "abandonnes", "accuses", "associes", "bloques", "coince", "confirmes", "diffuses",
+        "engages", "installes", "invites", "localise", "maries", "mentionnes", "nommes",
+        "occupes", "organises", "payes", "persuade", "proposes", "publie", "publies", "retires",
+        "supprimes", "tires", "traites", "tues", "utilises",
+    },
+}
+
 EN_CAPITALIZED = {"i": "I", "i'm": "I'm", "i've": "I've", "i'll": "I'll", "i'd": "I'd"}
 
 EXTRA_EN = [
@@ -80,11 +98,12 @@ def bare(w: str) -> str:
     return "".join(c for c in nfd if "a" <= c <= "z")
 
 
-def drop_unaccented_misspellings(words: dict[str, int]) -> dict[str, int]:
+def drop_unaccented_misspellings(words: dict[str, int], keep: set[str]) -> dict[str, int]:
     """wordfreq keeps common misspellings like 'ecole', 'cest', 'jaime', 'dont' (for don't).
     Drop a plain-letters entry when a spelled-with-accents/apostrophe variant of it is at least
     5x more frequent (scores are zipf*1000, so 700 points). Real pairs such as ou/où, a/à,
-    sur/sûr, la/là survive because the plain word is the frequent one or close to it."""
+    sur/sûr, la/là survive because the plain word is the frequent one or close to it, and the
+    words of [keep] always do."""
     best: dict[str, tuple[str, int]] = {}
     for w, score in words.items():
         if bare(w) != w.lower() and (bare(w) not in best or score > best[bare(w)][1]):
@@ -92,17 +111,17 @@ def drop_unaccented_misspellings(words: dict[str, int]) -> dict[str, int]:
     out = {}
     for w, score in words.items():
         b = bare(w)
-        if b == w.lower() and b in best and best[b][1] - score >= 700:
+        if w not in keep and b == w.lower() and b in best and best[b][1] - score >= 700:
             continue
         out[w] = score
     return out
 
 
-def drop_rare_misspellings(words: dict[str, int]) -> dict[str, int]:
+def drop_rare_misspellings(words: dict[str, int], keep: set[str]) -> dict[str, int]:
     """wordfreq also keeps frequent misspellings ('teh', 'recieve', 'untill', 'realy', 'aprés',
     'déja', 'toujour'). A dictionary word is never corrected on Space,
     so these would block the fix. Drop a rare entry when a much more common word is one cheap
-    slip away from it. Scores are zipf*1000: 2000 points = 100x more common."""
+    slip away from it, unless it is in [keep]. Scores are zipf*1000: 2000 points = 100x more common."""
     by_lower = {w.lower(): s for w, s in words.items()}
     accent_groups: dict[str, list[str]] = {}
     for w in words:
@@ -122,6 +141,9 @@ def drop_rare_misspellings(words: dict[str, int]) -> dict[str, int]:
     out = {}
     dropped = []
     for w, score in words.items():
+        if w in keep:
+            out[w] = score
+            continue
         lw = w.lower()
         slip = score < 3300 and len(lw) >= 3 and any(by_lower.get(v, 0) >= score + 2000 for v in variants(lw))
         # Same word with a missing or wrong accent ("déja" for "déjà", "aprés" for "après"),
@@ -178,8 +200,11 @@ def build_lexicon(lang: str, extras: list[str], out_file: Path) -> None:
         score = int(zipf_frequency(w, lang) * 1000)
         words[w] = max(words.get(w, 0), score, 3500)
 
-    words = drop_unaccented_misspellings(words)
-    words = drop_rare_misspellings(words)
+    words = drop_unaccented_misspellings(words, REAL_WORDS[lang])
+    words = drop_rare_misspellings(words, REAL_WORDS[lang])
+    missing = sorted(REAL_WORDS[lang] - words.keys())
+    if missing:
+        raise SystemExit(f"{lang}: real words missing from the dictionary: {', '.join(missing)}")
     sorted_items = sorted(words.items(), key=lambda kv: kv[1], reverse=True)
     with out_file.open("w", encoding="utf-8") as f:
         for w, score in sorted_items:

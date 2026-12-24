@@ -23,7 +23,7 @@ Every line has `t` (epoch ms) and `e` (event).
 | `e` | Fields | Meaning |
 | --- | --- | --- |
 | `field_start` / `field_end` | `app`, `inputType`, `imeOptions`, `lang` (en, fr, both), `restarting` | The keyboard opened on a field / that field lost focus (once per `field_start`). |
-| `layout` | `layout`, `density`, `screenW`, `screenH`, `keys` {char: [left, top, width, height]} | Letter key rectangles, in the same pixels as `tap`. |
+| `layout` | `layout`, `density`, `screenW`, `screenH`, `keys` {char: [left, top, width, height]} | Letter key touch rectangles, in the same pixels as `tap` (row 3 heights include the extra downward reach above Space). |
 | `tap` | `key`, `x`, `y`, `shift`, `composing` (before the tap) | A letter key press. |
 | `key` | `key`, `composing` | Another key (⇧, symbols, apostrophe); `digit` for a number-row or `123` digit key (which digit is not logged). |
 | `inword_suggest` | `word`, `words` | Cursor placed inside a word: suggestions for the whole word. |

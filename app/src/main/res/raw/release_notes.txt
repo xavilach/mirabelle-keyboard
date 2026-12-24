@@ -1,3 +1,10 @@
+# 1.36.8
+- Punctuation on the symbol pages now accepts pending autocorrect fixes just like period and comma.
+- Hyphenated words keep the hyphen and correct the part typed after it.
+- Sliding Space past the end of text still types a space instead of merging words.
+- Slightly more downward reach on the bottom letter row to reduce accidental Space taps.
+- Typing test starts in the selected language and opens each new sentence on letters.
+
 # 1.36.7
 - Removed the separate updater app; Settings → Setup now opens GitHub releases directly.
 

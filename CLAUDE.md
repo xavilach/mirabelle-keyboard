@@ -11,8 +11,7 @@ English/French Android keyboard with deterministic autocorrect. Target device: P
   The one record of versions is the release notes, `app/src/main/res/raw/release_notes.txt`:
   each version adds a `# <version>` section on top, a few short `- ` lines in the user's words,
   saying in general what changed: no example words or specific cases.
-  Settings lists them (`WhatsNew`); CI publishes the newest as the GitHub release's notes, which
-  the updater shows.
+  Settings lists them (`WhatsNew`); CI publishes the newest as the GitHub release's notes.
 - Never commit private data: no usage logs (`*.jsonl`, `mirabelle-usage-*`), no sentences
   someone typed, no signing keys or passwords. A usage log only shows which corner cases to
   handle: no word seen in a log, not even one, goes into code, data lists, tests, comments,
@@ -117,10 +116,8 @@ English/French Android keyboard with deterministic autocorrect. Target device: P
   run with no personal words.
 
 ## Privacy and platform
-- The keyboard has no `INTERNET` permission, no telemetry. The separate updater app (`updater/`,
-  `com.mirabelle.updater`) is the only part online: it reads this repo's latest GitHub release and
-  opens the validated release APK URL for `mirabelle-<version>.apk` / `mirabelle-updater-<version>.apk`
-  in the system browser when newer, nothing else.
+- The keyboard has no `INTERNET` permission, no telemetry. Settings → Setup has a "Check for
+  updates" button that opens this repository's latest GitHub release page in the system browser.
 - A crash is recorded in `crash.jsonl` in `noBackupFilesDir` (exception types and code lines only,
   no messages); Settings → Developer shows the newest.
 - Typing-test log on the phone only (in `noBackupFilesDir`, excluded from Android backups);
@@ -142,5 +139,4 @@ English/French Android keyboard with deterministic autocorrect. Target device: P
   engine coverage below 95% lines / 85% branches, an engine mutation score (Pitest) below 80%,
   and Android lint errors. A new engine rule gets a test that would fail if the rule broke.
 - With each change also update `docs/FEATURES.md` (and `docs/USAGE_LOG.md` for new log events).
-  Add the version's release notes. Bump `versionCode`/`versionName` in `app/build.gradle.kts` (and in `updater/build.gradle.kts`
-  when the updater changes).
+  Add the version's release notes. Bump `versionCode`/`versionName` in `app/build.gradle.kts`.

@@ -4,11 +4,6 @@
     <!-- Zero INTERNET permission: 100% offline by design -->
     <uses-permission android:name="android.permission.VIBRATE" />
 
-    <!-- Lets Settings open the separate updater app when installed (D-8). -->
-    <queries>
-        <package android:name="com.mirabelle.updater" />
-    </queries>
-
     <application
         android:name=".MirabelleApplication"
         android:allowBackup="false"

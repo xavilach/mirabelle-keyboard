@@ -3,7 +3,7 @@ package com.mirabelle.keyboard
 /**
  * The release notes (`res/raw/release_notes.txt`, K-24): a `# <version>` line per release,
  * newest first, then one `- ` line per change. CI publishes the newest release's lines as the
- * GitHub release's notes, which the updater shows (D-7).
+ * GitHub release's notes.
  */
 object WhatsNew {
     /** One release: its version and its changes. */

@@ -14,4 +14,3 @@ dependencyResolutionManagement {
 }
 rootProject.name = "Mirabelle"
 include(":app")
-include(":updater")

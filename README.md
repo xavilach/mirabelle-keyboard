@@ -9,8 +9,7 @@ and for both), with deterministic autocorrect that only changes a word when the 
 - [docs/USAGE_LOG.md](docs/USAGE_LOG.md): the typing-test-only on-device log
 - [CLAUDE.md](CLAUDE.md): rules for AI assistants
 
-`updater/` is a separate app, Mirabelle updater, that checks GitHub for new releases of the
-keyboard (and of itself) and opens their release APKs in the system browser, so the keyboard never
-needs the internet.
+Settings → Setup has a "Check for updates" button that opens this repository's latest GitHub
+release in the system browser, so the keyboard never needs the internet.
 
-CI builds the dictionaries and next-word data, runs the checks and tests, and uploads the keyboard and updater APKs.
+CI builds the dictionaries and next-word data, runs the checks and tests, and uploads the keyboard APK.

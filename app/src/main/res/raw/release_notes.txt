@@ -1,3 +1,6 @@
+# 1.36.7
+- Removed the separate updater app; Settings → Setup now opens GitHub releases directly.
+
 # 1.36.6
 - Settings → Setup links to Mirabelle updater, or opens the GitHub releases page to get it.
 

@@ -14,7 +14,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 SPEC = ROOT / "docs" / "SPEC.md"
-TESTS = [ROOT / "app" / "src" / "test", ROOT / "updater" / "src" / "test"]
+TESTS = [ROOT / "app" / "src" / "test"]
 
 ID = r"[A-Z]-\d+"
 TEST_FUN = re.compile(r"@Test\s+fun (\w+)\([^)]*\)[^{]*\{\s*(// Spec: ([^\n]*))?")

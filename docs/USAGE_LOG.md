@@ -22,7 +22,8 @@ Every line has `t` (epoch ms) and `e` (event).
 
 | `e` | Fields | Meaning |
 | --- | --- | --- |
-| `field_start` / `field_end` | `app`, `inputType`, `imeOptions`, `lang` (en, fr, both), `restarting` | The keyboard opened on a field / that field lost focus (once per `field_start`). |
+| `field_start` | `app`, `inputType`, `imeOptions`, `lang` (en, fr, both), `restarting` | The keyboard opened on a field. |
+| `field_end` | | That field lost focus (once per `field_start`). |
 | `layout` | `layout`, `density`, `screenW`, `screenH`, `keys` {char: [left, top, width, height]} | Letter key touch rectangles, in the same pixels as `tap` (row 3 heights include the extra downward reach above Space). |
 | `tap` | `key`, `x`, `y`, `shift`, `composing` (before the tap) | A letter key press. |
 | `key` | `key`, `composing` | Another key (⇧, symbols, apostrophe); `digit` for a number-row or `123` digit key (which digit is not logged). |
@@ -34,7 +35,7 @@ Every line has `t` (epoch ms) and `e` (event).
 | `engine` | `typed`, `space`, `cands` (`word:kind:cost`) | What the engine returned for a keystroke. |
 | `shown` | `mode`, `typed`, `words` | Chips shown. `mode` = words, swipe or selection. |
 | `pick` | `via` (chip / keep_typed), `mode`, `index`, `chosen`, `typed`, `shown` | A chip was tapped. |
-| `commit` | `via`, `text`, `typed` (when present), `shown` | A word was committed. `space_accept` / `punct_accept`: the fix shown on Space was applied. |
+| `commit` | `via`, `text`, `typed` (when present), `shown` | A word was committed. `space_accept` / `punct_accept`: the fix shown on Space was applied. Any other `via` says what ended a word kept as typed: `space`, `punct`, `enter`, `emoji`, `settings`, `cursor` (slide on Space), `lang_switch`, `backspace_swipe`. |
 | `undo_accept` | `corrected`, `typed` | Backspace undid a Space fix. |
 | `learn` | `word`, `via` (undo, typed_chip, repeat) | A word went into the personal dictionary. |
 | `pair_fix` | `applied` | A French context accent ("du" → "dû") was accepted. |

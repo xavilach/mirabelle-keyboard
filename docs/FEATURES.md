@@ -82,7 +82,7 @@ What the keyboard does and where the code is. Paths are under
 | Test fields | Settings → Developer: one field per kind the keyboard treats differently (capitals, multi-line, no suggestions, incognito, email, URL, passwords, PIN, numbers, phone, date, time, Enter actions), each saying what the keyboard should do there. | `TestFields.kt`, `addTestFields()` |
 | Typing test | Settings → Typing test: continuous mini-game with three diversified sets (English, Français, EN+FR), Start/Pause/Stop controls, live match highlighting and auto-advance only when the typed text matches the target. Starting a session sets the keyboard language to the chosen set and opens each sentence on letters. Share, save, copy or delete the session log. | `TypingTest.kt`, `UsageLogger.kt` |
 | Logging & crashes | No general usage log. Input is logged in the no-backup folder only while a typing test session is running in its field, never persisted across restarts. Log reads, exports and deletes are serialized on the log executor, and leftover cached export files are cleared on startup. A crash is recorded in `crash.jsonl` in the no-backup folder (types and code lines only) and shown in Settings → Developer. | `UsageLogger.kt`, `MirabelleApplication.kt`, `docs/USAGE_LOG.md` |
-| Builds | CI builds dictionaries, runs checks and tests (coverage and mutation score of the engine) without signing secrets; on `main`, the `release` job signs and publishes only the keyboard's release build `mirabelle-<version>.apk` (shrunk, not debuggable). Debug builds use Android's debug key and are not published on releases. | `.github/workflows/build-apk.yml`, `scripts/check_coverage.py`, `scripts/check_mutation.py` |
+| Builds | CI builds dictionaries, runs checks and tests (coverage and mutation score of the engine) without signing secrets, and that the version is new and the built APK asks for no `INTERNET` permission; on `main`, the `sign` job signs only the keyboard's release build `mirabelle-<version>.apk` (shrunk, not debuggable) and the `publish` job releases it. Debug builds use Android's debug key and are not published on releases. | `.github/workflows/build-apk.yml`, `scripts/check_coverage.py`, `scripts/check_mutation.py` |
 
 ## Updates
 
@@ -106,7 +106,3 @@ Same taps, same text, same result. All numbers are in `engine/TuningConfig.kt`.
 nothing); any other miss fails CI. `AutoLanguageCorpusTest` types whole sentences with both
 languages (English, French and mixed) and made-up regression cases of the same kind ("the",
 "tres", "Je", "On"); nothing may change.
-
-## Ideas not built yet
-
-- A per-key touch offset table computed from the log.

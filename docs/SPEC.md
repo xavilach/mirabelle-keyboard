@@ -108,7 +108,7 @@ English, French or both, picked on Enter's row; a layout for each; with both, a 
 
 | ID | Requirement | Check |
 |---|---|---|
-| P-1 | The keyboard has no `INTERNET` permission and no network code, no telemetry, and disables Android backup (`android:allowBackup="false"`). The only thing learnt on the phone is the personal dictionary (W-16 to W-19), which stays on the phone. | U, R |
+| P-1 | The keyboard has no `INTERNET` permission and no network code, no telemetry, and disables Android backup (`android:allowBackup="false"`). The only thing learnt on the phone is the personal dictionary (W-16 to W-19), which stays on the phone. CI also checks that the built release APK, all libraries' manifests merged in, does not ask for `INTERNET`. | U, L, R |
 | P-2 | No general usage log: input is logged only inside the typing test field while a typing test session is running (K-23), never in any other field or app. Stored in the app's no-backup folder on the phone only; Share, Save, Copy and Delete are always available in Settings → Typing test. A running logged session shows as a gold-tinted mirabelle key (K-4). Clipboard, emoji and autofill content are never logged. | U, P |
 | P-3 | Password-manager inline autofill (Bitwarden) keeps working. | P |
 | P-4 | Dark theme only, one accent colour (gold). | R |
@@ -121,7 +121,7 @@ English, French or both, picked on Enter's row; a layout for each; with both, a 
 
 | ID | Requirement | Check |
 |---|---|---|
-| D-6 | Each build on `main` signs and releases only the keyboard's release build (`mirabelle-<version>.apk`, shrunk, not debuggable) in the `release` job with the personal signing key, so each release installs over the last; debug builds use Android's debug key and are not published on releases. | L |
+| D-6 | Each build on `main` signs and releases only the keyboard's release build (`mirabelle-<version>.apk`, shrunk, not debuggable) with the personal signing key, so each release installs over the last. The job that signs (`sign`) cannot write to the repository; the one that tags and releases (`publish`) has no signing key and fails if the version's tag is on another commit; debug builds use Android's debug key and are not published on releases. | L |
 | D-8 | Settings → Setup has a "Check for updates" button that opens the repository's latest GitHub release page in the system browser (showing a message if no browser is available). The keyboard asks for no `INTERNET` permission (P-1). | U, P |
 
 ## Quality gates (CI)
@@ -135,3 +135,4 @@ A pull request is merged once CI is green, so CI fails on any of these.
 | Q-3 | Engine coverage ≥ 95% lines, ≥ 85% branches (JaCoCo). | L |
 | Q-4 | Engine mutation score ≥ 80% (Pitest on the seed dictionaries, `scripts/check_mutation.py`). | L |
 | Q-5 | Tests that need the generated dictionaries, chains or held-out sentences fail in CI when those are missing (`MIRABELLE_FULL_DATA=1`) instead of being skipped. | L |
+| Q-6 | A pull request's `versionName` is not tagged yet and its `versionCode` is greater than on the base branch. | L |

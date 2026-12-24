@@ -2,6 +2,7 @@ package com.mirabelle.keyboard.engine
 
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -21,7 +22,13 @@ class AutoLanguageTest {
                 WordEntry("auto", 5000),
                 WordEntry("automatic", 5200),
                 WordEntry("tres", 3000),
-                WordEntry("don't", 6200)
+                WordEntry("don't", 6200),
+                WordEntry("ten", 5000),
+                WordEntry("men", 5500),
+                WordEntry("grace", 4600),
+                WordEntry("creation", 4000),
+                WordEntry("depot", 3999),
+                WordEntry("ca", 4700)
             )
         )
     }
@@ -43,7 +50,13 @@ class AutoLanguageTest {
                 WordEntry("aux", 8000),
                 WordEntry("hel", 2500),
                 WordEntry("très", 7000),
-                WordEntry("dont", 5900)
+                WordEntry("dont", 5900),
+                WordEntry("t'en", 6200),
+                WordEntry("m'en", 6200),
+                WordEntry("grâce", 5300),
+                WordEntry("création", 5100),
+                WordEntry("dépôt", 4600),
+                WordEntry("ça", 6500)
             )
         )
     }
@@ -232,5 +245,26 @@ class AutoLanguageTest {
         // At sentence start (no current-sentence lean), a tie keeps baseFrench, not earlier sentences.
         assertFalse(pick("messagr", "le temps est beau. ", base = false).french)
         assertTrue(pick("messagr", "the weather is nice. ", base = true).french)
+    }
+
+    @Test
+    fun aCommonEnglishWordIsNotAFrenchOneWithoutItsAccents() {
+        // Spec: L-2, L-3, L-7
+        for (word in listOf("Ten", "Men", "Grace", "creation")) {
+            for (base in listOf(false, true)) {
+                val p = pick(word, "", base = base)
+                assertFalse(word, p.french)
+                assertNull(word, p.suggestions.spaceWord)
+            }
+            assertEquals(word, -1, auto.lean(listOf(word)))
+        }
+        // In a French sentence it is the French word without its accents.
+        assertEquals("création", pick("creation", "le temps est ").suggestions.spaceWord)
+        // Typed with them, it is French.
+        assertEquals(1, auto.lean(listOf("création")))
+        // A rarer English word, or one of two letters, is outranked.
+        assertEquals("très", pick("tres", "").suggestions.spaceWord)
+        assertEquals("dépôt", pick("depot", "").suggestions.spaceWord)
+        assertEquals("ça", pick("ca", "").suggestions.spaceWord)
     }
 }

@@ -1,5 +1,8 @@
 package com.mirabelle.keyboard
 
+import com.mirabelle.keyboard.engine.DeterministicPredictor
+import com.mirabelle.keyboard.engine.PersonalWords
+import com.mirabelle.keyboard.engine.WordEntry
 import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
@@ -39,17 +42,28 @@ class TextHelpersTest {
     @Test
     fun letterProbabilitiesFallBackToSegmentAfterHyphen() {
         // Spec: K-7, W-2
-        val p = com.mirabelle.keyboard.engine.DeterministicPredictor().apply {
+        val p = DeterministicPredictor().apply {
             loadDictionary(
                 listOf(
-                    com.mirabelle.keyboard.engine.WordEntry("fast", 6000),
-                    com.mirabelle.keyboard.engine.WordEntry("track", 6000),
-                    com.mirabelle.keyboard.engine.WordEntry("école", 6000)
+                    WordEntry("fast", 6000),
+                    WordEntry("track", 6000),
+                    WordEntry("école", 6000)
                 )
             )
         }
         assertEquals(emptyMap<Char, Double>(), TextHelpers.letterProbabilities("fast-", false, p))
         assertEquals(1.0, TextHelpers.letterProbabilities("fast-tr", false, p).getValue('a'), 1e-9)
         assertEquals(1.0, TextHelpers.letterProbabilities("fast-l'ec", true, p).getValue('o'), 1e-9)
+    }
+
+    @Test
+    fun nextLettersFollowTheStemAfterAnElision() {
+        // Spec: K-7, W-2
+        val p = DeterministicPredictor().apply { loadDictionary(listOf(WordEntry("elle", 6000))) }
+        for (elision in PersonalWords.ELISIONS) {
+            assertEquals(elision, setOf('l'), TextHelpers.letterProbabilities("$elision'e", french = true, predictor = p).keys)
+        }
+        assertEquals(setOf('l'), TextHelpers.letterProbabilities("Quoiqu’e", french = true, predictor = p).keys)
+        assertEquals(emptySet<Char>(), TextHelpers.letterProbabilities("quoiqu'e", french = false, predictor = p).keys)
     }
 }

@@ -99,8 +99,8 @@ class PersonalWords {
         /** Longest word kept: anything longer is not a word typed on purpose. */
         const val MAX_LETTERS = 40
 
-        /** French elisions left out in front of a word: "l'aib" -> "aib". */
-        internal val ELISIONS = setOf("l", "d", "j", "m", "n", "s", "t", "c", "qu", "jusqu", "lorsqu", "puisqu")
+        /** The French elisions, without their apostrophe: what stands in front of a word ("l'aib" -> "aib"). */
+        internal val ELISIONS = setOf("l", "d", "j", "m", "n", "s", "t", "c", "qu", "jusqu", "lorsqu", "puisqu", "quoiqu")
 
         private fun keyOf(word: String): String = word.trim().replace('’', '\'').lowercase(Locale.ROOT)
 

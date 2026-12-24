@@ -100,6 +100,7 @@ class PersonalWordsTest {
         assertEquals("aib", PersonalWords.learnable("l'aib", elision = true))
         assertEquals("aib", PersonalWords.learnable("qu’aib", elision = true))
         assertEquals("aib", PersonalWords.learnable("jusqu'aib", elision = true))
+        assertEquals("aib", PersonalWords.learnable("quoiqu'aib", elision = true))
         assertEquals("l'aib", PersonalWords.learnable("l'aib", elision = false))
         assertEquals("y'all", PersonalWords.learnable("y'all", elision = true))
         assertNull(PersonalWords.learnable("l'a", elision = true))
@@ -307,5 +308,26 @@ class PersonalWordsTest {
         val auto = AutoLanguage(en, fr)
         assertEquals(0, auto.lean(listOf("aib", "aib", "aib")))
         assertEquals(auto.lean(listOf("the")), auto.lean(listOf("the", "aib")))
+    }
+
+    @Test
+    fun aWordOfOneDictionaryIsNotAddedToTheOther() {
+        // Spec: W-17, L-2
+        val en = predictor("the" to 7000, "meeting" to 5000)
+        val fr = predictor("le" to 7000, "abeilles" to 3900)
+        val words = listOf("Abeilles", "meeting", "aib")
+        en.setPersonal(words, other = fr)
+        fr.setPersonal(words, other = en)
+        assertFalse(en.isWord("abeilles"))
+        assertEquals(3900, fr.frequency("abeilles"))
+        assertFalse(fr.isWord("meeting"))
+        assertTrue(en.isPersonal("aib"))
+        assertTrue(fr.isPersonal("aib"))
+        val auto = AutoLanguage(en, fr)
+        assertEquals(1, auto.lean(listOf("abeilles")))
+        assertTrue(auto.suggest("abeilles", taps("abeilles"), qwerty, emptyList(), null, baseFrench = false).french)
+        // A personal word of the other language's overlay is no reason to leave it out.
+        en.setPersonal(listOf("aib", "zork"), other = fr)
+        assertTrue(en.isPersonal("aib"))
     }
 }

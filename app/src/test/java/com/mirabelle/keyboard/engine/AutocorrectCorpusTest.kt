@@ -99,7 +99,28 @@ class AutocorrectCorpusTest {
             Case("gboard", "gboard", Expect.KEEP),
             Case("J'ai", "J'ai", Expect.KEEP),
             Case("i", "I", Expect.SPACE),
-            Case("i'm", "I'm", Expect.SPACE)
+            Case("i'm", "I'm", Expect.SPACE),
+            // Real words that look like a slip or a missing apostrophe
+            Case("ill", "ill", Expect.KEEP),
+            Case("id", "id", Expect.KEEP),
+            Case("wed", "wed", Expect.KEEP),
+            Case("prefect", "prefect", Expect.KEEP),
+            Case("urn", "urn", Expect.KEEP),
+            Case("stoop", "stoop", Expect.KEEP),
+            Case("veer", "veer", Expect.KEEP),
+            Case("bellow", "bellow", Expect.KEEP),
+            Case("hiss", "hiss", Expect.KEEP),
+            Case("carer", "carer", Expect.KEEP),
+            // Two letters swapped
+            Case("fo", "of", Expect.CHIP),
+            Case("ot", "to", Expect.CHIP),
+            Case("ym", "my", Expect.CHIP),
+            // The first key bounced, or an extra letter before the word
+            Case("tthe", "the", Expect.SPACE),
+            Case("wwhat", "what", Expect.SPACE),
+            Case("hhello", "hello", Expect.SPACE),
+            Case("wfreind", "wfreind", Expect.KEEP),
+            Case("tbecuase", "tbecuase", Expect.KEEP)
         )
 
         val FR = listOf(
@@ -167,7 +188,22 @@ class AutocorrectCorpusTest {
             Case("est-cr", "est-ce", Expect.SPACE),
             Case("peut-etr", "peut-être", Expect.SPACE),
             Case("Remove", "Remove", Expect.KEEP),
-            Case("azerty", "azerty", Expect.KEEP)
+            Case("azerty", "azerty", Expect.KEEP),
+            // Real words that look like a slip or a missing accent or apostrophe
+            Case("quelle", "quelle", Expect.KEEP),
+            Case("quelles", "quelles", Expect.KEEP),
+            Case("tas", "tas", Expect.KEEP),
+            Case("dune", "dune", Expect.KEEP),
+            Case("lest", "lest", Expect.KEEP),
+            Case("datte", "datte", Expect.KEEP),
+            Case("conter", "conter", Expect.KEEP),
+            Case("cancre", "cancre", Expect.KEEP),
+            Case("utilises", "utilises", Expect.KEEP),
+            Case("publie", "publie", Expect.KEEP),
+            // The first key bounced, or an extra letter before the word
+            Case("bbonjour", "bonjour", Expect.SPACE),
+            Case("l'xecole", "l'xecole", Expect.KEEP),
+            Case("quoiqu'ecrire", "quoiqu'écrire", Expect.SPACE)
         )
     }
 
@@ -218,7 +254,7 @@ class AutocorrectCorpusTest {
 
     @Test
     fun englishCorpus() {
-        // Spec: W-1, W-3, Q-2
+        // Spec: W-1, W-3, W-22, Q-2
         val p = en
         FullData.assume("full dictionaries", p != null)
         val results = run(p!!, EN, enCenters, french = false)
@@ -228,7 +264,7 @@ class AutocorrectCorpusTest {
 
     @Test
     fun frenchCorpus() {
-        // Spec: W-1, W-3, Q-2
+        // Spec: W-1, W-3, W-22, Q-2
         val p = fr
         FullData.assume("full dictionaries", p != null)
         val results = run(p!!, FR, frCenters, french = true)
@@ -293,28 +329,92 @@ class AutocorrectCorpusTest {
         assertTrue("Apk offered: ${s.words}", "Apk" in s.words.take(TuningConfig.MAX_CHIPS))
     }
 
+    /** Context accents (W-6) with the full French dictionary: the text before, the word, and whether it gets its accent. */
+    @Test
+    fun contextAccentsOnTheFullDictionary() {
+        // Spec: W-6
+        val p = fr
+        FullData.assume("full dictionaries", p != null)
+        fun fix(before: String, typed: String) = ContextAccents.pairFix(before, typed) { p!!.isWord(it) }
+        val unchanged = listOf(
+            "Paul a " to "encore",
+            "Marie a " to "plusieurs",
+            "ma mère a " to "moins",
+            "mon frère a " to "peu",
+            "il nous a " to "encore",
+            "j'ai du " to "sucre",
+            "il a du " to "caractère",
+            "il y a du " to "poivre",
+            "il a du " to "pouvoir",
+            "partout ou " to "presque",
+            "le chat a " to "derrière",
+            "le musée a " to "octobre",
+            "Marie a " to "quel"
+        ) + (
+            "théâtre papier dossier danger hiver cancer quartier métier fer mer cher léger premier dernier étranger " +
+                "officier berger boucher clavier courrier foyer soir espoir miroir plaisir avenir souvenir désir couloir cuir " +
+                "beurre verre cadre lettre livre nombre titre centre ordre ministre arbre frère père mère terre guerre " +
+                "histoire mémoire salaire affaire cuivre soufre cidre vinaigre bière lumière matière colère"
+            ).split(' ').flatMap { listOf("Marie a " to it, "il y a du " to it) }
+        for ((before, typed) in unchanged) assertTrue("$before$typed: ${fix(before, typed)}", fix(before, typed) == null)
+        val fixed = listOf(
+            Triple("la maison a ", "côté", "à "),
+            Triple("des choses a ", "faire", "à "),
+            Triple("prêt a ", "manger", "à "),
+            Triple("rien de prévu, a ", "quelle", "à "),
+            Triple("A ", "bientôt", "À "),
+            Triple("j'ai du ", "dormir", "dû "),
+            Triple("il a du ", "être", "dû "),
+            Triple("elle a du ", "partir", "dû "),
+            Triple("on a du ", "travailler", "dû "),
+            Triple("là ou ", "tu", "où "),
+            Triple("partout ou ", "tu", "où "),
+            Triple("bien sur ", "que", "sûr ")
+        )
+        for ((before, typed, accented) in fixed) {
+            assertTrue(
+                "$before$typed: ${fix(before, typed)}",
+                fix(before, typed)?.newPrefix == accented
+            )
+        }
+    }
+
+    /**
+     * Every keystroke of the corpus, of long words with slips and of a run of letters that is no
+     * word, in French alone and with both languages. Each keystroke counts with the fastest of its
+     * rounds, so a pause of the machine running the test does not count.
+     */
     @Test
     fun lookupIsFast() {
-        // Spec: W-8
-        val p = fr ?: en
-        FullData.assume("full dictionaries", p != null)
-        val centers = if (p === fr) frCenters else enCenters
-        val words = (if (p === fr) FR else EN).map { it.typed }
-        repeat(3) { for (w in words) p!!.suggest(w, touches(w, centers), centers, elision = p === fr) }
-        val start = System.nanoTime()
-        var count = 0
-        repeat(20) {
-            for (w in words) {
-                for (k in 1..w.length) {
-                    val part = w.substring(0, k)
-                    p!!.suggest(part, touches(part, centers), centers, elision = p === fr)
-                    count++
+        // Spec: W-8, K-16
+        val (en, fr) = FullData.pair ?: return FullData.assume("full dictionaries", false)
+        val auto = AutoLanguage(en, fr)
+        val long = listOf(
+            "internatoinalisation",
+            "anticonstitutionellemnt",
+            "misunderstandnigs",
+            "professionellemet",
+            "enviromentally",
+            "qwertyuiopasdfghjklmnbvcxz"
+        )
+        val typed = (FR.map { it.typed } + long).flatMap { w -> (1..w.length).map { w.substring(0, it) } }.distinct()
+        fun averageMs(lookup: (String, List<KeyTouch>) -> Unit): Double {
+            val best = LongArray(typed.size) { Long.MAX_VALUE }
+            val taps = typed.map { touches(it, frCenters) }
+            repeat(6) {
+                for ((i, t) in typed.withIndex()) {
+                    val start = System.nanoTime()
+                    lookup(t, taps[i])
+                    best[i] = minOf(best[i], System.nanoTime() - start)
                 }
             }
+            return best.average() / 1e6
         }
-        val avgMs = (System.nanoTime() - start) / 1e6 / count
-        println("average suggest(): %.3f ms over %d calls".format(avgMs, count))
-        assertTrue("suggest() too slow: $avgMs ms", avgMs < 2.0)
+        val one = averageMs { t, taps -> fr.suggest(t, taps, frCenters, elision = true) }
+        val both = averageMs { t, taps -> auto.suggest(t, taps, frCenters, emptyList(), null, baseFrench = true) }
+        println("average suggest(): %.3f ms in French, %.3f ms with both languages, over %d tokens".format(one, both, typed.size))
+        assertTrue("suggest() too slow: $one ms", one < 2.0)
+        assertTrue("suggest() with both languages too slow: $both ms", both < 2.0)
     }
 }
 

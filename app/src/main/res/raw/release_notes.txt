@@ -1,3 +1,8 @@
+# 1.36.9
+- Suggestions from the words before are cleaner around numbers, symbols and hyphenated words.
+- Safer builds: each release is checked for internet permission and signed in a separate step.
+- If an old Mirabelle updater app is still installed, you can uninstall it: it is not needed.
+
 # 1.36.8
 - Punctuation on the symbol pages now accepts pending autocorrect fixes just like period and comma.
 - Hyphenated words keep the hyphen and correct the part typed after it.

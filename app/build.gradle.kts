@@ -10,8 +10,8 @@ android {
         applicationId = "com.mirabelle.keyboard"
         minSdk = 26
         targetSdk = 36
-        versionCode = 59
-        versionName = "1.36.8"
+        versionCode = 60
+        versionName = "1.36.9"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
@@ -144,6 +144,11 @@ tasks.register<JavaExec>("mutationTest") {
     dependsOn(unitTests.map { it.classpath })
     classpath = pitest
     mainClass.set("org.pitest.mutationtest.commandline.MutationCoverageReport")
+    // The arguments are only known in doFirst: declare what they point to, so that a change to the
+    // engine, its tests or the dictionaries they read runs Pitest again.
+    inputs.files(unitTests.map { it.classpath }).withPropertyName("testClasspath")
+    inputs.dir("src/main/java").withPropertyName("sources")
+    inputs.dir("src/main/res/raw").withPropertyName("dictionaries")
     val reportDir = layout.buildDirectory.dir("reports/pitest")
     outputs.dir(reportDir)
     doFirst {

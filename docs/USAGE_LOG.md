@@ -8,13 +8,15 @@ file, one JSON object per line), Save (file picker), Copy (the newest ~300 KB) o
 
 - Stored in the app's no-backup storage (`no_backup/usage_log/`), excluded from Android backups, up
   to 50 MB; oldest days go first.
-- No internet permission. The log leaves the phone only when you export it.
+- No internet permission. The log leaves the phone only when you export it. A shared file stays in
+  the app's cache for an hour at least, then is deleted the next time the app starts, Settings opens
+  or a log is shared.
 - Recorded only inside the typing test field (`com.mirabelle.keyboard.TYPING_GAME`) while a session
   is actively running. Off by default, kept in memory only, and stops immediately on Pause, Stop,
   leaving Settings or restarting the app (P-2, P-8).
 - Never recorded in any other app or field (including password, email, URL, number, phone or
-  incognito fields). Autofill chips and emoji are not logged. A gold-tinted mirabelle key means the
-  typing test session is currently recording.
+  incognito fields). Autofill chips and emoji are not logged, and the field takes no pasted or
+  dropped content. A gold-tinted mirabelle key means the typing test session is currently recording.
 
 ## Events
 
@@ -40,7 +42,7 @@ Every line has `t` (epoch ms) and `e` (event).
 | `learn` | `word`, `via` (undo, typed_chip, repeat) | A word went into the personal dictionary. |
 | `pair_fix` | `applied` | A French context accent ("du" → "dû") was accepted. |
 | `backspace` | `composing`, `deleted` | One character deleted. |
-| `word_delete` | `composing`, `deleted` | Held ⌫ deleted a word. |
+| `word_delete` | `len` | Held ⌫ deleted a word: the characters deleted, never the word. |
 | `reopen` | `word` | The cursor landed after a word and it became active again. |
 | `selection_suggest` | `word`, `words` | Chips for a selected word. |
 | `long_press` | `key` | Held a letter for its accents. |

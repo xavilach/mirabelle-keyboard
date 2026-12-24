@@ -1,3 +1,10 @@
+# 1.36.11
+- Old usage logs and settings left by earlier versions are deleted when the keyboard starts.
+- App data stays out of cloud backups and phone-to-phone transfers.
+- The typing test takes no pasted text, and its log never holds deleted words or emoji.
+- Sharing, saving or copying the log says when it fails; Save replaces the whole file.
+- Personal words are stored more safely, with a message when a change could not be saved.
+
 # 1.36.10
 - Space keeps more real words that look like a typo, in English and in French.
 - French accents from context no longer change ordinary nouns and adverbs.

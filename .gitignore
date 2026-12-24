@@ -12,6 +12,8 @@ __pycache__/
 .cxx/
 *.apk
 *.aab
+/app/src/main/res/raw/en_next.txt
+/app/src/main/res/raw/fr_next.txt
 *.jks
 *.keystore
 

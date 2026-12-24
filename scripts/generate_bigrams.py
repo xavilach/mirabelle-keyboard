@@ -6,8 +6,9 @@
 
 For each word, and each pair of words ("<s>" = the start of a sentence or line), it keeps
 the words that most often follow it, counted in Tatoeba's sentences (short everyday sentences, CC BY 2.0 FR).
-Only words of the generated dictionaries count; the chain restarts after . ! ? and at each
-new line or sentence, so it never looks across sentences.
+Only words of the generated dictionaries count, hyphenated ones ("est-ce") whole; a number, a
+symbol or an unknown word breaks the chain. It restarts after . ! ? and at each new line or
+sentence, so it never looks across sentences.
 
 Line format:  prev<TAB>total ... where prev is one word or two words separated by a space:
               prev<TAB>total<TAB>next1 count1 next2 count2 ...   (most frequent first)
@@ -37,8 +38,19 @@ MIN_TOTAL_2 = 12
 START = "<s>"
 HOLDOUT_EVERY = 50     # with --holdout: every 50th sentence is set aside for testing
 
-ELISIONS = ("l'", "d'", "j'", "n'", "s'", "m'", "t'", "c'", "qu'", "jusqu'", "lorsqu'", "puisqu'")
-TOKEN = re.compile(r"[a-zà-öø-ÿœæ]+(?:'[a-zà-öø-ÿœæ]+)*'?|[.!?…]+", re.IGNORECASE)
+ELISIONS = (
+    "l'", "d'", "j'", "n'", "s'", "m'", "t'", "c'", "qu'", "jusqu'", "lorsqu'", "puisqu'",
+    "quoiqu'",
+)
+LETTERS = "[a-zà-öø-ÿœæ]+"
+# In order: anything holding a digit ("3", "3rd", "20:30", "1,000"), a word with its inner
+# apostrophes and hyphens, a sentence end, any other mark but the comma.
+TOKEN = re.compile(
+    rf"(?P<number>\w*\d\w*(?:[.,:]\d+)*)|(?P<word>{LETTERS}(?:['-]{LETTERS})*'?)|(?P<end>[.!?…]+)|[^\s,]",
+    re.IGNORECASE,
+)
+# Marks that may open a sentence (NextWordModel.OPENERS): it still starts after them.
+OPENERS = "\"'«»“”(-–—"
 
 
 def load_words(lang: str) -> set[str]:
@@ -65,28 +77,45 @@ def sentences(lang: str, corpus: str | None):
                 yield parts[2]
 
 
-def tokens(text: str, words: set[str], lang: str):
-    """Words of the dictionary, lower case; None for anything else; "." for a sentence end."""
-    text = text.replace("’", "'").replace("‘", "'")
-    for m in TOKEN.finditer(text):
-        t = m.group(0).lower()
-        if t[0] in ".!?…":
-            yield "."
-            continue
-        if t in words:
-            yield t
-            continue
-        if lang == "fr":
-            cut = next((e for e in ELISIONS if t.startswith(e) and len(t) > len(e)), None)
-            if cut:
-                yield cut
-                rest = t[len(cut):]
-                yield rest if rest in words else None
-                continue
-        if lang == "en" and t == "i":
-            yield "i"
-            continue
+def word_tokens(t: str, words: set[str], lang: str):
+    """The dictionary words `t` is made of; None for a part that is not one."""
+    if t in words or (lang == "en" and t == "i"):
+        yield t
+        return
+    if lang == "fr":
+        cut = next((e for e in ELISIONS if t.startswith(e) and len(t) > len(e)), None)
+        if cut:
+            yield cut
+            yield from word_tokens(t[len(cut):], words, lang)
+            return
+    # A hyphenated word the dictionary lacks: its longest start that is a word, then the rest.
+    parts = t.split("-")
+    if len(parts) == 1:
         yield None
+        return
+    size = next((n for n in range(len(parts) - 1, 0, -1) if "-".join(parts[:n]) in words), 1)
+    yield from word_tokens("-".join(parts[:size]), words, lang)
+    yield from word_tokens("-".join(parts[size:]), words, lang)
+
+
+def tokens(text: str, words: set[str], lang: str):
+    """Words of the dictionary, lower case; None for anything else; "." for a sentence end.
+
+    Only a space, a comma or the hyphen of an unlisted compound joins two words, as in
+    NextWordModel.contextOf: a number or another mark between them is a None.
+    """
+    text = text.replace("’", "'").replace("‘", "'").replace("\u2010", "-").replace("\u2011", "-")
+    start = True
+    for m in TOKEN.finditer(text):
+        if m["end"]:
+            yield "."
+            start = True
+        elif m["word"]:
+            yield from word_tokens(m["word"].lower(), words, lang)
+            start = False
+        elif not (start and m[0] in OPENERS):
+            yield None
+            start = False
 
 
 def build(lang: str, corpus: str | None, holdout: Path | None) -> None:

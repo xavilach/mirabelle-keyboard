@@ -3,7 +3,6 @@ package com.mirabelle.keyboard
 import com.mirabelle.keyboard.engine.KeyLayouts
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
-import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
@@ -11,11 +10,8 @@ import org.junit.Test
 
 class TypingTestTest {
     @Test
-    fun theButtonCyclesEnglishFrenchAndBoth() {
+    fun theSetsAreEnglishFrenchAndBoth() {
         // Spec: K-23
-        assertEquals(TypingTest.SentenceSet.FR, TypingTest.SentenceSet.EN.next())
-        assertEquals(TypingTest.SentenceSet.BOTH, TypingTest.SentenceSet.FR.next())
-        assertEquals(TypingTest.SentenceSet.EN, TypingTest.SentenceSet.BOTH.next())
         assertEquals(listOf("English", "Français", "EN+FR"), TypingTest.SentenceSet.entries.map { it.label })
         assertEquals(listOf("en", "fr", "both"), TypingTest.SentenceSet.entries.map { it.code })
         assertEquals(false to false, TypingTest.SentenceSet.EN.keyboardLanguage)
@@ -104,11 +100,11 @@ class TypingTestTest {
     fun deckDoesNotRepeatUntilExhaustedOrAcrossReshuffle() {
         // Spec: K-23
         val items = listOf("a", "b", "c")
-        val deck = TypingTest.Deck(items) { it }
-        val firstRound = listOf(deck.next(), deck.next(), deck.next())
-        assertEquals(items.toSet(), firstRound.toSet())
-        val firstOfSecond = deck.next()
-        assertNotEquals(firstRound.last(), firstOfSecond)
+        // Each shuffle reverses the one before: the second round would start with the "c" just shown.
+        var order = items.reversed()
+        val deck = TypingTest.Deck(items) { order.reversed().also { order = it } }
+        assertEquals(listOf("a", "b", "c"), List(3) { deck.next() })
+        assertEquals(listOf("b", "c", "a"), List(3) { deck.next() })
     }
 
     @Test

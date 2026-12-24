@@ -1,13 +1,17 @@
 package com.mirabelle.keyboard.engine
 
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class ContextAccentsTest {
 
     private val words = setOf(
-        "dormir", "faire", "manger", "côté", "voir", "prendre", "pain", "frère", "hier", "maison"
+        "dormir", "faire", "manger", "mangé", "côté", "voir", "prendre", "pain", "frère", "hier", "maison",
+        "encore", "sucre", "caractère", "poivre", "pouvoir", "théâtre", "derrière", "octobre", "papier",
+        "officier", "officié", "savoir", "dîner", "dîné", "plusieurs", "peu", "moins"
     )
     private val isWord: (String) -> Boolean = { it in words }
 
@@ -93,5 +97,54 @@ class ContextAccentsTest {
         assertNull(fix("bien sur ", "la"))
         assertNull(fix("c'est sur ", "la"))
         assertNull(fix("posé sur ", "que"))
+    }
+
+    @Test
+    fun nounsAndAdverbsWithAVerbEndingAreNotInfinitives() {
+        // Spec: W-6
+        for (w in listOf("encore", "sucre", "caractère", "poivre", "pouvoir", "théâtre", "derrière", "octobre", "papier", "officier")) {
+            assertFalse(w, ContextAccents.isInfinitive(w, isWord))
+            assertNull(w, fix("Paul a ", w))
+            assertNull(w, fix("j'ai du ", w))
+        }
+        for (w in listOf("dormir", "faire", "manger", "voir", "prendre", "être", "avoir", "résoudre")) {
+            assertTrue(w, ContextAccents.isInfinitive(w, isWord))
+        }
+        assertFalse(ContextAccents.isInfinitive("er", { true }))
+        assertFalse(ContextAccents.isInfinitive("fer", { true }))
+        assertFalse(ContextAccents.isInfinitive("zorker", { it == "zorké" }))
+    }
+
+    @Test
+    fun anInfinitiveThatIsANounStaysOneAfterDu() {
+        // Spec: W-6
+        assertNull(fix("il y a du ", "savoir"))
+        assertNull(fix("j'ai du ", "dîner"))
+        assertEquals(ContextAccents.Fix("a ", "à "), fix("reste a ", "savoir"))
+    }
+
+    @Test
+    fun wordsThatFollowTheVerbTooNeedTheStartOfAClause() {
+        // Spec: W-6
+        for (w in listOf("plusieurs", "peu", "moins", "jamais", "chaque", "chacun", "quel", "quelle", "quels", "quelles")) {
+            assertNull(w, fix("Marie a ", w))
+            assertEquals(w, ContextAccents.Fix("A ", "À "), fix("A ", w))
+            assertEquals(w, ContextAccents.Fix("a ", "à "), fix("Bonjour, a ", w))
+        }
+        assertEquals(ContextAccents.Fix("A ", "À "), fix("Il est tard. A ", "quelle"))
+    }
+
+    @Test
+    fun aAfterAPronounIsTheVerb() {
+        // Spec: W-6
+        for (pronoun in listOf("nous", "vous", "lui", "leur")) assertNull(pronoun, fix("il $pronoun a ", "demain"))
+    }
+
+    @Test
+    fun partoutOuPresqueIsLeftAlone() {
+        // Spec: W-6
+        assertNull(fix("partout ou ", "presque"))
+        assertEquals(ContextAccents.Fix("ou ", "où "), fix("partout ou ", "tu"))
+        assertEquals(ContextAccents.Fix("ou ", "où "), fix("là ou ", "presque"))
     }
 }

@@ -1,10 +1,12 @@
 package com.mirabelle.keyboard
 
 import java.io.File
+import javax.xml.parsers.DocumentBuilderFactory
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import org.w3c.dom.Element
 
 /** The keyboard's sources and manifest: offline, and never reading the clipboard. */
 class OfflineTest {
@@ -39,6 +41,26 @@ class OfflineTest {
             "unexpected android:allowBackup=\"true\" in AndroidManifest.xml",
             manifest.contains("""android:allowBackup="true"""")
         )
+    }
+
+    @Test
+    fun nothingIsBackedUpToTheCloudOrTransferredToAnotherPhone() {
+        // Spec: P-1
+        val manifest = main().resolve("AndroidManifest.xml").readText()
+        assertTrue(
+            Regex("""<application\b[^>]*android:dataExtractionRules="@xml/data_extraction_rules"""").containsMatchIn(manifest)
+        )
+        val rules = DocumentBuilderFactory.newInstance().newDocumentBuilder()
+            .parse(main().resolve("res/xml/data_extraction_rules.xml")).documentElement
+        assertEquals("data-extraction-rules", rules.tagName)
+        assertEquals(0, rules.getElementsByTagName("include").length)
+        for (section in listOf("cloud-backup", "device-transfer")) {
+            val excludes = (rules.getElementsByTagName(section).item(0) as Element).getElementsByTagName("exclude")
+            val domains = (0 until excludes.length).map { excludes.item(it) as Element }
+                .onEach { assertEquals(section, ".", it.getAttribute("path")) }
+                .map { it.getAttribute("domain") }
+            assertEquals(section, setOf("root", "file", "database", "sharedpref", "external"), domains.toSet())
+        }
     }
 
     @Test

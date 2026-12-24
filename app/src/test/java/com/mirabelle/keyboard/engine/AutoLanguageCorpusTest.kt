@@ -33,6 +33,10 @@ class AutoLanguageCorpusTest {
             "On my way, see you soon.",
             "Not now, I am busy.",
             "A message for you.",
+            "Ten people are waiting outside.",
+            "Men and women work here.",
+            "Grace called me this morning.",
+            "I feel ill and we wed in June.",
             // French
             "Aujourd'hui je voulais écrire sans erreurs.",
             "C'est pénible quand le clavier change mes mots.",
@@ -89,7 +93,23 @@ class AutoLanguageCorpusTest {
             Word("", "Il", "Il", true),
             Word("", "Les", "Les", true),
             Word("", "Not", "Not", false),
-            Word("", "Can", "Can", false)
+            Word("", "Can", "Can", false),
+            // Common English words that are French ones without their accents or apostrophe.
+            Word("", "Ten", "Ten", false),
+            Word("", "Men", "Men", false),
+            Word("", "Grace", "Grace", false),
+            Word("", "grace", "grace", false),
+            Word("", "creation", "creation", false),
+            Word("", "debut", "debut", false),
+            Word("", "telephone", "telephone", false),
+            Word("", "regime", "regime", false),
+            Word("Ten ", "minutes", "minutes", false),
+            Word("The ", "creation", "creation", false),
+            // In a French sentence they get their accents.
+            Word("C'est la ", "creation", "création", true),
+            Word("Il est au ", "telephone", "téléphone", true),
+            // Short French words typed without their cedilla or apostrophe.
+            Word("", "Ca", "Ça", true)
         )
     }
 

@@ -21,7 +21,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
 REPEAT_FIELDS = 3  # TuningConfig.LEARN_REPEAT_FIELDS
 PENDING_MAX = 200  # TuningConfig.LEARN_PENDING_MAX
-ELISIONS = {"l", "d", "j", "m", "n", "s", "t", "c", "qu", "jusqu", "lorsqu", "puisqu"}
+ELISIONS = {"l", "d", "j", "m", "n", "s", "t", "c", "qu", "jusqu", "lorsqu", "puisqu", "quoiqu"}
 WORD = re.compile(r"^[^\W\d_](?:[^\W\d_]|['-])*[^\W\d_]$")
 
 

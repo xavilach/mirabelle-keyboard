@@ -4,12 +4,12 @@ import android.icu.text.BreakIterator
 import android.text.InputType
 import android.view.inputmethod.EditorInfo
 import com.mirabelle.keyboard.engine.DeterministicPredictor
+import com.mirabelle.keyboard.engine.KeyLayouts
+import com.mirabelle.keyboard.engine.PersonalWords
 import java.util.Locale
 
 /** Pure text, cursor-range and field-label helpers extracted from [BilingualImeService]. */
 internal object TextHelpers {
-
-    private val FRENCH_ELISIONS = setOf("l", "d", "j", "m", "n", "s", "t", "c", "qu", "jusqu", "lorsqu", "puisqu")
 
     fun isWordChar(c: Char): Boolean = c.isLetter() || c == '\'' || c == '’' || c == '-'
 
@@ -128,7 +128,7 @@ internal object TextHelpers {
     private fun stemProbabilities(typed: String, french: Boolean, predictor: DeterministicPredictor): Map<Char, Double> {
         val stem = if (french) {
             val cut = typed.indexOfFirst { it == '\'' || it == '’' }
-            if (cut > 0 && typed.substring(0, cut).lowercase(Locale.ROOT) in FRENCH_ELISIONS) {
+            if (cut > 0 && typed.substring(0, cut).lowercase(Locale.ROOT) in PersonalWords.ELISIONS) {
                 typed.substring(cut + 1)
             } else {
                 typed
@@ -139,6 +139,16 @@ internal object TextHelpers {
         return if (stem.isEmpty()) emptyMap() else predictor.nextLetterProbabilities(stem)
     }
 
-    /** Redacts strings containing UTF-16 surrogates (emoji) before writing to the log (P-2, K-8). */
-    fun redactSurrogates(text: String): String = if (text.any { Character.isSurrogate(it) }) "" else text
+    /** The emoji page's faces and emoji, without its ⇧ and ⌫ keys. */
+    private val EMOJI_KEYS = KeyLayouts.EMOJI.flatten() - setOf("⇧", "⌫")
+
+    /**
+     * [text], or nothing when it holds an emoji or a part of one (P-2, K-8): a key of the emoji
+     * page, a surrogate, a pictograph written as one char, a variation selector or a joiner.
+     */
+    fun redactSurrogates(text: String): String =
+        if (text.any(::isEmojiPart) || EMOJI_KEYS.any { it in text }) "" else text
+
+    private fun isEmojiPart(c: Char): Boolean =
+        c.isSurrogate() || c == '\uFE0F' || c == '\u200D' || Character.getType(c) == Character.OTHER_SYMBOL.toInt()
 }

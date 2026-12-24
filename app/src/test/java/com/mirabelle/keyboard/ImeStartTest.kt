@@ -18,6 +18,7 @@ import java.util.concurrent.TimeUnit
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
@@ -1036,11 +1037,14 @@ class ImeStartTest {
             return t.awaitChips()
         }
         // One key off the start of a word of each language: the same letters after a French and
-        // after an English sentence, the other language picked.
-        assertEquals("français", select(both("mais la rr", baseFrench = false), 8, 10).first())
-        assertEquals("tried", select(both("the home rr", baseFrench = true), 9, 11).first())
+        // after an English sentence keep the sentence's language even when the other is picked.
+        val frExpected = select(both("mais la rr", baseFrench = true), 8, 10).first()
+        val enExpected = select(both("the home rr", baseFrench = false), 9, 11).first()
+        assertNotEquals(frExpected, enExpected)
+        assertEquals(frExpected, select(both("mais la rr", baseFrench = false), 8, 10).first())
+        assertEquals(enExpected, select(both("the home rr", baseFrench = true), 9, 11).first())
         // The space selected with the word is not part of it.
-        assertEquals("français", select(both("mais la rr", baseFrench = false), 7, 10).first())
+        assertEquals(frExpected, select(both("mais la rr", baseFrench = false), 7, 10).first())
 
         fun enter(t: Typing, cursor: Int): List<String> {
             t.awaitChips()
@@ -1048,8 +1052,8 @@ class ImeStartTest {
             t.moveTo(cursor)
             return t.awaitChips()
         }
-        assertEquals("français", enter(both("mais la rr", baseFrench = false), 9).first())
-        assertEquals("tried", enter(both("the home rr", baseFrench = true), 10).first())
+        assertEquals(frExpected, enter(both("mais la rr", baseFrench = false), 9).first())
+        assertEquals(enExpected, enter(both("the home rr", baseFrench = true), 10).first())
     }
 
     @Test

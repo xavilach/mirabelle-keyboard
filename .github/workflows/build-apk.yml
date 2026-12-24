@@ -9,6 +9,13 @@ on:
 permissions:
   contents: read
 
+# Runs on main wait for each other, so close merges are released in order and none is dropped.
+# A new push to a pull request cancels its running build.
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+  queue: ${{ github.event_name == 'pull_request' && 'single' || 'max' }}
+
 jobs:
   # Pitest on the word engine, next to the build. It runs on the seed dictionaries in the repo,
   # so every run mutates the same code against the same tests.
@@ -16,23 +23,25 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - name: Checkout repository
-        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
 
       - name: Set up JDK 17
-        uses: actions/setup-java@cf277c60eb25467037889841efdb72551f06f6c3 # v4
+        uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
         with:
           distribution: temurin
           java-version: 17
 
       - name: Set up Gradle 9.3.1
-        uses: gradle/actions/setup-gradle@ed408507eac070d1f99cc633dbcf757c94c7933a # v4
+        uses: gradle/actions/setup-gradle@0723195856401067f7a2779048b490ace7a47d7c # v5.0.2
         with:
           gradle-version: 9.3.1
 
       # Robolectric's Android jars come from Maven Central, which rate-limits (HTTP 429):
       # share the build job's copy.
       - name: Cache Robolectric Android jars
-        uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: ~/.m2/repository/org/robolectric
           key: robolectric-${{ hashFiles('app/build.gradle.kts') }}
@@ -46,7 +55,7 @@ jobs:
 
       - name: Upload mutation report
         if: always()
-        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: mirabelle-mutation
           path: app/build/reports/pitest/
@@ -56,25 +65,60 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - name: Checkout repository
-        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      # Merging releases versionName, and phones only update to a higher versionCode.
+      - name: Check the version is new
+        if: github.event_name == 'pull_request'
+        env:
+          BASE_REF: ${{ github.base_ref }}
+        run: |
+          GRADLE=app/build.gradle.kts
+          version_code() { sed -n 's/^ *versionCode = \([0-9][0-9]*\).*/\1/p'; }
+          NAME=$(sed -n 's/^ *versionName = "\(.*\)".*/\1/p' "$GRADLE")
+          CODE=$(version_code < "$GRADLE")
+          git fetch --no-tags --depth=1 origin "refs/heads/$BASE_REF"
+          git show "FETCH_HEAD:$GRADLE" > "$RUNNER_TEMP/base.gradle.kts"
+          BASE_CODE=$(version_code < "$RUNNER_TEMP/base.gradle.kts")
+          TAG=$(git ls-remote --tags origin "refs/tags/v$NAME")
+          echo "versionName $NAME, versionCode $CODE ($BASE_REF: $BASE_CODE)"
+          if [ -z "$NAME" ] || [ -z "$CODE" ] || [ -z "$BASE_CODE" ]; then
+            echo "::error file=$GRADLE::versionName or versionCode not found."
+            exit 1
+          fi
+          if [ -n "$TAG" ]; then
+            echo "::error file=$GRADLE::v$NAME is already tagged: bump versionName."
+            exit 1
+          fi
+          if [ "$CODE" -le "$BASE_CODE" ]; then
+            echo "::error file=$GRADLE::versionCode $CODE must be greater than $BASE_CODE on $BASE_REF."
+            exit 1
+          fi
 
       - name: Set up JDK 17
-        uses: actions/setup-java@cf277c60eb25467037889841efdb72551f06f6c3 # v4
+        uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
         with:
           distribution: temurin
           java-version: 17
 
       - name: Install uv
-        uses: astral-sh/setup-uv@38f3f104447c67c051c4a08e39b64a148898af3a # v4
+        uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+        with:
+          version: "0.14.0"
+          # uv-x86_64-unknown-linux-gnu.tar.gz of that release.
+          checksum: 5ef099434875a9c9178db4c6d058b829f9b0619aaf9258ee38dec848acc216b9
+          enable-cache: false
 
-      - name: Generate 25k EN/FR Offline Dictionaries
-        run: uv run scripts/generate_dictionaries.py
+      - name: Generate EN/FR Offline Dictionaries
+        run: uv run --locked scripts/generate_dictionaries.py
 
       - name: Build EN/FR next-word chains (Tatoeba)
         run: uv run scripts/generate_bigrams.py --holdout "${{ github.workspace }}/build/heldout"
 
       - name: Set up Gradle 9.3.1
-        uses: gradle/actions/setup-gradle@ed408507eac070d1f99cc633dbcf757c94c7933a # v4
+        uses: gradle/actions/setup-gradle@0723195856401067f7a2779048b490ace7a47d7c # v5.0.2
         with:
           gradle-version: 9.3.1
 
@@ -90,7 +134,7 @@ jobs:
       # Robolectric's Android jars come from Maven Central, which rate-limits (HTTP 429):
       # keep them between runs.
       - name: Cache Robolectric Android jars
-        uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: ~/.m2/repository/org/robolectric
           key: robolectric-${{ hashFiles('app/build.gradle.kts') }}
@@ -111,7 +155,7 @@ jobs:
 
       - name: Upload test, coverage and lint reports
         if: always()
-        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: mirabelle-reports
           path: app/build/reports/
@@ -121,8 +165,23 @@ jobs:
       - name: Build debug and unsigned release APKs
         run: gradle assembleDebug assembleRelease
 
+      # The source manifest is checked by OfflineTest; a library's manifest could add permissions.
+      - name: Check the built APK has no internet permission
+        run: |
+          AAPT2=$(find "$ANDROID_HOME/build-tools" -name aapt2 | sort -V | tail -n 1)
+          PERMISSIONS=$("$AAPT2" dump permissions app/build/outputs/apk/release/app-release-unsigned.apk)
+          echo "$PERMISSIONS"
+          if ! grep -qF "'android.permission.VIBRATE'" <<< "$PERMISSIONS"; then
+            echo "::error::The keyboard's own permission is missing: the APK was not read."
+            exit 1
+          fi
+          if grep -qF "'android.permission.INTERNET'" <<< "$PERMISSIONS"; then
+            echo "::error::The release APK asks for android.permission.INTERNET."
+            exit 1
+          fi
+
       - name: Upload generated dictionaries and chains
-        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: mirabelle-generated-raw
           path: |
@@ -132,31 +191,46 @@ jobs:
             app/src/main/res/raw/fr_next.txt
           if-no-files-found: error
 
-  # Each version built on main gets signed, tagged (v<version>), and released only after both build
-  # and mutation testing succeed. Signing secrets and contents:write stay scoped to this job.
-  release:
+  # Each version built on main is signed, then tagged (v<version>) and released, only after both
+  # build and mutation testing succeed. The signing secrets stay in this job, which can only read
+  # the repository.
+  sign:
     needs: [build, mutation]
     if: github.event_name == 'push' && github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     permissions:
-      contents: write
+      contents: read
+    outputs:
+      version: ${{ steps.version.outputs.version }}
     steps:
       - name: Checkout repository
-        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Read the version
+        id: version
+        run: |
+          VERSION=$(sed -n 's/^ *versionName = "\(.*\)".*/\1/p' app/build.gradle.kts)
+          if ! [[ "$VERSION" =~ ^[0-9]+(\.[0-9]+)*$ ]]; then
+            echo "::error file=app/build.gradle.kts::versionName '$VERSION' is not a version."
+            exit 1
+          fi
+          echo "version=$VERSION" >> "$GITHUB_OUTPUT"
 
       - name: Set up JDK 17
-        uses: actions/setup-java@cf277c60eb25467037889841efdb72551f06f6c3 # v4
+        uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
         with:
           distribution: temurin
           java-version: 17
 
       - name: Set up Gradle 9.3.1
-        uses: gradle/actions/setup-gradle@ed408507eac070d1f99cc633dbcf757c94c7933a # v4
+        uses: gradle/actions/setup-gradle@0723195856401067f7a2779048b490ace7a47d7c # v5.0.2
         with:
           gradle-version: 9.3.1
 
       - name: Download generated dictionaries and chains
-        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           name: mirabelle-generated-raw
           path: app/src/main/res/raw
@@ -192,31 +266,56 @@ jobs:
 
       # Only the keyboard's release APK is published on releases.
       - name: Name the release APK
-        id: name_apk
+        env:
+          VERSION: ${{ steps.version.outputs.version }}
         run: |
-          VERSION=$(sed -n 's/.*versionName = "\(.*\)".*/\1/p' app/build.gradle.kts)
           mkdir -p dist
           cp app/build/outputs/apk/release/app-release.apk "dist/mirabelle-$VERSION.apk"
-          echo "version=$VERSION" >> "$GITHUB_OUTPUT"
-          echo "apk_name=mirabelle-$VERSION" >> "$GITHUB_OUTPUT"
           ls -l dist
 
       - name: Upload signed release APK
-        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: ${{ steps.name_apk.outputs.apk_name }}
+          name: mirabelle-${{ steps.version.outputs.version }}
           path: dist/*.apk
+          if-no-files-found: error
+
+  # The only job that can write to the repository: it runs no Gradle and sees no signing secret.
+  publish:
+    needs: sign
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - name: Download signed release APK
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: mirabelle-${{ needs.sign.outputs.version }}
+          path: dist
 
       - name: Release the version built on main
         env:
           GH_TOKEN: ${{ github.token }}
-          VERSION: ${{ steps.name_apk.outputs.version }}
+          GH_REPO: ${{ github.repository }}
+          VERSION: ${{ needs.sign.outputs.version }}
         run: |
-          if gh release view "v$VERSION" > /dev/null 2>&1; then
-            echo "v$VERSION is already released."
-          else
-            # The notes are the newest release's lines of the bundled release notes (K-24).
-            awk '/^# /{n++; next} n==1' app/src/main/res/raw/release_notes.txt > "$RUNNER_TEMP/notes.md"
-            gh release create "v$VERSION" dist/*.apk --target "$GITHUB_SHA" \
-              --title "Mirabelle $VERSION" --notes-file "$RUNNER_TEMP/notes.md"
+          TAG="v$VERSION"
+          FOUND=$(gh api "repos/$GH_REPO/git/matching-refs/tags/$TAG" --jq ".[].ref | select(. == \"refs/tags/$TAG\")")
+          if [ -n "$FOUND" ]; then
+            TAGGED=$(gh api "repos/$GH_REPO/commits/tags/$TAG" --jq .sha)
+            if [ "$TAGGED" != "$GITHUB_SHA" ]; then
+              echo "::error::$TAG is already the tag of $TAGGED: bump versionName to release $GITHUB_SHA."
+              exit 1
+            fi
           fi
+          if gh release view "$TAG" > /dev/null 2>&1; then
+            echo "$TAG is already released."
+            exit 0
+          fi
+          # The notes are the newest release's lines of the bundled release notes (K-24).
+          gh api -H "Accept: application/vnd.github.raw+json" \
+            "repos/$GH_REPO/contents/app/src/main/res/raw/release_notes.txt?ref=$GITHUB_SHA" \
+            > "$RUNNER_TEMP/release_notes.txt"
+          awk '/^# /{n++; next} n==1' "$RUNNER_TEMP/release_notes.txt" > "$RUNNER_TEMP/notes.md"
+          gh release create "$TAG" "dist/mirabelle-$VERSION.apk" --target "$GITHUB_SHA" \
+            --title "Mirabelle $VERSION" --notes-file "$RUNNER_TEMP/notes.md"

@@ -1,9 +1,12 @@
 package com.mirabelle.keyboard
 
+import android.content.Context
 import android.view.inputmethod.EditorInfo
 import java.io.File
 import org.junit.After
+import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertTrue
 import org.junit.Before
@@ -132,6 +135,36 @@ class UsageLoggerTest {
     }
 
     @Test
+    fun theCrashFileHoldsNoMessageOfAnyCause() {
+        // Spec: P-7
+        val root = java.io.IOException("secret root")
+        val middle = IllegalArgumentException("secret middle", root)
+        UsageLogger.recordCrash(app, IllegalStateException("secret outer", middle))
+
+        val raw = UsageLogger.crashFile(app).readText()
+        for (type in listOf("IllegalStateException", "IllegalArgumentException", "java.io.IOException")) {
+            assertTrue(type, raw.contains(type))
+        }
+        assertFalse(raw, raw.contains("secret"))
+    }
+
+    @Test
+    fun startupDeletesTheLegacyLogFolderAndItsSettings() {
+        // Spec: P-2
+        val legacy = File(app.filesDir, "usage_log")
+        File(legacy, "days").mkdirs()
+        File(legacy, "days/old.jsonl").writeText("old\n")
+        val prefs = app.getSharedPreferences(UsageLogger.PREFS, Context.MODE_PRIVATE)
+        prefs.edit().putBoolean("usage_log_enabled", true).putLong("usage_log_on_at", 1L).putBoolean("haptics", false).commit()
+
+        app.onCreate()
+        UsageLogger.flush()
+
+        assertFalse(legacy.exists())
+        assertEquals(setOf("haptics"), prefs.all.keys)
+    }
+
+    @Test
     fun tailReturnsNewestWholeLinesAndCrashLogIsCapped() {
         // Spec: P-2, P-7
         val dir = UsageLogger.logDir(app).apply { mkdirs() }
@@ -151,26 +184,28 @@ class UsageLoggerTest {
     }
 
     @Test
-    fun clearExportCacheRemovesLeftoverExportsAndRunsOnStartup() {
+    fun exportsOverAnHourOldAreDeletedOnStartupAndBeforeTheNextOne() {
         // Spec: P-2
         val logger = UsageLogger(app)
-        logger.beginField(allowed = true)
         UsageLogger.setRecording(true)
-        logger.log("during_game")
+        logger.logFromApp("during_game")
+        val hour = 3_600_000L
+        fun export(ageMs: Long) = UsageLogger.buildExport(app)
+            .also { assertTrue(it.setLastModified(System.currentTimeMillis() - ageMs)) }
 
-        val export = UsageLogger.buildExport(app)
-        assertTrue(export.exists())
-
-        UsageLogger.clearExportCache(app)
-        UsageLogger.flush()
-        assertFalse(export.exists())
-        assertTrue(UsageLogger.totalBytes(app) > 0L)
-
-        val startupExport = UsageLogger.buildExport(app)
-        assertTrue(startupExport.exists())
+        val recent = export(ageMs = hour - 60_000L)
+        val old = export(ageMs = hour + 60_000L)
+        assertNotEquals(recent.name, old.name)
         app.onCreate()
         UsageLogger.flush()
-        assertFalse(startupExport.exists())
+        assertTrue(recent.exists())
+        assertFalse(old.exists())
+
+        val older = export(ageMs = 2 * hour)
+        val next = UsageLogger.buildExport(app)
+        assertFalse(older.exists())
+        assertTrue(recent.exists())
+        assertTrue(next.exists())
         assertTrue(UsageLogger.totalBytes(app) > 0L)
     }
 

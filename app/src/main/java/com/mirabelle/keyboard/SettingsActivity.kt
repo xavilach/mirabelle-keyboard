@@ -20,6 +20,9 @@ import com.mirabelle.keyboard.engine.KeyLayouts
 import com.mirabelle.keyboard.engine.KeyboardSize
 import com.mirabelle.keyboard.engine.LetterLayout
 import com.mirabelle.keyboard.engine.SpaceRule
+import java.io.File
+import java.io.IOException
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -138,6 +141,7 @@ class SettingsActivity : AppCompatActivity() {
 
     override fun onResume() {
         super.onResume()
+        UsageLogger.clearOldExports(this)
         refreshLogSize()
         refreshLastCrash()
         refreshPersonalWords()
@@ -181,7 +185,7 @@ class SettingsActivity : AppCompatActivity() {
     private fun openReleases() {
         val browse = Intent(Intent.ACTION_VIEW, Uri.parse(RELEASES_URL))
         runCatching { startActivity(browse) }.onFailure {
-            Toast.makeText(this, "Could not open a browser.", Toast.LENGTH_SHORT).show()
+            toast("Could not open a browser.")
         }
     }
 
@@ -206,17 +210,31 @@ class SettingsActivity : AppCompatActivity() {
         }
     }
 
-    private fun shareLog() {
+    private fun toast(message: String) = Toast.makeText(this, message, Toast.LENGTH_SHORT).show()
+
+    /** Runs [block]; whatever fails in it shows [failed] instead of crashing Settings. */
+    private fun launchOrToast(failed: String, block: suspend () -> Unit) {
         scope.launch {
-            val file = withContext(Dispatchers.IO) {
-                if (UsageLogger.totalBytes(this@SettingsActivity) == 0L) null else UsageLogger.buildExport(this@SettingsActivity)
+            runCatching { block() }.onFailure {
+                if (it is CancellationException) throw it
+                if (!isDestroyed) toast(failed)
             }
-            if (isDestroyed) return@launch
+        }
+    }
+
+    private fun shareLog() = launchOrToast("Could not share the log.") {
+        var unsent: File? = null
+        try {
+            withContext(Dispatchers.IO) {
+                if (UsageLogger.totalBytes(this@SettingsActivity) > 0L) unsent = UsageLogger.buildExport(this@SettingsActivity)
+            }
+            val file = unsent
+            if (isDestroyed) return@launchOrToast
             if (file == null) {
-                Toast.makeText(this@SettingsActivity, "The log is empty.", Toast.LENGTH_SHORT).show()
-                return@launch
+                toast("The log is empty.")
+                return@launchOrToast
             }
-            val uri = FileProvider.getUriForFile(this@SettingsActivity, "com.mirabelle.keyboard.fileprovider", file)
+            val uri = FileProvider.getUriForFile(this, "com.mirabelle.keyboard.fileprovider", file)
             val send = Intent(Intent.ACTION_SEND).apply {
                 type = "text/plain"
                 putExtra(Intent.EXTRA_STREAM, uri)
@@ -225,6 +243,10 @@ class SettingsActivity : AppCompatActivity() {
                 addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
             }
             startActivity(Intent.createChooser(send, "Share typing test log"))
+            // The app picked reads it later: from here only its age deletes it.
+            unsent = null
+        } finally {
+            unsent?.delete()
         }
     }
 
@@ -233,53 +255,40 @@ class SettingsActivity : AppCompatActivity() {
         androidx.activity.result.contract.ActivityResultContracts.CreateDocument("text/plain")
     ) { uri ->
         if (uri == null) return@registerForActivityResult
-        scope.launch {
-            val result = withContext(Dispatchers.IO) {
-                val file = UsageLogger.buildExport(this@SettingsActivity)
-                try {
-                    runCatching {
-                        contentResolver.openOutputStream(uri)?.use { out -> file.inputStream().use { it.copyTo(out) } }
-                    }
-                } finally {
-                    file.delete()
-                }
+        launchOrToast("Could not save the log.") {
+            withContext(Dispatchers.IO) {
+                // "wt": a longer file picked to be replaced keeps none of its old end.
+                val out = contentResolver.openOutputStream(uri, "wt") ?: throw IOException("Could not open file")
+                out.use { UsageLogger.writeExport(this@SettingsActivity, it) }
             }
-            if (isDestroyed) return@launch
-            result.onSuccess { Toast.makeText(this@SettingsActivity, "Log saved", Toast.LENGTH_SHORT).show() }
-                .onFailure { Toast.makeText(this@SettingsActivity, "Could not save the log: ${it.message}", Toast.LENGTH_LONG).show() }
+            if (!isDestroyed) toast("Log saved")
         }
     }
 
-    private fun saveLog() {
-        scope.launch {
-            val empty = withContext(Dispatchers.IO) { UsageLogger.totalBytes(this@SettingsActivity) == 0L }
-            if (isDestroyed) return@launch
-            if (empty) {
-                Toast.makeText(this@SettingsActivity, "The log is empty.", Toast.LENGTH_SHORT).show()
-                return@launch
-            }
-            saveLogTo.launch(UsageLogger.exportName())
+    private fun saveLog() = launchOrToast("Could not save the log.") {
+        val empty = withContext(Dispatchers.IO) { UsageLogger.totalBytes(this@SettingsActivity) == 0L }
+        when {
+            isDestroyed -> Unit
+            empty -> toast("The log is empty.")
+            else -> saveLogTo.launch(UsageLogger.exportName())
         }
     }
 
     /** Copies the end of the log (newest events) as text, to paste into a chat. */
-    private fun copyLog() {
-        scope.launch {
-            val text = withContext(Dispatchers.IO) { UsageLogger.tail(this@SettingsActivity, COPY_LIMIT_CHARS) }
-            if (isDestroyed) return@launch
-            if (text.isEmpty()) {
-                Toast.makeText(this@SettingsActivity, "The log is empty.", Toast.LENGTH_SHORT).show()
-                return@launch
-            }
-            val clip = android.content.ClipData.newPlainText("Mirabelle typing test log", text)
-            // Marked sensitive so clipboard previews skip it.
-            clip.description.extras = android.os.PersistableBundle().apply {
-                putBoolean("android.content.extra.IS_SENSITIVE", true)
-            }
-            getSystemService(android.content.ClipboardManager::class.java).setPrimaryClip(clip)
-            val kb = maxOf(1, text.length / 1024)
-            Toast.makeText(this@SettingsActivity, "Copied the last $kb KB", Toast.LENGTH_SHORT).show()
+    private fun copyLog() = launchOrToast("Could not copy the log.") {
+        val text = withContext(Dispatchers.IO) { UsageLogger.tail(this@SettingsActivity, COPY_LIMIT_CHARS) }
+        if (isDestroyed) return@launchOrToast
+        if (text.isEmpty()) {
+            toast("The log is empty.")
+            return@launchOrToast
         }
+        val clip = android.content.ClipData.newPlainText("Mirabelle typing test log", text)
+        // Marked sensitive so clipboard previews skip it.
+        clip.description.extras = android.os.PersistableBundle().apply {
+            putBoolean("android.content.extra.IS_SENSITIVE", true)
+        }
+        getSystemService(android.content.ClipboardManager::class.java).setPrimaryClip(clip)
+        toast("Copied the last ${maxOf(1, text.length / 1024)} KB")
     }
 
     /** Settings → Typing → Correction (W-13) and its Custom values (W-14). */
@@ -385,12 +394,12 @@ class SettingsActivity : AppCompatActivity() {
                             contentDescription = "Delete $word"
                             setOnClickListener {
                                 scope.launch {
-                                    withContext(Dispatchers.IO) {
-                                        val current = DictionaryManager.readPersonal(this@SettingsActivity)
-                                        current.forget(word)
-                                        DictionaryManager.writePersonal(this@SettingsActivity, current)
+                                    val stored = withContext(Dispatchers.IO) {
+                                        DictionaryManager.editPersonal(this@SettingsActivity) { it.forget(word) }
                                     }
-                                    if (!isDestroyed) render()
+                                    if (isDestroyed) return@launch
+                                    if (!stored) toast("Could not delete the word.")
+                                    render()
                                 }
                             }
                         }
@@ -405,20 +414,20 @@ class SettingsActivity : AppCompatActivity() {
             btnAdd.isEnabled = false
             scope.launch {
                 val status = withContext(Dispatchers.IO) {
-                    val words = DictionaryManager.readPersonal(this@SettingsActivity)
-                    when {
-                        words.contains(typed) -> "Already in the list."
-                        words.add(typed) == null -> "Letters only, at least two."
-                        else -> {
-                            DictionaryManager.writePersonal(this@SettingsActivity, words)
-                            null
+                    var refused: String? = null
+                    val stored = DictionaryManager.editPersonal(this@SettingsActivity) { words ->
+                        refused = when {
+                            words.contains(typed) -> "Already in the list."
+                            words.add(typed) == null -> "Letters only, at least two."
+                            else -> null
                         }
                     }
+                    if (stored) refused else "Could not save the word."
                 }
                 if (isDestroyed) return@launch
                 btnAdd.isEnabled = true
                 if (status != null) {
-                    Toast.makeText(this@SettingsActivity, status, Toast.LENGTH_SHORT).show()
+                    toast(status)
                 } else {
                     input.setText("")
                     render()
@@ -440,12 +449,12 @@ class SettingsActivity : AppCompatActivity() {
                 .setMessage("Forget every personal word?")
                 .setPositiveButton("Clear all") { _, _ ->
                     scope.launch {
-                        withContext(Dispatchers.IO) {
-                            val words = DictionaryManager.readPersonal(this@SettingsActivity)
-                            words.clear()
-                            DictionaryManager.writePersonal(this@SettingsActivity, words)
+                        val stored = withContext(Dispatchers.IO) {
+                            DictionaryManager.editPersonal(this@SettingsActivity) { it.clear() }
                         }
-                        if (!isDestroyed) render()
+                        if (isDestroyed) return@launch
+                        if (!stored) toast("Could not clear the words.")
+                        render()
                     }
                 }
                 .setNegativeButton("Cancel", null)
@@ -581,7 +590,7 @@ class SettingsActivity : AppCompatActivity() {
     companion object {
         /** Clipboard transfers above ~1 MB fail; keep well under. */
         private const val COPY_LIMIT_CHARS = 300_000
-        const val RELEASES_URL = "https://github.com/xavilach/mirabelle-keyboard/releases/latest"
+        private const val RELEASES_URL = "https://github.com/xavilach/mirabelle-keyboard/releases/latest"
     }
 
     /** [view]'s top in [scroll]'s content. */

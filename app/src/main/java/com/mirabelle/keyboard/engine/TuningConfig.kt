@@ -140,6 +140,13 @@ object TuningConfig {
     const val AUTO_LANG_SWITCH_FREQ = 5000
     const val AUTO_LANG_STICK = 2
 
+    /**
+     * An English word this common (Zipf × 1000), of at least [FOREIGN_MIN_LETTERS] letters and not a
+     * French one as typed, is English unless the sentence leans French: a French word spelled
+     * with the same letters once its accents and apostrophes are gone ("ten", "t'en") does not count more.
+     */
+    const val AUTO_LANG_COMMON = 4000
+
     /** How many words of the sentence before decide its lean. */
     const val AUTO_LANG_WORDS = 6
 }

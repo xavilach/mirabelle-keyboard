@@ -3,12 +3,13 @@ package com.mirabelle.keyboard
 import android.app.Application
 import java.util.concurrent.atomic.AtomicBoolean
 
-/** Installs the process-wide crash recorder (P-7) and clears leftover export cache files on startup (P-2). */
+/** Installs the process-wide crash recorder (P-7); deletes old cached exports and any legacy usage log (P-2). */
 class MirabelleApplication : Application() {
 
     override fun onCreate() {
         super.onCreate()
-        UsageLogger.clearExportCache(applicationContext)
+        UsageLogger.clearOldExports(applicationContext)
+        UsageLogger.deleteLegacyLogs(applicationContext)
         if (installed.compareAndSet(false, true)) {
             val previous = Thread.getDefaultUncaughtExceptionHandler()
             Thread.setDefaultUncaughtExceptionHandler { thread, error ->

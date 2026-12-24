@@ -1736,7 +1736,7 @@ class BilingualImeService : InputMethodService() {
     private fun deletePreviousWord() {
         val ic = currentInputConnection ?: return
         if (composingWord.isNotEmpty()) {
-            logger.log("word_delete") { put("composing", composingWord.toString()); put("deleted", "") }
+            logger.log("word_delete") { put("len", composingWord.length) }
             ic.setComposingText("", 1)
             ic.finishComposingText()
             resetComposingState()
@@ -1757,11 +1757,7 @@ class BilingualImeService : InputMethodService() {
         while (i > 0 && before[i - 1].isWhitespace()) i--
         while (i > 0 && !before[i - 1].isWhitespace()) i--
         val count = before.length - i
-        val deleted = before.substring(i)
-        logger.log("word_delete") {
-            put("composing", "")
-            put("deleted", TextHelpers.redactSurrogates(deleted))
-        }
+        logger.log("word_delete") { put("len", count) }
         ic.deleteSurroundingText(count, 0)
         clearSuggestions()
     }

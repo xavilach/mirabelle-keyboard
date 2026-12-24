@@ -176,6 +176,7 @@ class PredictorRulesTest {
         assertEquals("l'école", p.fr("l'ecole").spaceWord)
         assertEquals("qu'école", p.fr("qu'ecole").spaceWord)
         assertEquals("jusqu'école", p.fr("jusqu'ecole").spaceWord)
+        assertEquals("quoiqu'école", p.fr("quoiqu'ecole").spaceWord)
         assertFalse(p.fr("ell'ecole").words.any { it.endsWith("'école") })
         assertFalse(p.isWordWithElision("you'est", elision = true))
         // The elision counts towards the length: "l'ecol" is one letter short of "l'école".
@@ -427,5 +428,86 @@ class PredictorRulesTest {
         assertEquals("vis-à-vis", fr.fr("vis-a-vis").spaceWord)
         assertEquals("peut-être", fr.fr("peut-etr").spaceWord)
         assertEquals("peut-l'école", fr.fr("peut-l'ecole").spaceWord)
+    }
+
+    @Test
+    fun aSwapOfAShortWordIsFound() {
+        // Spec: W-1
+        val p = dict("of" to 7400, "to" to 7400, "my" to 6900)
+        for ((typed, word) in listOf("fo" to "of", "ot" to "to", "ym" to "my")) {
+            val c = p.en(typed).candidates.first { it.word == word }
+            assertEquals(typed, Kind.CORRECTION, c.kind)
+            assertEquals(typed, TuningConfig.TRANSPOSE, c.cost, 1e-9)
+            assertEquals(typed, word, p.en(typed).spaceWord)
+        }
+    }
+
+    @Test
+    fun aBouncedFirstKeyIsFixed() {
+        // Spec: W-9
+        val p = dict("the" to 7700, "what" to 6500, "hello" to 5800, "bonjour" to 5500)
+        assertEquals("the", p.en("tthe").spaceWord)
+        assertEquals("what", p.en("wwhat").spaceWord)
+        assertEquals("hello", p.en("hhello").spaceWord)
+        assertEquals("Hello", p.en("Hhello").spaceWord)
+        assertEquals("bonjour", p.en("bbonjour").spaceWord)
+    }
+
+    @Test
+    fun theFirstLetterIsNotDroppedWithAnotherSlipOrAfterAnElision() {
+        // Spec: W-9
+        val en = dict("friend" to 6000, "because" to 6500, "board" to 6000)
+        for ((typed, word) in listOf("wfreind" to "friend", "tbecuase" to "because", "gboard" to "board")) {
+            val s = en.en(typed)
+            assertTrue(typed, word in s.words)
+            assertNull(typed, s.spaceWord)
+        }
+        val fr = dict("école" to 6000)
+        assertTrue("l'école" in fr.fr("l'xecole").words)
+        assertNull(fr.fr("l'xecole").spaceWord)
+        assertEquals("l'école", fr.fr("l'eecole").spaceWord)
+        // A letter dropped further in is a slip like any other.
+        assertEquals("friend", en.en("frwiend").spaceWord)
+    }
+
+    @Test
+    fun aTokenLongerThanAnyWordGetsNoSuggestions() {
+        // Spec: W-8
+        val longest = "ab".repeat(PersonalWords.MAX_LETTERS / 2)
+        val p = dict(longest to 5000)
+        assertEquals(longest, p.en(longest.dropLast(1)).words.first())
+        assertTrue(p.en(longest).typedIsWord)
+        assertEquals(Suggestions.EMPTY, p.en(longest + "a"))
+    }
+
+    @Test
+    fun lettersMissingOrAddedInARowAreFoundWithinTheBudget() {
+        // Spec: W-1, W-8
+        // Two far letters more or less fit the budget of a long word (2.3); three do not.
+        val p = dict("maintenant" to 6000)
+        fun cost(typed: String) = p.en(typed).candidates.firstOrNull { it.kind == Kind.CORRECTION }?.cost
+        assertEquals(2.0, cost("intenant")!!, 1e-9)
+        assertEquals(2.0, cost("maintena")!!, 1e-9)
+        assertEquals(2.0, cost("pzmaintenant")!!, 1e-9)
+        assertNull(cost("ntenant"))
+        // Doubled letters are the cheapest shift: five of them still fit.
+        val doubled = dict("aabbccddeefg" to 6000).en("abcdefg").candidates.single()
+        assertEquals(5 * TuningConfig.DELETE_DOUBLE, doubled.cost, 1e-9)
+        val once = dict("abcdefg" to 6000).en("aabbccddeefg").candidates.single()
+        assertEquals(5 * TuningConfig.INSERT_DOUBLE, once.cost, 1e-9)
+    }
+
+    @Test
+    fun theAcuteKeyOfBepoCountsAsE() {
+        // Spec: K-19, W-1
+        val bepo = KeyGeometry.centers(KeyLayouts.BEPO)
+        val p = dict("école" to 5700)
+        // "b" is next to "é" and far from "e".
+        val s = p.suggest("bcole", taps("bcole", bepo), bepo, elision = true)
+        assertEquals("école", s.spaceWord)
+        assertEquals(TuningConfig.SUB_NEAR, s.candidates.first().cost, 1e-6)
+        // The "e" key's own neighbours still count, and layouts without "é" only have those.
+        assertEquals(TuningConfig.SUB_NEAR, p.suggest("ccole", taps("ccole", bepo), bepo, elision = true).candidates.first().cost, 1e-6)
+        assertTrue(p.fr("bcole").candidates.none { it.cost < 1.0 })
     }
 }

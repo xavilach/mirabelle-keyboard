@@ -23,3 +23,9 @@ row over the keys, slide, lift. Letters, Shift, comma and period only type.
       sideways and by line up and down; Space shows `← select →` while held. Backspace deletes
       the selection, typing replaces it; cut, copy and paste stay in the app's own menu, so
       the keyboard never reads the clipboard (edits K-11).
+
+## Ideas
+
+Not planned yet.
+
+- [ ] A per-key touch offset table computed from the typing test log.

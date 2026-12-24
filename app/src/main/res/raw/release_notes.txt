@@ -1,10 +1,30 @@
-# 1.36.9
+# 1.36.12
 - Suggestions and Backspace stay in step with the text when an app changes it or you type fast.
 - Swipes never leave a stray letter; with both languages, each swipe picks its language.
 - Enter sends in multi-line fields that ask for it; all-capitals fields keep Shift on.
 - Backspace works in terminals, and the keyboard never covers the app in landscape.
 - Autofill chips scroll sideways, and TalkBack can type letters and read Shift.
 - The keyboard asks for no Android permission at all.
+
+# 1.36.11
+- Old usage logs and settings left by earlier versions are deleted when the keyboard starts.
+- App data stays out of cloud backups and phone-to-phone transfers.
+- The typing test takes no pasted text, and its log never holds deleted words or emoji.
+- Sharing, saving or copying the log says when it fails; Save replaces the whole file.
+- Personal words are stored more safely, with a message when a change could not be saved.
+
+# 1.36.10
+- Space keeps more real words that look like a typo, in English and in French.
+- French accents from context no longer change ordinary nouns and adverbs.
+- With both languages, common English words at the start of a sentence stay English.
+- Swapped two-letter words are found, and a first letter typed twice is fixed.
+- Suggestions come faster on long words.
+- A French or English word added to your personal words stays in its language.
+
+# 1.36.9
+- Suggestions from the words before are cleaner around numbers, symbols and hyphenated words.
+- Safer builds: each release is checked for internet permission and signed in a separate step.
+- If an old Mirabelle updater app is still installed, you can uninstall it: it is not needed.
 
 # 1.36.8
 - Punctuation on the symbol pages now accepts pending autocorrect fixes just like period and comma.

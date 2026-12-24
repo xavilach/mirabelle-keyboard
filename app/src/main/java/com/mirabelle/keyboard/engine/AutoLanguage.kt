@@ -4,7 +4,8 @@ package com.mirabelle.keyboard.engine
  * Auto language (K-16): each word goes to one dictionary, English or French, never a blend.
  * The sentence's lean ([lean]) counts its words that are clearly more frequent in one language.
  * A typed word counts as a word of a language when it spells one of its words, accents and
- * apostrophes aside ("tres" is French "très", "dont" English "don't").
+ * apostrophes aside ("tres" is French "très", "dont" English "don't"); a common English word typed
+ * exactly ("ten") is not outranked by a French one with the same letters ("t'en").
  * A typed word of one language only goes there when it is a real word and not a likely start of
  * another ([TuningConfig.AUTO_LANG_SWITCH_LETTERS], [TuningConfig.AUTO_LANG_SWITCH_FREQ]);
  * a word of both languages goes the sentence's way, or, at the start of a sentence, the way it is
@@ -31,8 +32,7 @@ class AutoLanguage(private val en: DeterministicPredictor, private val fr: Deter
         fun inEnglish() = en.suggest(typed, touches, keyCenters, elision = false, previous = previous)
         val l = lean(recent)
         val leanFrench = leansFrench(l, earlier, baseFrench)
-        val frFreq = frFrequency(typed)
-        val enFreq = enFrequency(typed)
+        val (frFreq, enFreq) = frequencies(typed)
         if ((frFreq > 0) != (enFreq > 0)) {
             val french = frFreq > 0
             val against = if (french) -l else l
@@ -85,7 +85,8 @@ class AutoLanguage(private val en: DeterministicPredictor, private val fr: Deter
             bestFr == null -> false
             bestEn == null -> true
             bestFr.word == bestEn.word -> {
-                val own = clearly(frFrequency(bestFr.word) - enFrequency(bestEn.word))
+                val (frFreq, enFreq) = frequencies(bestFr.word)
+                val own = clearly(frFreq - enFreq)
                 if (l == 0 && own != 0) own > 0 else leanFrench
             }
             else -> {
@@ -113,18 +114,28 @@ class AutoLanguage(private val en: DeterministicPredictor, private val fr: Deter
      */
     fun lean(words: List<String>): Int {
         var n = 0
-        for (w in words) n += clearly(frFrequency(w) - enFrequency(w))
+        for (w in words) {
+            val (french, english) = frequencies(w)
+            n += clearly(french - english)
+        }
         return n
     }
 
-    /** [word]'s French frequency: as typed, as an elision, or spelled without its accents. */
-    private fun frFrequency(word: String) = maxOf(
-        fr.frequencyWithElision(word, elision = true),
-        fr.bareFrequencyWithElision(word, elision = true)
-    )
-
-    /** [word]'s English frequency: as typed or without its apostrophe ("dont" as "don't"). */
-    private fun enFrequency(word: String) = maxOf(en.frequency(word), en.bareFrequency(word))
+    /**
+     * [word]'s French and English frequencies. French: as typed, as an elision, or spelled without
+     * its accents; English: as typed or without its apostrophe ("dont" as "don't"). A common
+     * English word that is French only without its accents ("creation") is clearly more English.
+     */
+    private fun frequencies(word: String): Pair<Int, Int> {
+        val asTypedFr = fr.frequencyWithElision(word, elision = true)
+        val asTypedEn = en.frequency(word)
+        val french = maxOf(asTypedFr, fr.bareFrequencyWithElision(word, elision = true))
+        val english = maxOf(asTypedEn, en.bareFrequency(word))
+        val commonEnglish = asTypedFr == 0 &&
+            asTypedEn >= TuningConfig.AUTO_LANG_COMMON &&
+            word.count { it.isLetter() } >= TuningConfig.FOREIGN_MIN_LETTERS
+        return if (commonEnglish) minOf(french, english - TuningConfig.AUTO_LANG_FREQ_MARGIN) to english else french to english
+    }
 
     /** 1 when a frequency gap (French minus English) clearly favours French, -1 English, else 0. */
     private fun clearly(gap: Int) = when {

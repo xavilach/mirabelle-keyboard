@@ -160,8 +160,9 @@ class TypingTest(
                 put("ms", summary.elapsedMs)
                 put("wpm", speed)
             }
+            // Only the running session's own: another Settings screen may be recording (P-8).
+            UsageLogger.setRecording(false)
         }
-        UsageLogger.setRecording(false)
         stopTick()
         clearInput()
         val noun = if (summary.completed == 1) "sentence" else "sentences"
@@ -438,7 +439,7 @@ class TypingTest(
         private fun draw(): String = decks.getOrPut(set) { Deck(set.sentences, shuffle) }.next()
     }
 
-    /** A set of sentences, and the next one when cycling. */
+    /** A set of sentences. */
     enum class SentenceSet(val label: String, val code: String) {
         EN("English", "en"),
         FR("Français", "fr"),
@@ -456,8 +457,6 @@ class TypingTest(
             FR -> true to false
             BOTH -> false to true
         }
-
-        fun next(): SentenceSet = entries[(ordinal + 1) % entries.size]
     }
 
     companion object {

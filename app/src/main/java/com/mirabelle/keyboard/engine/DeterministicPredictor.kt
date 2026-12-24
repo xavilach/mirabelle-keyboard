@@ -5,6 +5,7 @@ import java.util.Locale
 import kotlin.math.abs
 import kotlin.math.hypot
 import kotlin.math.log10
+import kotlin.math.max
 import kotlin.math.min
 import kotlin.math.pow
 
@@ -48,6 +49,9 @@ fun String.lettersKey(): String {
     return Normalizer.normalize(lower, Normalizer.Form.NFD).filter { it in 'a'..'z' }
 }
 
+/** The bit of [c], a to z, in a set of letters. */
+private fun letterBit(c: Char): Int = 1 shl (c - 'a')
+
 private fun normalizeKey(word: String): String = word.lowercase(Locale.ROOT).replace('’', '\'')
 
 /**
@@ -71,6 +75,9 @@ class DeterministicPredictor {
         private var kids = arrayOfNulls<Node>(0)
         val top = ArrayList<IndexedEntry>(1)
         var exact: ArrayList<IndexedEntry>? = null
+
+        /** The letters found anywhere below this node, one [letterBit] each. */
+        var below = 0
 
         fun child(c: Char): Node? {
             for (i in keys.indices) if (keys[i] == c) return kids[i]
@@ -139,9 +146,10 @@ class DeterministicPredictor {
                     val item = IndexedEntry(entry, key)
                     freqs.merge(lower, entry.frequency, ::maxOf)
                     var node = root
-                    for (c in key) {
+                    for ((i, c) in key.withIndex()) {
                         node = node.childOrCreate(c)
                         node.offerTop(item)
+                        for (k in i + 1 until key.length) node.below = node.below or letterBit(key[k])
                     }
                     node.addExact(item)
                     if (key.length >= 2) swipes.getOrPut(SwipeDecoder.key(key.first(), key.last())) { ArrayList(4) }.add(item)
@@ -197,11 +205,12 @@ class DeterministicPredictor {
     /**
      * The personal dictionary (W-17): each of [words] becomes a word at
      * [TuningConfig.PERSONAL_FREQ], unless the dictionary already has it. Replaces the words
-     * given before without rebuilding the base dictionary.
+     * given before without rebuilding the base dictionary. A word [other], the other language's
+     * predictor, has in its own dictionary stays a word of that language only.
      */
     @Synchronized
-    fun setPersonal(words: Collection<String>) {
-        val list = words.toList()
+    fun setPersonal(words: Collection<String>, other: DeterministicPredictor? = null) {
+        val list = words.filter { other == null || !other.isBaseWord(it) }
         if (list == personalWords) return
         personalWords = list
         val baseIndex = state.base
@@ -215,6 +224,9 @@ class DeterministicPredictor {
 
     /** True if [word] is in the dictionary only because it is a personal word. */
     fun isPersonal(word: String): Boolean = normalizeKey(word) in state.personal.frequencies
+
+    /** True if [word] is in the dictionary itself, personal words left out. */
+    private fun isBaseWord(word: String): Boolean = normalizeKey(word) in state.base.frequencies
 
     /** True if [word] is in the dictionary exactly as typed (case-insensitive, accents count). */
     fun isWord(word: String): Boolean = frequency(word) > 0
@@ -325,7 +337,7 @@ class DeterministicPredictor {
      * [elision]: French, so "l'", "qu'", "j'" … are kept in front and only the rest is searched.
      * [previous]: the words before in the same sentence or line, oldest first (from
      * [NextWordModel.contextOf]; null when unknown); with [nextWords] loaded it favours words
-     * that often follow them.
+     * that often follow them. A token longer than any word ([PersonalWords.MAX_LETTERS]) gets none.
      */
     fun suggest(
         typed: String,
@@ -335,7 +347,7 @@ class DeterministicPredictor {
         limit: Int = 8,
         previous: List<String>? = null
     ): Suggestions {
-        if (typed.isEmpty()) return Suggestions.EMPTY
+        if (typed.isEmpty() || typed.length > PersonalWords.MAX_LETTERS) return Suggestions.EMPTY
         val snap = state
         if (typed.endsWith('-') && frequency(snap, typed) == 0) return Suggestions(emptyList(), -1, false)
         val whole = suggestWithPrefix(snap, typed, touches, keyCenters, elision, limit, previous, hyphenCut = 0)
@@ -413,9 +425,11 @@ class DeterministicPredictor {
 
     /**
      * Index of the correction Space may apply: clearly best, close in length, within budget.
-     * [stem] is the whole token as typed, elision included, like the ranked words.
+     * [stem] is the whole token as typed, elision included, like the ranked words; its first
+     * [prefixLen] characters are the elision or the parts before a hyphen that stay as typed,
+     * which every ranked word starts with.
      */
-    private fun spaceChoice(ranked: List<Candidate>, stem: String, foreign: Boolean, prefixLen: Int = 0): Int {
+    private fun spaceChoice(ranked: List<Candidate>, stem: String, foreign: Boolean, prefixLen: Int): Int {
         val rule = spaceRule
         val typedKey = stem.lettersKey()
         val typedLetters = typedKey.length
@@ -424,10 +438,8 @@ class DeterministicPredictor {
         val bestKey = best.value.word.lettersKey()
         // A word of the other language may only gain an apostrophe or accents ("dont" -> "don't").
         if (foreign && bestKey != typedKey) return -1
-        // Never drop the first letter typed ("gboard" -> "board"): it was meant.
-        val typedPart = stem.substring(prefixLen).lettersKey()
-        val bestPart = best.value.word.substring(min(prefixLen, best.value.word.length)).lettersKey()
-        if (typedPart.length == bestPart.length + 1 && typedPart.substring(1) == bestPart) return -1
+        // Never drop the first letter typed ("gboard" -> "board", "wfreind" -> "friend"): it was meant.
+        if (dropsFirstLetter(stem.substring(prefixLen).lettersKey(), best.value.word.substring(prefixLen).lettersKey())) return -1
         // Never take away an apostrophe or hyphen the user typed ("J'ai" -> "Jai", "a-b" -> "ab").
         if (stem.any { it == '\'' || it == '’' } && best.value.word.none { it == '\'' || it == '’' }) return -1
         if (best.value.word.count { it == '-' } < stem.count { it == '-' }) return -1
@@ -446,6 +458,13 @@ class DeterministicPredictor {
         if (best.value.cost - closest > rule.slack) return -1
         return best.index
     }
+
+    /**
+     * [best] is [typed] without its first letter, other slips aside: one letter shorter, and it
+     * starts with the second letter typed. A first key that bounced ("tthe") is no such letter.
+     */
+    private fun dropsFirstLetter(typed: String, best: String): Boolean =
+        typed.length == best.length + 1 && best[0] != typed[0] && best[0] == typed[1]
 
     /**
      * Score bonus (in Zipf units, like frequency/1000) for a word that often follows the word
@@ -551,24 +570,21 @@ class DeterministicPredictor {
     ) {
         val n = t.length
         val budget = TuningConfig.budget(n)
+        fun tapCost(p: Pair<Float, Float>?, q: Pair<Float, Float>?): Double {
+            if (p == null || q == null) return TuningConfig.SUB_FAR
+            val d = hypot(p.first - q.first, p.second - q.second).toDouble()
+            if (d <= 1.0) return TuningConfig.SUB_NEAR * d
+            return min(TuningConfig.SUB_FAR, TuningConfig.SUB_NEAR + TuningConfig.SUB_SLOPE * (d - 1.0))
+        }
+        // BÉPO has a key of its own for "é", which types an "e" as well as the "e" key does (K-19).
+        val acuteKey = centers['é']
         val sub = Array(n) { j ->
             DoubleArray(26) { k ->
                 val c = 'a' + k
-                if (c == t[j]) {
-                    0.0
-                } else {
-                    val p = points[j]
-                    val q = centers[c]
-                    if (p == null || q == null) {
-                        TuningConfig.SUB_FAR
-                    } else {
-                        val d = hypot(p.first - q.first, p.second - q.second).toDouble()
-                        if (d <= 1.0) {
-                            TuningConfig.SUB_NEAR * d
-                        } else {
-                            min(TuningConfig.SUB_FAR, TuningConfig.SUB_NEAR + TuningConfig.SUB_SLOPE * (d - 1.0))
-                        }
-                    }
+                when {
+                    c == t[j] -> 0.0
+                    c == 'e' && acuteKey != null -> min(tapCost(points[j], centers[c]), tapCost(points[j], acuteKey))
+                    else -> tapCost(points[j], centers[c])
                 }
             }
         }
@@ -584,21 +600,48 @@ class DeterministicPredictor {
                 else -> TuningConfig.INSERT
             }
         }
+        // The least a typed letter costs when the word has no such letter to match it.
+        val unmatched = DoubleArray(n) { j ->
+            var least = ins[j]
+            for (k in 0 until 26) if ('a' + k != t[j]) least = min(least, sub[j][k])
+            least
+        }
         val first = DoubleArray(n + 1)
         for (j in 1..n) first[j] = first[j - 1] + ins[j - 1]
         val word = CharArray(n + 12)
         val rows = Array(word.size) { DoubleArray(n + 1) }
         val completionDepths = maxOf(1, n - 1)..(n + 1)
+        // Each letter more or less than typed costs at least one insertion or deletion, so a cell
+        // further than this from the diagonal is over every budget: it is never computed.
+        val cheapestShift = min(TuningConfig.INSERT_DOUBLE, TuningConfig.DELETE_DOUBLE)
+        val band = (max(budget, TuningConfig.COMPLETION_BUDGET) / cheapestShift).toInt()
+
+        /**
+         * Whether a word below [node], reached by the letter [c], can end within the budget: from a
+         * cell of [row], or from the first half of a swap whose second half is the next letter
+         * ("fo" on the way to "of"), each typed letter left that is nowhere below costs its least.
+         */
+        fun reachable(node: Node, c: Char, row: DoubleArray, prev: DoubleArray, from: Int, to: Int): Boolean {
+            var left = budget + ROUNDING
+            for (j in n downTo from - 1) {
+                if (j <= to && row[j] <= left) return true
+                if (j in max(from, 2)..to && t[j - 1] == c && prev[j - 2] + TuningConfig.TRANSPOSE <= left) return true
+                if (j > 0 && node.below and letterBit(t[j - 1]) == 0) left -= unmatched[j - 1]
+                if (left < 0.0) return false
+            }
+            return false
+        }
 
         fun visit(node: Node, depth: Int, prev: DoubleArray, prevPrev: DoubleArray?) {
             if (depth >= word.size) return
             val row = rows[depth]
+            val from = max(1, depth + 1 - band)
+            val to = min(n, depth + 1 + band)
             node.forEachChild { c, kid ->
                 val del = if (depth > 0 && word[depth - 1] == c) TuningConfig.DELETE_DOUBLE else TuningConfig.DELETE
                 val ci = c - 'a'
-                row[0] = prev[0] + del
-                var rowMin = row[0]
-                for (j in 1..n) {
+                row[from - 1] = if (from == 1) prev[0] + del else Double.POSITIVE_INFINITY
+                for (j in from..to) {
                     var v = prev[j - 1] + sub[j - 1][ci]
                     val a = row[j - 1] + ins[j - 1]
                     if (a < v) v = a
@@ -609,19 +652,20 @@ class DeterministicPredictor {
                         if (s < v) v = s
                     }
                     row[j] = v
-                    if (v < rowMin) rowMin = v
                 }
+                if (to < n) row[to + 1] = Double.POSITIVE_INFINITY
                 word[depth] = c
                 val d = depth + 1
+                val whole = if (to == n) row[n] else Double.POSITIVE_INFINITY
                 val exact = kid.exact
-                if (exact != null && row[n] <= budget) for (e in exact) emit(e.entry, Kind.CORRECTION, row[n], 0)
-                if (d in completionDepths && row[n] <= TuningConfig.COMPLETION_BUDGET) {
+                if (exact != null && whole <= budget) for (e in exact) emit(e.entry, Kind.CORRECTION, whole, 0)
+                if (d in completionDepths && whole <= TuningConfig.COMPLETION_BUDGET) {
                     for (e in kid.top) {
                         val extra = e.key.length - n
-                        if (extra > 0) emit(e.entry, Kind.COMPLETION, row[n], extra)
+                        if (extra > 0) emit(e.entry, Kind.COMPLETION, whole, extra)
                     }
                 }
-                if (rowMin <= budget) visit(kid, d, row, prev)
+                if (reachable(kid, c, row, prev, from, to)) visit(kid, d, row, prev)
             }
         }
         visit(snap.base.root, 0, first, null)
@@ -738,5 +782,10 @@ class DeterministicPredictor {
             val personalList = snap.personal.swipeIndex[k].orEmpty()
             (baseList.asSequence() + personalList.asSequence()).map { it.entry to it.key }
         }
+    }
+
+    private companion object {
+        /** Slack for sums of costs that would be equal without rounding. */
+        const val ROUNDING = 1e-9
     }
 }

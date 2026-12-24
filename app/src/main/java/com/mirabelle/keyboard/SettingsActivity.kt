@@ -2,6 +2,7 @@ package com.mirabelle.keyboard
 
 import android.content.Context
 import android.content.Intent
+import android.net.Uri
 import android.os.Bundle
 import android.provider.Settings
 import android.view.KeyEvent
@@ -46,6 +47,8 @@ class SettingsActivity : AppCompatActivity() {
             val imm = getSystemService(Context.INPUT_METHOD_SERVICE) as InputMethodManager
             imm.showInputMethodPicker()
         }
+
+        findViewById<Button>(R.id.btnUpdater).setOnClickListener { openUpdater() }
 
         // The typing test lives in its own card. Edge to edge (target SDK 35+), the window
         // does not shrink for the keyboard: pad by it, and bring the card into view on focus.
@@ -139,6 +142,7 @@ class SettingsActivity : AppCompatActivity() {
         refreshLastCrash()
         refreshPersonalWords()
         refreshImeStatus()
+        refreshUpdaterButton()
     }
 
     override fun onPause() {
@@ -172,6 +176,27 @@ class SettingsActivity : AppCompatActivity() {
         }
         findViewById<Button>(R.id.btnEnableIme).visibility = if (enabled) View.GONE else View.VISIBLE
         findViewById<Button>(R.id.btnSelectIme).visibility = if (enabled) View.VISIBLE else View.GONE
+    }
+
+    /** Shows whether the separate updater app is installed, or offers to get it (D-8). */
+    private fun refreshUpdaterButton() {
+        val installed = packageManager.getLaunchIntentForPackage(UPDATER_PACKAGE) != null
+        findViewById<Button>(R.id.btnUpdater).text = if (installed) "Open updater" else "Get updater"
+    }
+
+    /** Opens Mirabelle updater when installed, otherwise the repository's latest release page (D-8). */
+    private fun openUpdater() {
+        val launch = packageManager.getLaunchIntentForPackage(UPDATER_PACKAGE)
+        if (launch != null) {
+            runCatching { startActivity(launch) }.onFailure {
+                Toast.makeText(this, "Could not open Mirabelle updater.", Toast.LENGTH_SHORT).show()
+            }
+            return
+        }
+        val browse = Intent(Intent.ACTION_VIEW, Uri.parse(RELEASES_URL))
+        runCatching { startActivity(browse) }.onFailure {
+            Toast.makeText(this, "Could not open a browser.", Toast.LENGTH_SHORT).show()
+        }
     }
 
     private fun refreshLogSize() {
@@ -570,6 +595,8 @@ class SettingsActivity : AppCompatActivity() {
     companion object {
         /** Clipboard transfers above ~1 MB fail; keep well under. */
         private const val COPY_LIMIT_CHARS = 300_000
+        const val UPDATER_PACKAGE = "com.mirabelle.updater"
+        const val RELEASES_URL = "https://github.com/xavilach/mirabelle-keyboard/releases/latest"
     }
 
     /** [view]'s top in [scroll]'s content. */

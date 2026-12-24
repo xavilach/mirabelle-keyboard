@@ -76,7 +76,7 @@ What the keyboard does and where the code is. Paths are under
 
 | Feature | Behaviour | Code |
 |---|---|---|
-| Settings | Sections that open and close: Setup (enable and choose the keyboard); Layout (a layout for EN, FR and both, number row, keyboard height); Typing (correction level, French accents from context, punctuation accepting fixes, swipe typing, learn words, personal words, next-letter highlight, vibration); Typing test; Release notes; Developer, closed by default (series, latest crash, test fields). | `SettingsActivity.kt`, `activity_settings.xml` |
+| Settings | Sections that open and close: Setup (enable and choose the keyboard, open or get the updater); Layout (a layout for EN, FR and both, number row, keyboard height); Typing (correction level, French accents from context, punctuation accepting fixes, swipe typing, learn words, personal words, next-letter highlight, vibration); Typing test; Release notes; Developer, closed by default (series, latest crash, test fields). | `SettingsActivity.kt`, `activity_settings.xml` |
 | Release notes | Settings → Release notes: every release, newest first; tap a version to open its notes. Bundled from `res/raw/release_notes.txt`; CI publishes the newest as the GitHub release's notes. | `WhatsNew.kt`, `showReleaseNotes()` |
 | Test fields | Settings → Developer: one field per kind the keyboard treats differently (capitals, multi-line, no suggestions, incognito, email, URL, passwords, PIN, numbers, phone, date, time, Enter actions), each saying what the keyboard should do there. | `TestFields.kt`, `addTestFields()` |
 | Typing test | Settings → Typing test: continuous mini-game with three diversified sets (English, Français, EN+FR), Start/Pause/Stop controls, live match highlighting and auto-advance only when the typed text matches the target. Share, save, copy or delete the session log. | `TypingTest.kt`, `UsageLogger.kt` |
@@ -93,6 +93,7 @@ A separate app, `Mirabelle updater` (`updater/`, `com.mirabelle.updater`). It is
 | Screen | Installed and latest versions of both, Download buttons, the latest release's notes, Check now. | `UpdaterActivity.kt`, `activity_updater.xml` |
 | Download | Manual and browser-assisted: validates the canonical HTTPS GitHub release asset URL and opens it in the system browser via `ACTION_VIEW` for the user to download and install. | `UpdaterActivity.kt`, `Releases.isAllowedAssetUrl()` |
 | Permissions | `INTERNET` only; no `REQUEST_INSTALL_PACKAGES`, broadcast receivers, background jobs or silent updates. | `AndroidManifest.xml` |
+| Settings link | Settings → Setup opens `com.mirabelle.updater` when installed, or opens the repository's latest GitHub release page in the browser when not installed, with no `INTERNET` permission in the keyboard. | `SettingsActivity.openUpdater()`, `app/src/main/AndroidManifest.xml` |
 
 ## How the engine ranks words
 

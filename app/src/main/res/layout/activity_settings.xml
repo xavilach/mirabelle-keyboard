@@ -81,6 +81,13 @@
                 android:layout_marginTop="8dp"
                 android:text="Choose keyboard" />
 
+            <Button
+                android:id="@+id/btnUpdater"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="8dp"
+                android:text="Open updater" />
+
         </LinearLayout>
 
         <TextView

@@ -65,7 +65,7 @@ class BilingualImeService : InputMethodService() {
     private enum class StripMode { NONE, WORDS, SWIPE, SELECTION }
 
     private val serviceScope = CoroutineScope(SupervisorJob() + Dispatchers.Main)
-    private lateinit var dictionaryManager: DictionaryManager
+    internal lateinit var dictionaryManager: DictionaryManager
     private val coordinateTracker = KeyCoordinateTracker()
 
     private var isFrench = false

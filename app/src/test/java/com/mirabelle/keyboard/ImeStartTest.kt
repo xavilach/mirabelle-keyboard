@@ -700,8 +700,18 @@ class ImeStartTest {
             return (0 until strip.childCount).map { strip.getChildAt(it) }.filterIsInstance<TextView>().map { it.text.toString() }
         }
 
+        /** Waits until both dictionaries and next-word chains have finished loading. */
+        fun awaitLoaded() {
+            repeat(500) {
+                if (service.dictionaryManager.isLoaded) return
+                Thread.sleep(10)
+            }
+            error("dictionaries did not load")
+        }
+
         /** Waits for the dictionaries and the engine, which work on their own threads. */
         fun awaitChips(): List<String> {
+            awaitLoaded()
             repeat(500) {
                 ShadowLooper.idleMainLooper()
                 if (chips().isNotEmpty()) return chips()
@@ -1030,7 +1040,7 @@ class ImeStartTest {
         }
 
         fun select(t: Typing, start: Int, end: Int): List<String> {
-            t.awaitChips()
+            t.awaitLoaded()
             t.moveTo(0)
             t.field.setSelection(start, end)
             t.service.onUpdateSelection(0, 0, start, end, -1, -1)
@@ -1047,7 +1057,7 @@ class ImeStartTest {
         assertEquals(frExpected, select(both("mais la rr", baseFrench = false), 7, 10).first())
 
         fun enter(t: Typing, cursor: Int): List<String> {
-            t.awaitChips()
+            t.awaitLoaded()
             t.moveTo(0)
             t.moveTo(cursor)
             return t.awaitChips()

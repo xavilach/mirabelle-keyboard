@@ -1,3 +1,6 @@
+# 1.36.6
+- Settings → Setup links to Mirabelle updater, or opens the GitHub releases page to get it.
+
 # 1.36.5
 - Hardened release signing and CI supply chain; releases publish only signed release builds.
 

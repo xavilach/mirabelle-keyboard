@@ -131,6 +131,7 @@ to date, so the keyboard itself stays offline.
 | D-5 | No background updates and minimal permissions: the manifest asks only for `INTERNET` (no `REQUEST_INSTALL_PACKAGES`, background job, boot, notification or silent-update permission) and declares no broadcast receivers or services. | U |
 | D-6 | Each build on `main` signs and releases only the keyboard's release build (`mirabelle-<version>.apk`, shrunk, not debuggable) and the updater's release build (`mirabelle-updater-<version>.apk`, not debuggable, unshrunk) in the `release` job with the personal signing key, so each release installs over the last; debug builds use Android's debug key and are not published on releases. | L |
 | D-7 | Its screen shows the latest release's notes under the keyboard ("What's new in <version>"): the `- ` lines of the release's body, nothing else of it. | U |
+| D-8 | Settings → Setup links to the updater: when `com.mirabelle.updater` is installed, tapping it opens Mirabelle updater; otherwise it opens the repository's latest GitHub release page in the system browser (showing a message if no browser is available). The keyboard declares a `<queries>` package entry for the updater and still asks for no `INTERNET` permission (P-1). | U, P |
 
 ## Quality gates (CI)
 

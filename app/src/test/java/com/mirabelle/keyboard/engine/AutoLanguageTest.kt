@@ -247,6 +247,63 @@ class AutoLanguageTest {
         assertTrue(pick("messagr", "the weather is nice. ", base = true).french)
     }
 
+    /** The finger's path along [word]'s keys, straight from key to key. */
+    private fun path(word: String): List<Pair<Float, Float>> = word.map { centers.getValue(it) }
+
+    private fun swiped(auto: AutoLanguage, word: String, before: String, base: Boolean) =
+        auto.swipe(path(word), centers, 1f, AutoLanguage.recentWords(before), base, AutoLanguage.earlierWords(before))
+
+    @Test
+    fun aSwipedWordOfOneLanguageGoesThere() {
+        // Spec: L-9
+        val french = swiped(auto, "demain", "", base = false)
+        assertTrue(french.french)
+        assertEquals("demain", french.words.first())
+        val english = swiped(auto, "weather", "", base = true)
+        assertFalse(english.french)
+        assertEquals("weather", english.words.first())
+        // No word in either: nothing, in the language picked before.
+        assertEquals(emptyList<String>(), swiped(auto, "zx", "", base = true).words)
+        assertTrue(swiped(auto, "zx", "", base = true).french)
+        assertFalse(swiped(auto, "zx", "", base = false).french)
+    }
+
+    @Test
+    fun aSwipedWordOfBothLanguagesFollowsTheSentence() {
+        // Spec: L-9, L-4, L-5
+        assertTrue(swiped(auto, "message", "le temps est ", base = false).french)
+        assertFalse(swiped(auto, "message", "the weather is ", base = true).french)
+        // At the start of a sentence: where it is clearly more frequent, else the sentences
+        // before, else the language picked before.
+        assertTrue(swiped(auto, "pour", "", base = false).french)
+        assertFalse(swiped(auto, "pour", "the weather is ", base = true).french)
+        assertTrue(swiped(auto, "message", "le temps est beau. ", base = false).french)
+        assertFalse(swiped(auto, "message", "the weather is nice. ", base = true).french)
+        assertTrue(swiped(auto, "message", "", base = true).french)
+        assertFalse(swiped(auto, "message", "", base = false).french)
+    }
+
+    @Test
+    fun theLeanTipsACloseSwipeButNotAClearOne() {
+        // Spec: L-9
+        val en = DeterministicPredictor().apply {
+            loadDictionary(listOf(WordEntry("tone", 5000), WordEntry("the", 7000), WordEntry("weather", 6000), WordEntry("is", 7000)))
+        }
+        val fr = DeterministicPredictor().apply {
+            loadDictionary(listOf(WordEntry("tome", 5000), WordEntry("le", 7000), WordEntry("temps", 6000), WordEntry("est", 7000)))
+        }
+        val pair = AutoLanguage(en, fr)
+        val exact = swiped(pair, "tone", "", base = true)
+        assertFalse(exact.french)
+        assertEquals("tone", exact.words.first())
+        assertEquals("tome", swiped(pair, "tome", "", base = false).words.first())
+        // One key off in the middle: the French sentence takes it, and the English one its own.
+        assertEquals("tome", swiped(pair, "tone", "le temps est ", base = false).words.first())
+        assertEquals("tone", swiped(pair, "tome", "the weather is ", base = true).words.first())
+        // A path that fits only one language's word stays there whatever the sentence.
+        assertEquals("weather", swiped(pair, "weather", "le temps est ", base = true).words.first())
+    }
+
     @Test
     fun aCommonEnglishWordIsNotAFrenchOneWithoutItsAccents() {
         // Spec: L-2, L-3, L-7

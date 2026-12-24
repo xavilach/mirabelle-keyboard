@@ -1,8 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
 
-    <!-- Zero INTERNET permission: 100% offline by design -->
-    <uses-permission android:name="android.permission.VIBRATE" />
+    <!-- No permission at all: offline by design. -->
 
     <application
         android:name=".MirabelleApplication"

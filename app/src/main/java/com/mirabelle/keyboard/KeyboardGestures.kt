@@ -35,6 +35,7 @@ internal object KeyboardGestures {
             onHold()
         }
         fun finish(view: View, x: Float, y: Float, commit: Boolean) {
+            if (pointerId == MotionEvent.INVALID_POINTER_ID) return
             pointerId = MotionEvent.INVALID_POINTER_ID
             view.isPressed = false
             handler.removeCallbacks(hold)

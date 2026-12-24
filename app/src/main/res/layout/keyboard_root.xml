@@ -50,5 +50,23 @@
             android:layout_weight="1"
             android:orientation="horizontal"
             android:gravity="center" />
+
+        <!-- Autofill chips (P-3): as wide as the password manager draws them, scrolling sideways. -->
+        <HorizontalScrollView
+            android:id="@+id/autofillScroll"
+            android:layout_width="0dp"
+            android:layout_height="match_parent"
+            android:layout_weight="1"
+            android:fillViewport="true"
+            android:scrollbars="none"
+            android:visibility="gone">
+
+            <LinearLayout
+                android:id="@+id/autofillContainer"
+                android:layout_width="wrap_content"
+                android:layout_height="match_parent"
+                android:orientation="horizontal"
+                android:gravity="center" />
+        </HorizontalScrollView>
     </LinearLayout>
 </LinearLayout>

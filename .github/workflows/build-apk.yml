@@ -171,8 +171,8 @@ jobs:
           AAPT2=$(find "$ANDROID_HOME/build-tools" -name aapt2 | sort -V | tail -n 1)
           PERMISSIONS=$("$AAPT2" dump permissions app/build/outputs/apk/release/app-release-unsigned.apk)
           echo "$PERMISSIONS"
-          if ! grep -qF "'android.permission.VIBRATE'" <<< "$PERMISSIONS"; then
-            echo "::error::The keyboard's own permission is missing: the APK was not read."
+          if ! grep -qFx "package: com.mirabelle.keyboard" <<< "$PERMISSIONS"; then
+            echo "::error::The keyboard's package line is missing: the APK was not read."
             exit 1
           fi
           if grep -qF "'android.permission.INTERNET'" <<< "$PERMISSIONS"; then

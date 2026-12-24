@@ -21,12 +21,12 @@ class OfflineTest {
     }
 
     @Test
-    fun theKeyboardHasNoInternetPermission() {
+    fun theKeyboardAsksForNoPermission() {
         // Spec: P-1
         val manifest = main().resolve("AndroidManifest.xml").readText()
         val permissions = Regex("<uses-permission(?:-sdk-23)?[^>]*android:name=\"([^\"]+)\"")
             .findAll(manifest).map { it.groupValues[1] }.toList()
-        assertEquals(listOf("android.permission.VIBRATE"), permissions)
+        assertEquals(emptyList<String>(), permissions)
     }
 
     @Test

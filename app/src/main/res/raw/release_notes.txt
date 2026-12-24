@@ -1,3 +1,11 @@
+# 1.36.12
+- Suggestions and Backspace stay in step with the text when an app changes it or you type fast.
+- Swipes never leave a stray letter; with both languages, each swipe picks its language.
+- Enter sends in multi-line fields that ask for it; all-capitals fields keep Shift on.
+- Backspace works in terminals, and the keyboard never covers the app in landscape.
+- Autofill chips scroll sideways, and TalkBack can type letters and read Shift.
+- The keyboard asks for no Android permission at all.
+
 # 1.36.11
 - Old usage logs and settings left by earlier versions are deleted when the keyboard starts.
 - App data stays out of cloud backups and phone-to-phone transfers.

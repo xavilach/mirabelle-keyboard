@@ -75,6 +75,7 @@ internal object KeyboardGestures {
         btn: Button,
         density: Float,
         onTap: (View) -> Unit,
+        canSlide: (right: Boolean) -> Boolean = { true },
         onSlideStart: () -> Unit,
         onStep: (right: Boolean) -> Unit,
         onSlideEnd: (moved: Int) -> Unit,
@@ -85,6 +86,8 @@ internal object KeyboardGestures {
         var downY = 0f
         var moved = 0
         var slid = false
+        var canSlideRight: Boolean? = null
+        var canSlideLeft: Boolean? = null
         fun finish(view: View, commit: Boolean) {
             if (pointerId == MotionEvent.INVALID_POINTER_ID) return
             pointerId = MotionEvent.INVALID_POINTER_ID
@@ -101,6 +104,8 @@ internal object KeyboardGestures {
                     downY = event.y
                     moved = 0
                     slid = false
+                    canSlideRight = null
+                    canSlideLeft = null
                     onTap(view)
                 }
                 MotionEvent.ACTION_MOVE -> {
@@ -108,14 +113,23 @@ internal object KeyboardGestures {
                     if (idx >= 0) {
                         val target = SpaceSlide.chars(event.getX(idx) - downX, density)
                         if (target != 0 && !slid) {
+                            val right = target > 0
+                            val allowed = if (right) {
+                                canSlideRight ?: canSlide(true).also { canSlideRight = it }
+                            } else {
+                                canSlideLeft ?: canSlide(false).also { canSlideLeft = it }
+                            }
+                            if (!allowed) return@setOnTouchListener true
                             slid = true
                             onSlideStart()
                         }
-                        while (moved != target) {
-                            val right = target > moved
-                            onStep(right)
-                            moved += if (right) 1 else -1
-                            onTap(view)
+                        if (slid) {
+                            while (moved != target) {
+                                val right = target > moved
+                                onStep(right)
+                                moved += if (right) 1 else -1
+                                onTap(view)
+                            }
                         }
                     }
                 }

@@ -91,7 +91,7 @@ class BilingualImeService : InputMethodService() {
     private var shiftTurnedOff = false
     private var isSensitiveField = false
 
-    /** A `TYPE_NULL` field: Backspace sends the Delete key (P-5). */
+    /** A `TYPE_NULL` field: its text may not be readable, so keys are sent instead (P-5, K-11). */
     private var isRawField = false
     private var suppressSuggestions = false
 
@@ -289,6 +289,7 @@ class BilingualImeService : InputMethodService() {
         return frame
     }
 
+    private var wasTypingGame = false
     private var rowOverlay: RowOverlay? = null
 
     /** The keys stay under the app in landscape too, never Android's full-screen editor (K-17). */
@@ -309,12 +310,16 @@ class BilingualImeService : InputMethodService() {
 
         val policy = FieldPolicy.of(packageName, info)
         // A text field opens on the last text page (K-5); a keypad field leaves that page intact (K-25).
+        // The typing test opens each sentence on letters without overwriting the remembered page (K-23).
         if (!restarting) {
-            if (keypadKind == null) textPage = fullKeyPage
+            if (keypadKind == null && !wasTypingGame) textPage = fullKeyPage
             keypadKind = policy.keypad
-            if (keypadKind == null) fullKeyPage = textPage
+            wasTypingGame = policy.isTypingGame
+            if (keypadKind == null) fullKeyPage = if (policy.isTypingGame) KeyPage.LETTERS else textPage
         } else {
             keypadKind = policy.keypad
+            wasTypingGame = policy.isTypingGame
+            if (policy.isTypingGame && keypadKind == null) fullKeyPage = KeyPage.LETTERS
         }
         fieldBottomLeftKey = policy.bottomLeftKey
         isSensitiveField = policy.isSensitive
@@ -1034,9 +1039,12 @@ class BilingualImeService : InputMethodService() {
         shiftButton = null
         keyTints = emptyMap()
 
+        val row3ExtraPx = KeyboardSize.row3Extra(resources.getDimension(R.dimen.kb_body_height), sizePercent).toInt()
         layoutRows.forEachIndexed { idx, keys ->
             val rowLayout = rowViews[idx]
             rowLayout.removeAllViews()
+            val bottomExtra = if (idx == 2) row3ExtraPx else 0
+            val bottomInset = KEY_GAP_Y + bottomExtra
             // A 9-key row (QWERTY a..l) gets half-key margins so keys keep the top row's width.
             val halfOffset = keys.size == 9 && keys.all { it.length == 1 && it[0].isLetter() }
             if (halfOffset) rowLayout.addView(View(this), LinearLayout.LayoutParams(0, 1, 0.5f))
@@ -1045,6 +1053,7 @@ class BilingualImeService : InputMethodService() {
                 val btn = KeyButton(this, null, 0, R.style.QwertyKey).apply {
                     insetX = KEY_GAP_X
                     insetY = KEY_GAP_Y
+                    insetBottom = bottomInset
                 }
                 val params = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.MATCH_PARENT).apply {
                     // ⇧ and ⌫ fill what the other keys leave of 10 (1.5 beside seven keys), so the
@@ -1056,10 +1065,10 @@ class BilingualImeService : InputMethodService() {
                 // the inset background.
                 btn.layoutParams = params
                 if (rawKey in MOD_KEYS) {
-                    btn.background = insetKey(getDrawable(R.drawable.key_mod_bg)!!)
+                    btn.background = insetKey(getDrawable(R.drawable.key_mod_bg)!!, bottomInset)
                     btn.textSize = 26f
                 } else {
-                    btn.background = keyBackground(0)
+                    btn.background = keyBackground(0, bottomInset)
                 }
 
                 val displayLabel = when (rawKey) {
@@ -1086,7 +1095,7 @@ class BilingualImeService : InputMethodService() {
 
                 if (fullKeyPage == KeyPage.LETTERS && rawKey.length == 1 && rawKey[0].isLetter()) {
                     val lowerChar = rawKey[0].lowercaseChar()
-                    coordinateTracker.registerKey(btn, lowerChar)
+                    coordinateTracker.registerKey(btn, lowerChar, bottomExtra)
                     letterButtons[lowerChar] = btn
                     val alternates = alternatesFor(lowerChar)
                     keyAlternates[lowerChar] = alternates
@@ -1457,7 +1466,7 @@ class BilingualImeService : InputMethodService() {
         }
         lastAutoAccept = null
         val typed = composingWord.toString()
-        val correction = if (stripMode == StripMode.WORDS) stripWords.getOrNull(autoIndex) else null
+        val correction = if (composingWord.isNotEmpty() && stripMode == StripMode.WORDS) stripWords.getOrNull(autoIndex) else null
         val text = correction ?: typed
         if (correction == null) learnCommitted(typed)
         logger.log("commit") {
@@ -1553,7 +1562,7 @@ class BilingualImeService : InputMethodService() {
         val french = PunctuationSpace.french(autoLanguage, isFrench, lastWordFrench) && !isSensitiveField
         val wasSpaceJustTyped = spaceJustTyped
         forgetSpace()
-        commitActiveComposing("punct")
+        commitActiveComposing(if (punct in ACCEPT_ON_PUNCT) "punct" else "symbol")
         clearSuggestions()
         val ic = currentInputConnection
         val prev = ic?.getTextBeforeCursor(1, 0)?.lastOrNull()
@@ -1872,9 +1881,8 @@ class BilingualImeService : InputMethodService() {
     /** The mirabelle key: letters ↔ the alternate pages (Shift cycles those, K-5). */
     private fun toggleSymbols() {
         if (keypadKind != null) return
-        commitActiveComposing("symbols")
         fullKeyPage = KeyLayouts.toggleAlternate(fullKeyPage)
-        clearSuggestions()
+        if (composingWord.isEmpty()) clearSuggestions()
         renderQwertyRows()
         logger.log("page") { put("page", fullKeyPage.name.lowercase()) }
     }
@@ -1934,6 +1942,7 @@ class BilingualImeService : InputMethodService() {
 
     private fun commitEmoji(emoji: String) {
         commitActiveComposing("emoji")
+        clearSuggestions()
         forgetSpace()
         currentInputConnection?.commitText(emoji, 1)
         // The log only notes that an emoji was typed, never which.
@@ -2010,7 +2019,8 @@ class BilingualImeService : InputMethodService() {
         for ((c, btn) in letterButtons) {
             val level = levels[c] ?: 0
             if (level == (keyTints[c] ?: 0)) continue
-            btn.background = keyBackground(level)
+            val bottom = (btn as? KeyButton)?.insetBottom?.takeIf { it > 0 } ?: KEY_GAP_Y
+            btn.background = keyBackground(level, bottom)
         }
         keyTints = levels
     }
@@ -2019,17 +2029,18 @@ class BilingualImeService : InputMethodService() {
      * A fresh key background for a tint level (0 = plain). Built per key: copies made from a
      * shared code-built drawable lost their corner radius and inset on the phone (round keys).
      */
-    private fun keyBackground(level: Int): android.graphics.drawable.Drawable = insetKey(
+    private fun keyBackground(level: Int, bottomInset: Int = KEY_GAP_Y): android.graphics.drawable.Drawable = insetKey(
         when {
             level > 0 -> tintedKeyBackground(level)
             fullKeyPage != KeyPage.LETTERS -> getDrawable(R.drawable.key_alt_bg)!! // lighter character keys (K-5)
             else -> getDrawable(R.drawable.key_bg)!!
-        }
+        },
+        bottomInset
     )
 
     /** A key background drawn inside its cell, leaving the gap between keys (3 px across, 4 px down). */
-    private fun insetKey(d: android.graphics.drawable.Drawable): android.graphics.drawable.Drawable =
-        android.graphics.drawable.InsetDrawable(d, KEY_GAP_X, KEY_GAP_Y, KEY_GAP_X, KEY_GAP_Y)
+    private fun insetKey(d: android.graphics.drawable.Drawable, bottomInset: Int = KEY_GAP_Y): android.graphics.drawable.Drawable =
+        android.graphics.drawable.InsetDrawable(d, KEY_GAP_X, KEY_GAP_Y, KEY_GAP_X, bottomInset)
 
     /** A letter key background in a shade of the gold accent (K-7): level 1..[KeyTint.LEVELS]. */
     private fun tintedKeyBackground(level: Int): android.graphics.drawable.Drawable {
@@ -2206,7 +2217,8 @@ class BilingualImeService : InputMethodService() {
         val items = listOf(typed.toString()) + alternates.map { if (upper) it.uppercaseChar().toString() else it.toString() }
         val (cx, _) = overlayPoint(key, x, y)
         val (_, keyTop) = overlayPoint(key, 0f, 0f)
-        val r = AccentRow(items, cx, keyTop, key.width.toFloat(), key.height.toFloat(), overlay.width.toFloat())
+        val bottomExtra = ((key as? KeyButton)?.insetBottom?.minus(KEY_GAP_Y) ?: 0).coerceAtLeast(0)
+        val r = AccentRow(items, cx, keyTop, key.width.toFloat(), (key.height - bottomExtra).toFloat(), overlay.width.toFloat())
         letterArea.stopTracking()
         accentHold = AccentHold(r, key, typed)
         overlay.showRow(r)
@@ -2278,6 +2290,18 @@ class BilingualImeService : InputMethodService() {
             btn = btn,
             density = resources.displayMetrics.density,
             onTap = ::tap,
+            canSlide = { right ->
+                val ic = currentInputConnection
+                when {
+                    ic == null -> false
+                    isRawField -> true
+                    !ic.getSelectedText(0).isNullOrEmpty() -> true
+                    else -> {
+                        val edge = if (right) ic.getTextAfterCursor(1, 0) else ic.getTextBeforeCursor(1, 0)
+                        edge == null || edge.isNotEmpty()
+                    }
+                }
+            },
             onSlideStart = {
                 forgetSpace()
                 commitActiveComposing("cursor")

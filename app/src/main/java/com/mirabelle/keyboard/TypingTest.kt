@@ -97,6 +97,11 @@ class TypingTest(
         val target = game.start(now)
         sessionId = newId()
         sentenceId = newId()
+        val (french, auto) = game.set.keyboardLanguage
+        etTyped.context.getSharedPreferences(UsageLogger.PREFS, Context.MODE_PRIVATE).edit()
+            .putBoolean(BilingualImeService.KEY_FRENCH, french)
+            .putBoolean(BilingualImeService.KEY_AUTO_LANG, auto)
+            .apply()
         UsageLogger.setRecording(true)
         logger.logFromApp("test_session_start") {
             put("session", sessionId)
@@ -443,6 +448,13 @@ class TypingTest(
             EN -> EN_SENTENCES
             FR -> FR_SENTENCES
             BOTH -> BOTH_SENTENCES
+        }
+
+        /** Keyboard language preference `(isFrench, autoLanguage)` for this set (K-23). */
+        val keyboardLanguage: Pair<Boolean, Boolean> get() = when (this) {
+            EN -> false to false
+            FR -> true to false
+            BOTH -> false to true
         }
 
         fun next(): SentenceSet = entries[(ordinal + 1) % entries.size]

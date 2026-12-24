@@ -22,7 +22,7 @@
         android:id="@+id/letterArea"
         android:layout_width="match_parent"
         android:layout_height="0dp"
-        android:layout_weight="3">
+        android:layout_weight="3.1">
 
         <LinearLayout
             android:id="@+id/letterRows"
@@ -50,7 +50,7 @@
                 android:id="@+id/row3"
                 android:layout_width="match_parent"
                 android:layout_height="0dp"
-                android:layout_weight="1"
+                android:layout_weight="1.1"
                 android:orientation="horizontal"
                 android:gravity="center" />
         </LinearLayout>
@@ -61,7 +61,7 @@
         android:id="@+id/row4"
         android:layout_width="match_parent"
         android:layout_height="0dp"
-        android:layout_weight="1.1"
+        android:layout_weight="1"
         android:orientation="horizontal"
         android:gravity="center_vertical">
 

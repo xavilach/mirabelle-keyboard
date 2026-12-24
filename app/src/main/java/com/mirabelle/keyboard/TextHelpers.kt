@@ -117,8 +117,15 @@ internal object TextHelpers {
         return selected to ((selStart + lead) until (selStart + lead + selected.length))
     }
 
-    /** Next-letter probabilities for [typed] (after a French elision, for the stem after it). */
+    /** Next-letter probabilities for [typed] (after a French elision or hyphen, for the stem after it). */
     fun letterProbabilities(typed: String, french: Boolean, predictor: DeterministicPredictor): Map<Char, Double> {
+        if (typed.endsWith('-')) return emptyMap()
+        val direct = stemProbabilities(typed, french, predictor)
+        if (direct.isNotEmpty() || '-' !in typed) return direct
+        return stemProbabilities(typed.substringAfterLast('-'), french, predictor)
+    }
+
+    private fun stemProbabilities(typed: String, french: Boolean, predictor: DeterministicPredictor): Map<Char, Double> {
         val stem = if (french) {
             val cut = typed.indexOfFirst { it == '\'' || it == '’' }
             if (cut > 0 && typed.substring(0, cut).lowercase(Locale.ROOT) in FRENCH_ELISIONS) {

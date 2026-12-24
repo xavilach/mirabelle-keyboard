@@ -33,4 +33,15 @@ class KeyboardSizeTest {
         val big = KeyboardSize.bodyHeight(base, 120, numberRow = true)
         assertEquals(base * 1.2f + letterRow * 1.2f, big, 1e-3f)
     }
+
+    @Test
+    fun thirdRowExtraScalesWithHeightSetting() {
+        // Spec: K-5, K-21
+        val base = 236f
+        assertEquals(4.1f, KeyboardSize.LETTER_ROWS + KeyboardSize.BOTTOM_ROW, 1e-5f)
+        val extra = KeyboardSize.row3Extra(base, 100)
+        assertEquals(base * KeyboardSize.ROW3_EXTRA / 4.1f, extra, 1e-3f)
+        assertEquals(extra * 1.2f, KeyboardSize.row3Extra(base, 120), 1e-3f)
+        assertEquals(extra * 0.8f, KeyboardSize.row3Extra(base, 80), 1e-3f)
+    }
 }

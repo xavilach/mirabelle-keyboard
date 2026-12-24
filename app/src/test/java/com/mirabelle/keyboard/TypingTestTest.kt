@@ -18,6 +18,9 @@ class TypingTestTest {
         assertEquals(TypingTest.SentenceSet.EN, TypingTest.SentenceSet.BOTH.next())
         assertEquals(listOf("English", "Français", "EN+FR"), TypingTest.SentenceSet.entries.map { it.label })
         assertEquals(listOf("en", "fr", "both"), TypingTest.SentenceSet.entries.map { it.code })
+        assertEquals(false to false, TypingTest.SentenceSet.EN.keyboardLanguage)
+        assertEquals(true to false, TypingTest.SentenceSet.FR.keyboardLanguage)
+        assertEquals(false to true, TypingTest.SentenceSet.BOTH.keyboardLanguage)
     }
 
     @Test

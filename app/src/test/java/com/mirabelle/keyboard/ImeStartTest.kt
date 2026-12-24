@@ -987,12 +987,11 @@ class ImeStartTest {
         slide(fresh, "t", "o")
         assertEquals("la ", fresh.field.text)
 
-        // Right after a word that is not active (the page was switched): the press makes the word
-        // active again, the swipe takes back only the letter.
-        val after = Typing("la", inWindow = true)
-        val symbols = after.view.findViewById<View>(R.id.btnSymbols)
-        tapKey(symbols)
-        tapKey(symbols)
+        // Right after a word that is not active (the app wrote it, not reported yet): the press
+        // makes the word active, the swipe takes back only the letter.
+        val after = Typing(inWindow = true)
+        after.field.editable.append("la")
+        Selection.setSelection(after.field.editable, 2)
         assertNull(after.field.composing)
         slide(after, "t", "o")
         assertEquals("la", after.field.text)
@@ -1114,6 +1113,353 @@ class ImeStartTest {
         assertEquals(1, clicks)
         send(MotionEvent.ACTION_UP, 1)
         assertEquals(1, clicks)
+    }
+
+    @Test
+    fun switchingToSymbolsKeepsPendingFixForPunctuation() {
+        // Spec: W-12, K-8
+        fun findKey(root: View, label: String): View? {
+            if (root is TextView && root.text.toString().equals(label, ignoreCase = true)) return root
+            if (root is ViewGroup) {
+                for (i in 0 until root.childCount) findKey(root.getChildAt(i), label)?.let { return it }
+            }
+            return null
+        }
+        fun tapKey(v: View) {
+            val t = SystemClock.uptimeMillis()
+            v.dispatchTouchEvent(MotionEvent.obtain(t, t, MotionEvent.ACTION_DOWN, 1f, 1f, 0))
+            v.dispatchTouchEvent(MotionEvent.obtain(t, t + 20, MotionEvent.ACTION_UP, 1f, 1f, 0))
+        }
+        fun startTyping(punctAccepts: Boolean): Triple<View, Editable, () -> Unit> {
+            val service = createService()
+            service.getSharedPreferences(UsageLogger.PREFS, android.content.Context.MODE_PRIVATE).edit()
+                .putBoolean(BilingualImeService.KEY_PUNCT_ACCEPTS, punctAccepts)
+                .commit()
+            val view = service.onCreateInputView()
+            val editable = Editable.Factory.getInstance().newEditable("")
+            val ic = object : BaseInputConnection(view, true) {
+                override fun getEditable(): Editable = editable
+            }
+            val info = EditorInfo().apply {
+                inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_AUTO_CORRECT
+                packageName = "com.example"
+            }
+            service.onCreateInputMethodInterface().startInput(ic, info)
+            service.onStartInputView(info, false)
+            val waitForFix = {
+                val deadline = System.currentTimeMillis() + 5_000L
+                while (System.currentTimeMillis() < deadline) {
+                    ShadowLooper.idleMainLooper()
+                    if (spaceText(view).contains("because")) break
+                    Thread.sleep(20)
+                }
+                assertTrue("expected pending fix on Space, got ${spaceText(view)}", spaceText(view).contains("because"))
+            }
+            return Triple(view, editable, waitForFix)
+        }
+
+        // Accepting '?' on the symbols page applies the fix, and Backspace restores what was typed.
+        run {
+            val (view, editable, waitForFix) = startTyping(punctAccepts = true)
+            for (ch in "becaise") tapKey(findKey(view, ch.toString())!!)
+            waitForFix()
+            tapKey(view.findViewById(R.id.btnSymbols))
+            assertEquals("1", firstKey(view))
+            findKey(view, "?")!!.performClick()
+            ShadowLooper.idleMainLooper()
+            assertEquals("because?", editable.toString())
+            tapKey(findKey(view, "⌫")!!)
+            assertEquals("becaise", editable.toString())
+        }
+
+        // With punctAccepts off, '?' commits the raw typing.
+        run {
+            val (view, editable, waitForFix) = startTyping(punctAccepts = false)
+            for (ch in "becaise") tapKey(findKey(view, ch.toString())!!)
+            waitForFix()
+            tapKey(view.findViewById(R.id.btnSymbols))
+            findKey(view, "?")!!.performClick()
+            ShadowLooper.idleMainLooper()
+            assertEquals("becaise?", editable.toString())
+        }
+
+        // Returning from 123 to letters mid-word keeps composing intact.
+        run {
+            val (view, editable, waitForFix) = startTyping(punctAccepts = true)
+            for (ch in "becais") tapKey(findKey(view, ch.toString())!!)
+            tapKey(view.findViewById(R.id.btnSymbols))
+            tapKey(view.findViewById(R.id.btnSymbols))
+            tapKey(findKey(view, "e")!!)
+            waitForFix()
+            tapKey(view.findViewById(R.id.btnSpace))
+            assertEquals("because ", editable.toString())
+        }
+
+        // Committing an emoji clears the pending fix so Space afterward never types a stale correction.
+        run {
+            val (view, editable, waitForFix) = startTyping(punctAccepts = true)
+            for (ch in "becaise") tapKey(findKey(view, ch.toString())!!)
+            waitForFix()
+            tapKey(view.findViewById(R.id.btnSymbols)) // 123
+            findKey(view, "#+=")!!.performClick() // #+=
+            findKey(view, "☺")!!.performClick() // emoji
+            findKey(view, "😂")!!.performClick()
+            ShadowLooper.idleMainLooper()
+            tapKey(view.findViewById(R.id.btnSpace))
+            assertEquals("becaise😂 ", editable.toString())
+        }
+    }
+
+    @Test
+    fun keyByKeyHyphenatedWordReachesEngineWhole() {
+        // Spec: W-2, W-7
+        val service = createService()
+        val view = service.onCreateInputView()
+        val editable = Editable.Factory.getInstance().newEditable("")
+        val ic = object : BaseInputConnection(view, true) {
+            override fun getEditable(): Editable = editable
+            override fun getExtractedText(
+                request: android.view.inputmethod.ExtractedTextRequest?,
+                flags: Int
+            ): android.view.inputmethod.ExtractedText = android.view.inputmethod.ExtractedText().apply {
+                text = editable.toString()
+                selectionStart = android.text.Selection.getSelectionStart(editable)
+                selectionEnd = android.text.Selection.getSelectionEnd(editable)
+            }
+        }
+        val info = EditorInfo().apply {
+            inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_AUTO_CORRECT
+            packageName = "com.example"
+        }
+        service.onCreateInputMethodInterface().startInput(ic, info)
+        service.onStartInputView(info, false)
+        fun findKey(root: View, label: String): View? {
+            if (root is TextView && root.text.toString().equals(label, ignoreCase = true)) return root
+            if (root is ViewGroup) {
+                for (i in 0 until root.childCount) findKey(root.getChildAt(i), label)?.let { return it }
+            }
+            return null
+        }
+        fun tapKey(v: View) {
+            val t = SystemClock.uptimeMillis()
+            v.dispatchTouchEvent(MotionEvent.obtain(t, t, MotionEvent.ACTION_DOWN, 1f, 1f, 0))
+            v.dispatchTouchEvent(MotionEvent.obtain(t, t + 20, MotionEvent.ACTION_UP, 1f, 1f, 0))
+        }
+        for (ch in "good") tapKey(findKey(view, ch.toString())!!)
+        tapKey(view.findViewById(R.id.btnSymbols))
+        findKey(view, "-")!!.performClick()
+        tapKey(view.findViewById(R.id.btnSymbols))
+        for (ch in "becaise") tapKey(findKey(view, ch.toString())!!)
+        val deadline = System.currentTimeMillis() + 5_000L
+        while (System.currentTimeMillis() < deadline) {
+            ShadowLooper.idleMainLooper()
+            if (spaceText(view).contains("good-because")) break
+            Thread.sleep(20)
+        }
+        assertTrue("expected good-because on Space, got ${spaceText(view)}", spaceText(view).contains("good-because"))
+        tapKey(view.findViewById(R.id.btnSpace))
+        assertEquals("good-because ", editable.toString())
+    }
+
+    @Test
+    fun typingTestFieldOpensOnLettersWhileOtherFieldsKeepPage() {
+        // Spec: K-23, K-5
+        val service = createService()
+        val view = service.onCreateInputView()
+        val normal = EditorInfo().apply {
+            inputType = InputType.TYPE_CLASS_TEXT
+            packageName = "com.example"
+        }
+        val game = EditorInfo().apply {
+            inputType = InputType.TYPE_CLASS_TEXT
+            packageName = "com.mirabelle.keyboard"
+            privateImeOptions = UsageLogger.TYPING_GAME_IME_OPTION
+        }
+        fun tapSymbols() {
+            val symbols = view.findViewById<View>(R.id.btnSymbols)
+            val t = SystemClock.uptimeMillis()
+            symbols.dispatchTouchEvent(MotionEvent.obtain(t, t, MotionEvent.ACTION_DOWN, 1f, 1f, 0))
+            symbols.dispatchTouchEvent(MotionEvent.obtain(t, t + 40, MotionEvent.ACTION_UP, 1f, 1f, 0))
+        }
+        service.onStartInput(normal, false)
+        service.onStartInputView(normal, false)
+        tapSymbols()
+        assertEquals("1", firstKey(view))
+
+        // Typing test opens on letters, even when restarting after ending a sentence on symbols.
+        service.onStartInput(game, false)
+        service.onStartInputView(game, false)
+        assertEquals("q", firstKey(view))
+        tapSymbols()
+        assertEquals("1", firstKey(view))
+        service.onStartInputView(game, true)
+        assertEquals("q", firstKey(view))
+
+        // Leaving the typing test restores the remembered page (123) in a normal text field.
+        service.onFinishInputView(true)
+        service.onFinishInput()
+        service.onStartInput(normal, false)
+        service.onStartInputView(normal, false)
+        assertEquals("1", firstKey(view))
+    }
+
+    @Test
+    fun typingTestStartSetsKeyboardLanguagePreferences() {
+        // Spec: K-23
+        val activity = Robolectric.buildActivity(SettingsActivity::class.java).create().get()
+        val prefs = activity.getSharedPreferences(UsageLogger.PREFS, android.content.Context.MODE_PRIVATE)
+        val langGroup = activity.findViewById<android.widget.RadioGroup>(R.id.groupTestLang)
+        val btnStart = activity.findViewById<android.widget.Button>(R.id.btnTestStart)
+        val btnStop = activity.findViewById<android.widget.Button>(R.id.btnTestStop)
+
+        langGroup.check(R.id.radioTestFr)
+        btnStart.performClick()
+        assertTrue(prefs.getBoolean(BilingualImeService.KEY_FRENCH, false))
+        assertFalse(prefs.getBoolean(BilingualImeService.KEY_AUTO_LANG, false))
+        btnStop.performClick()
+
+        langGroup.check(R.id.radioTestBoth)
+        btnStart.performClick()
+        assertTrue(prefs.getBoolean(BilingualImeService.KEY_AUTO_LANG, false))
+        btnStop.performClick()
+
+        langGroup.check(R.id.radioTestEn)
+        btnStart.performClick()
+        assertFalse(prefs.getBoolean(BilingualImeService.KEY_FRENCH, true))
+        assertFalse(prefs.getBoolean(BilingualImeService.KEY_AUTO_LANG, true))
+        btnStop.performClick()
+    }
+
+    @Test
+    fun spaceSlideTowardEndOfTextStillTypesSpace() {
+        // Spec: K-11
+        val service = createService()
+        val view = service.onCreateInputView()
+        val editable = Editable.Factory.getInstance().newEditable("home")
+        val sentKeys = ArrayList<Int>()
+        var nullSurrounding = false
+        val ic = object : BaseInputConnection(view, true) {
+            override fun getEditable(): Editable = editable
+            override fun sendKeyEvent(event: android.view.KeyEvent): Boolean {
+                if (event.action == android.view.KeyEvent.ACTION_DOWN) sentKeys += event.keyCode
+                return super.sendKeyEvent(event)
+            }
+            override fun getTextAfterCursor(length: Int, flags: Int): CharSequence? =
+                if (nullSurrounding) null else super.getTextAfterCursor(length, flags)
+            override fun getTextBeforeCursor(length: Int, flags: Int): CharSequence? =
+                if (nullSurrounding) null else super.getTextBeforeCursor(length, flags)
+        }
+        val textInfo = EditorInfo().apply {
+            inputType = InputType.TYPE_CLASS_TEXT
+            packageName = "com.example"
+        }
+        val im = service.onCreateInputMethodInterface()
+        fun open(info: EditorInfo) {
+            im.startInput(ic, info)
+            service.onStartInputView(info, false)
+        }
+        val space = view.findViewById<View>(R.id.btnSpace)
+        val density = service.resources.displayMetrics.density
+        var now = SystemClock.uptimeMillis()
+        fun slideSpace(dxDp: Float) {
+            now += 500
+            space.dispatchTouchEvent(MotionEvent.obtain(now, now, MotionEvent.ACTION_DOWN, 200f, 20f, 0))
+            space.dispatchTouchEvent(MotionEvent.obtain(now, now + 30, MotionEvent.ACTION_MOVE, 200f + dxDp * density, 20f, 0))
+            space.dispatchTouchEvent(MotionEvent.obtain(now, now + 60, MotionEvent.ACTION_UP, 200f + dxDp * density, 20f, 0))
+        }
+
+        // Sliding right at end of text cannot move the cursor, so release types a space.
+        android.text.Selection.setSelection(editable, editable.length)
+        open(textInfo)
+        slideSpace(40f)
+        assertEquals("home ", editable.toString())
+        assertTrue(sentKeys.isEmpty())
+
+        // Sliding left from end of text sends DPAD_LEFT and types no space.
+        slideSpace(-40f)
+        assertEquals("home ", editable.toString())
+        assertTrue(android.view.KeyEvent.KEYCODE_DPAD_LEFT in sentKeys)
+
+        // Sliding left at start of text cannot move the cursor, so release types a space.
+        sentKeys.clear()
+        editable.replace(0, editable.length, "home")
+        android.text.Selection.setSelection(editable, 0)
+        slideSpace(-40f)
+        assertEquals(" home", editable.toString())
+        assertTrue(sentKeys.isEmpty())
+
+        // With all text selected, sliding either way sends DPAD instead of replacing the selection with Space.
+        sentKeys.clear()
+        editable.replace(0, editable.length, "hello world")
+        android.text.Selection.setSelection(editable, 0, editable.length)
+        slideSpace(40f)
+        assertEquals("hello world", editable.toString())
+        assertTrue(android.view.KeyEvent.KEYCODE_DPAD_RIGHT in sentKeys)
+
+        // In a TYPE_NULL (terminal-style) field, sliding still sends DPAD even when surrounding text is empty.
+        sentKeys.clear()
+        editable.clear()
+        open(EditorInfo().apply { inputType = InputType.TYPE_NULL; packageName = "com.example" })
+        slideSpace(-40f)
+        assertEquals("", editable.toString())
+        assertTrue(android.view.KeyEvent.KEYCODE_DPAD_LEFT in sentKeys)
+
+        // When an editor returns null for surrounding text, sliding still sends DPAD.
+        sentKeys.clear()
+        nullSurrounding = true
+        open(textInfo)
+        slideSpace(40f)
+        assertEquals("", editable.toString())
+        assertTrue(android.view.KeyEvent.KEYCODE_DPAD_RIGHT in sentKeys)
+    }
+
+    @Test
+    fun thirdRowExtendsDownwardAboveSpaceWithUniformDrawnKeyHeight() {
+        // Spec: K-5, K-3
+        val service = createService()
+        val view = service.onCreateInputView()
+        val editable = Editable.Factory.getInstance().newEditable("")
+        val ic = object : BaseInputConnection(view, true) {
+            override fun getEditable(): Editable = editable
+            override fun getExtractedText(
+                request: android.view.inputmethod.ExtractedTextRequest?,
+                flags: Int
+            ): android.view.inputmethod.ExtractedText = android.view.inputmethod.ExtractedText().apply {
+                text = editable.toString()
+                selectionStart = android.text.Selection.getSelectionStart(editable)
+                selectionEnd = android.text.Selection.getSelectionEnd(editable)
+            }
+        }
+        val info = EditorInfo().apply {
+            inputType = InputType.TYPE_CLASS_TEXT
+            packageName = "com.example"
+        }
+        service.onCreateInputMethodInterface().startInput(ic, info)
+        service.onStartInputView(info, false)
+        bodyHeight(view)
+
+        val row1 = view.findViewById<ViewGroup>(R.id.row1)
+        val row3 = view.findViewById<ViewGroup>(R.id.row3)
+        val row4 = view.findViewById<ViewGroup>(R.id.row4)
+        // Row 3 absorbs the extra 0.1 row weight below its drawn keys; row 4 matches row 1.
+        assertTrue("row3 (${row3.height}) should be taller than row1 (${row1.height})", row3.height > row1.height + 2)
+        assertEquals(row1.height.toFloat(), row4.height.toFloat(), 2f)
+        val r1Key = row1.getChildAt(0) as KeyButton
+        val r3Key = (0 until row3.childCount).map { row3.getChildAt(it) }
+            .filterIsInstance<KeyButton>()
+            .first { it.text.toString().equals("n", ignoreCase = true) }
+        assertEquals(BilingualImeService.KEY_GAP_Y, r1Key.insetBottom)
+        assertTrue(
+            "row3 key insetBottom (${r3Key.insetBottom}) should include extra bottom reach",
+            r3Key.insetBottom > BilingualImeService.KEY_GAP_Y + 2
+        )
+
+        // A tap in the extra bottom band of row3 (just above row4/Space) types 'n', not Space.
+        val t = SystemClock.uptimeMillis()
+        val lowY = r3Key.height - 1f
+        r3Key.dispatchTouchEvent(MotionEvent.obtain(t, t, MotionEvent.ACTION_DOWN, r3Key.width / 2f, lowY, 0))
+        r3Key.dispatchTouchEvent(MotionEvent.obtain(t, t + 20, MotionEvent.ACTION_UP, r3Key.width / 2f, lowY, 0))
+        assertEquals("n", editable.toString())
     }
 
     private fun spaceText(view: View): String = view.findViewById<TextView>(R.id.btnSpace).text.toString()

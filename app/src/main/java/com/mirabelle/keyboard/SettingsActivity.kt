@@ -48,7 +48,7 @@ class SettingsActivity : AppCompatActivity() {
             imm.showInputMethodPicker()
         }
 
-        findViewById<Button>(R.id.btnUpdater).setOnClickListener { openUpdater() }
+        findViewById<Button>(R.id.btnCheckUpdates).setOnClickListener { openReleases() }
 
         // The typing test lives in its own card. Edge to edge (target SDK 35+), the window
         // does not shrink for the keyboard: pad by it, and bring the card into view on focus.
@@ -142,7 +142,6 @@ class SettingsActivity : AppCompatActivity() {
         refreshLastCrash()
         refreshPersonalWords()
         refreshImeStatus()
-        refreshUpdaterButton()
     }
 
     override fun onPause() {
@@ -178,21 +177,8 @@ class SettingsActivity : AppCompatActivity() {
         findViewById<Button>(R.id.btnSelectIme).visibility = if (enabled) View.VISIBLE else View.GONE
     }
 
-    /** Shows whether the separate updater app is installed, or offers to get it (D-8). */
-    private fun refreshUpdaterButton() {
-        val installed = packageManager.getLaunchIntentForPackage(UPDATER_PACKAGE) != null
-        findViewById<Button>(R.id.btnUpdater).text = if (installed) "Open updater" else "Get updater"
-    }
-
-    /** Opens Mirabelle updater when installed, otherwise the repository's latest release page (D-8). */
-    private fun openUpdater() {
-        val launch = packageManager.getLaunchIntentForPackage(UPDATER_PACKAGE)
-        if (launch != null) {
-            runCatching { startActivity(launch) }.onFailure {
-                Toast.makeText(this, "Could not open Mirabelle updater.", Toast.LENGTH_SHORT).show()
-            }
-            return
-        }
+    /** Opens the repository's latest GitHub release page in the system browser (D-8). */
+    private fun openReleases() {
         val browse = Intent(Intent.ACTION_VIEW, Uri.parse(RELEASES_URL))
         runCatching { startActivity(browse) }.onFailure {
             Toast.makeText(this, "Could not open a browser.", Toast.LENGTH_SHORT).show()
@@ -595,7 +581,6 @@ class SettingsActivity : AppCompatActivity() {
     companion object {
         /** Clipboard transfers above ~1 MB fail; keep well under. */
         private const val COPY_LIMIT_CHARS = 300_000
-        const val UPDATER_PACKAGE = "com.mirabelle.updater"
         const val RELEASES_URL = "https://github.com/xavilach/mirabelle-keyboard/releases/latest"
     }
 

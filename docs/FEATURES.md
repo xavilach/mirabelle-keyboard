@@ -76,24 +76,18 @@ What the keyboard does and where the code is. Paths are under
 
 | Feature | Behaviour | Code |
 |---|---|---|
-| Settings | Sections that open and close: Setup (enable and choose the keyboard, open or get the updater); Layout (a layout for EN, FR and both, number row, keyboard height); Typing (correction level, French accents from context, punctuation accepting fixes, swipe typing, learn words, personal words, next-letter highlight, vibration); Typing test; Release notes; Developer, closed by default (series, latest crash, test fields). | `SettingsActivity.kt`, `activity_settings.xml` |
+| Settings | Sections that open and close: Setup (enable and choose the keyboard, check for updates); Layout (a layout for EN, FR and both, number row, keyboard height); Typing (correction level, French accents from context, punctuation accepting fixes, swipe typing, learn words, personal words, next-letter highlight, vibration); Typing test; Release notes; Developer, closed by default (series, latest crash, test fields). | `SettingsActivity.kt`, `activity_settings.xml` |
 | Release notes | Settings → Release notes: every release, newest first; tap a version to open its notes. Bundled from `res/raw/release_notes.txt`; CI publishes the newest as the GitHub release's notes. | `WhatsNew.kt`, `showReleaseNotes()` |
 | Test fields | Settings → Developer: one field per kind the keyboard treats differently (capitals, multi-line, no suggestions, incognito, email, URL, passwords, PIN, numbers, phone, date, time, Enter actions), each saying what the keyboard should do there. | `TestFields.kt`, `addTestFields()` |
 | Typing test | Settings → Typing test: continuous mini-game with three diversified sets (English, Français, EN+FR), Start/Pause/Stop controls, live match highlighting and auto-advance only when the typed text matches the target. Share, save, copy or delete the session log. | `TypingTest.kt`, `UsageLogger.kt` |
 | Logging & crashes | No general usage log. Input is logged in the no-backup folder only while a typing test session is running in its field, never persisted across restarts. Log reads, exports and deletes are serialized on the log executor, and leftover cached export files are cleared on startup. A crash is recorded in `crash.jsonl` in the no-backup folder (types and code lines only) and shown in Settings → Developer. | `UsageLogger.kt`, `MirabelleApplication.kt`, `docs/USAGE_LOG.md` |
-| Builds | CI builds dictionaries, runs checks and tests (coverage and mutation score of the engine) without signing secrets; on `main`, the `release` job signs and publishes only the keyboard's release build `mirabelle-<version>.apk` (shrunk, not debuggable) and the updater's release build `mirabelle-updater-<version>.apk` (not debuggable, unshrunk). Debug builds use Android's debug key and are not published on releases. | `.github/workflows/build-apk.yml`, `scripts/check_coverage.py`, `scripts/check_mutation.py` |
+| Builds | CI builds dictionaries, runs checks and tests (coverage and mutation score of the engine) without signing secrets; on `main`, the `release` job signs and publishes only the keyboard's release build `mirabelle-<version>.apk` (shrunk, not debuggable). Debug builds use Android's debug key and are not published on releases. | `.github/workflows/build-apk.yml`, `scripts/check_coverage.py`, `scripts/check_mutation.py` |
 
-## Updater
-
-A separate app, `Mirabelle updater` (`updater/`, `com.mirabelle.updater`). It is the only part that goes online.
+## Updates
 
 | Feature | Behaviour | Code |
 |---|---|---|
-| Release check | Reads this repository's latest GitHub release: `mirabelle-<version>.apk` is the keyboard, `mirabelle-updater-<version>.apk` the updater. Offers one when it is newer than the installed one, or not installed. | `Releases.kt`, `Updater.latest()`, `Releases.notes()` |
-| Screen | Installed and latest versions of both, Download buttons, the latest release's notes, Check now. | `UpdaterActivity.kt`, `activity_updater.xml` |
-| Download | Manual and browser-assisted: validates the canonical HTTPS GitHub release asset URL and opens it in the system browser via `ACTION_VIEW` for the user to download and install. | `UpdaterActivity.kt`, `Releases.isAllowedAssetUrl()` |
-| Permissions | `INTERNET` only; no `REQUEST_INSTALL_PACKAGES`, broadcast receivers, background jobs or silent updates. | `AndroidManifest.xml` |
-| Settings link | Settings → Setup opens `com.mirabelle.updater` when installed, or opens the repository's latest GitHub release page in the browser when not installed, with no `INTERNET` permission in the keyboard. | `SettingsActivity.openUpdater()`, `app/src/main/AndroidManifest.xml` |
+| Check for updates | Settings → Setup opens the repository's latest GitHub release page in the system browser, with no `INTERNET` permission in the keyboard. | `SettingsActivity.openReleases()`, `activity_settings.xml` |
 
 ## How the engine ranks words
 

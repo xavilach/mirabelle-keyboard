@@ -108,7 +108,7 @@ English, French or both, picked on Enter's row; a layout for each; with both, a 
 
 | ID | Requirement | Check |
 |---|---|---|
-| P-1 | The keyboard has no `INTERNET` permission and no network code, no telemetry, and disables Android backup (`android:allowBackup="false"`). The only thing learnt on the phone is the personal dictionary (W-16 to W-19), which stays on the phone. Only the separate updater app (D-1) goes online. | U, R |
+| P-1 | The keyboard has no `INTERNET` permission and no network code, no telemetry, and disables Android backup (`android:allowBackup="false"`). The only thing learnt on the phone is the personal dictionary (W-16 to W-19), which stays on the phone. | U, R |
 | P-2 | No general usage log: input is logged only inside the typing test field while a typing test session is running (K-23), never in any other field or app. Stored in the app's no-backup folder on the phone only; Share, Save, Copy and Delete are always available in Settings → Typing test. A running logged session shows as a gold-tinted mirabelle key (K-4). Clipboard, emoji and autofill content are never logged. | U, P |
 | P-3 | Password-manager inline autofill (Bitwarden) keeps working. | P |
 | P-4 | Dark theme only, one accent colour (gold). | R |
@@ -117,21 +117,12 @@ English, French or both, picked on Enter's row; a layout for each; with both, a 
 | P-7 | A crash is recorded in `crash.jsonl` in the app's no-backup folder (exception types and code lines only, no messages) and the newest shows in Settings → Developer. | U, P |
 | P-8 | Logging is off by default, kept in memory only (never persisted across app restarts), turns on only when a typing test session starts, and stops immediately on Pause, Stop, leaving Settings or restarting the app. | U |
 
-## Updater
-
-A separate app, `Mirabelle updater` (`updater/`, `com.mirabelle.updater`), keeps the keyboard up
-to date, so the keyboard itself stays offline.
+## Updates
 
 | ID | Requirement | Check |
 |---|---|---|
-| D-1 | The updater is the only part with `INTERNET`. It reads only this repository's latest GitHub release (`api.github.com`) and accepts only canonical HTTPS release asset URLs on `github.com` under `/xavilach/mirabelle-keyboard/releases/download/` (no userinfo, explicit port or path traversal); it sends nothing about the phone or the typing. | U, R |
-| D-2 | It reads the release's assets: `mirabelle-<version>.apk` is the keyboard, `mirabelle-updater-<version>.apk` the updater. An asset is offered when its version is newer than the installed one (versions compared number by number: 1.10.0 > 1.9.2), or when that app is not installed. A release without the asset offers nothing, and a debug build (`mirabelle-<version>-debug.apk`) is never offered. | U |
-| D-3 | Its screen shows, for the keyboard and the updater, the installed and the latest version, with a Download button when there is a newer one, and a "Check now" button. | U, P |
-| D-4 | Updates are manual and browser-assisted: tapping Download validates the release asset URL (D-1) and opens it with `ACTION_VIEW` in the system browser so the user downloads and installs the APK themselves; if no browser is available, the screen shows an error. | U, P |
-| D-5 | No background updates and minimal permissions: the manifest asks only for `INTERNET` (no `REQUEST_INSTALL_PACKAGES`, background job, boot, notification or silent-update permission) and declares no broadcast receivers or services. | U |
-| D-6 | Each build on `main` signs and releases only the keyboard's release build (`mirabelle-<version>.apk`, shrunk, not debuggable) and the updater's release build (`mirabelle-updater-<version>.apk`, not debuggable, unshrunk) in the `release` job with the personal signing key, so each release installs over the last; debug builds use Android's debug key and are not published on releases. | L |
-| D-7 | Its screen shows the latest release's notes under the keyboard ("What's new in <version>"): the `- ` lines of the release's body, nothing else of it. | U |
-| D-8 | Settings → Setup links to the updater: when `com.mirabelle.updater` is installed, tapping it opens Mirabelle updater; otherwise it opens the repository's latest GitHub release page in the system browser (showing a message if no browser is available). The keyboard declares a `<queries>` package entry for the updater and still asks for no `INTERNET` permission (P-1). | U, P |
+| D-6 | Each build on `main` signs and releases only the keyboard's release build (`mirabelle-<version>.apk`, shrunk, not debuggable) in the `release` job with the personal signing key, so each release installs over the last; debug builds use Android's debug key and are not published on releases. | L |
+| D-8 | Settings → Setup has a "Check for updates" button that opens the repository's latest GitHub release page in the system browser (showing a message if no browser is available). The keyboard asks for no `INTERNET` permission (P-1). | U, P |
 
 ## Quality gates (CI)
 

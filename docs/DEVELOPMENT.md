@@ -36,9 +36,7 @@ signing secrets, uploading `mirabelle-reports` (tests, coverage, lint) and
 `mirabelle-generated-raw` (generated dictionaries and next-word chains). A second job runs Pitest
 on the engine and uploads `mirabelle-mutation`; both write their coverage and mutation tables to
 the run's summary page. Debug builds always use Android's debug key, and release builds remain
-unsigned unless the personal signing environment variables are set. The keyboard's release build
-is shrunk by R8 (not obfuscated, so crash lines stay readable); the updater's release build is
-left unshrunk to avoid Play Protect false positives.
+unsigned unless the personal signing environment variables are set. The keyboard's release build is shrunk by R8 (not obfuscated, so crash lines stay readable).
 
 ## Tests
 - Trust: a pull request is merged once CI is green, so CI checks every requirement marked U or C
@@ -53,13 +51,10 @@ left unshrunk to avoid Play Protect false positives.
   rules are pinned by small tests on dictionaries made for them (`PredictorRulesTest`, `SwipeTest`).
   Survivors are listed per line in `app/build/reports/pitest/index.html`.
 On `main`, once both `build` and `mutation` succeed, the `release` job downloads
-`mirabelle-generated-raw`, signs the keyboard and updater release APKs with the personal signing
-key, uploads `mirabelle-<version>` (`mirabelle-<version>.apk` and
-`mirabelle-updater-<version>.apk`), tags `v<version>` (the keyboard's version) and publishes a
-GitHub release with those two release APKs, unless that version is already released. No debug APK
-is published on releases. Bump `versionName` in `app/build.gradle.kts` for each build, and in
-`updater/build.gradle.kts` when the updater changes: the updater offers whichever of the two is
-newer than the phone's.
+`mirabelle-generated-raw`, signs the keyboard's release APK with the personal signing
+key, uploads `mirabelle-<version>` (`mirabelle-<version>.apk`), tags `v<version>` and publishes a
+GitHub release with that release APK, unless that version is already released. No debug APK
+is published on releases. Bump `versionName` in `app/build.gradle.kts` for each build.
 Robolectric's Android jars are cached between runs (Maven Central rate-limits their download).
 
 ## Changing behaviour

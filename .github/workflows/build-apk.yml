@@ -114,9 +114,7 @@ jobs:
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
           name: mirabelle-reports
-          path: |
-            app/build/reports/
-            updater/build/reports/
+          path: app/build/reports/
           if-no-files-found: ignore
 
       # Verify debug builds and release R8/ProGuard shrinking without signing secrets.
@@ -163,7 +161,7 @@ jobs:
           name: mirabelle-generated-raw
           path: app/src/main/res/raw
 
-      - name: Build signed release APKs
+      - name: Build signed release APK
         env:
           KEYSTORE_B64: ${{ secrets.SIGNING_KEYSTORE_B64 }}
           KEYSTORE_PASSWORD: ${{ secrets.SIGNING_KEYSTORE_PASSWORD }}
@@ -192,29 +190,27 @@ jobs:
             MIRABELLE_KEY_ALIAS="$ALIAS" \
             gradle assembleRelease
 
-      # Only the keyboard and updater release APKs are published on releases.
-      - name: Name the release APKs
-        id: name_apks
+      # Only the keyboard's release APK is published on releases.
+      - name: Name the release APK
+        id: name_apk
         run: |
           VERSION=$(sed -n 's/.*versionName = "\(.*\)".*/\1/p' app/build.gradle.kts)
-          UPDATER_VERSION=$(sed -n 's/.*versionName = "\(.*\)".*/\1/p' updater/build.gradle.kts)
           mkdir -p dist
           cp app/build/outputs/apk/release/app-release.apk "dist/mirabelle-$VERSION.apk"
-          cp updater/build/outputs/apk/release/updater-release.apk "dist/mirabelle-updater-$UPDATER_VERSION.apk"
           echo "version=$VERSION" >> "$GITHUB_OUTPUT"
           echo "apk_name=mirabelle-$VERSION" >> "$GITHUB_OUTPUT"
           ls -l dist
 
-      - name: Upload signed release APKs
+      - name: Upload signed release APK
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
-          name: ${{ steps.name_apks.outputs.apk_name }}
+          name: ${{ steps.name_apk.outputs.apk_name }}
           path: dist/*.apk
 
       - name: Release the version built on main
         env:
           GH_TOKEN: ${{ github.token }}
-          VERSION: ${{ steps.name_apks.outputs.version }}
+          VERSION: ${{ steps.name_apk.outputs.version }}
         run: |
           if gh release view "v$VERSION" > /dev/null 2>&1; then
             echo "v$VERSION is already released."

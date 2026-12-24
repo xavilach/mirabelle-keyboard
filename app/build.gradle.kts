@@ -10,8 +10,8 @@ android {
         applicationId = "com.mirabelle.keyboard"
         minSdk = 26
         targetSdk = 36
-        versionCode = 57
-        versionName = "1.36.6"
+        versionCode = 58
+        versionName = "1.36.7"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
@@ -50,7 +50,7 @@ android {
             enableUnitTestCoverage = true
         }
         release {
-            // The APK the updater offers: shrunk, not debuggable, signed with the personal key
+            // Published on releases: shrunk, not debuggable, signed with the personal key
             // when configured (unsigned otherwise).
             if (personalKeystore != null) signingConfig = signingConfigs.getByName("personal")
             isMinifyEnabled = true
@@ -110,7 +110,7 @@ dependencies {
     }
 }
 
-val ktlintSources = listOf("src/**/*.kt", "*.kts", "../*.kts", "../updater/src/**/*.kt", "../updater/*.kts")
+val ktlintSources = listOf("src/**/*.kt", "*.kts", "../*.kts")
 
 tasks.register<JavaExec>("ktlintCheck") {
     group = "verification"

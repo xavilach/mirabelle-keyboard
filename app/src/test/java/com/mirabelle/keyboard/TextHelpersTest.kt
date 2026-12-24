@@ -1,10 +1,20 @@
 package com.mirabelle.keyboard
 
+import android.text.InputType
+import android.view.inputmethod.EditorInfo
 import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
 import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.annotation.Config
 
+@RunWith(RobolectricTestRunner::class)
+@Config(sdk = [34])
 class TextHelpersTest {
 
     @Test
@@ -33,5 +43,39 @@ class TextHelpersTest {
         assertArrayEquals(intArrayOf(), TextHelpers.wordStartsBefore("   "))
         assertEquals("abc", TextHelpers.redactSurrogates("abc"))
         assertEquals("", TextHelpers.redactSurrogates("hi 😂"))
+    }
+
+    @Test
+    fun enterShowsTheActionItDoes() {
+        // Spec: K-13
+        fun info(options: Int, type: Int = InputType.TYPE_CLASS_TEXT) = EditorInfo().apply {
+            imeOptions = options
+            inputType = type
+        }
+        val multiLine = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_MULTI_LINE
+        val send = info(EditorInfo.IME_ACTION_SEND, multiLine)
+        assertEquals(EditorInfo.IME_ACTION_SEND, TextHelpers.enterAction(send))
+        assertEquals("Send", TextHelpers.enterLabel(send, isFrench = false))
+        assertEquals("Envoyer", TextHelpers.enterLabel(send, isFrench = true))
+        val newLine = info(EditorInfo.IME_ACTION_SEND or EditorInfo.IME_FLAG_NO_ENTER_ACTION, multiLine)
+        val none = listOf(newLine, info(EditorInfo.IME_ACTION_NONE), info(EditorInfo.IME_ACTION_UNSPECIFIED), null)
+        for (i in none) {
+            assertNull(TextHelpers.enterAction(i))
+            assertEquals("↵", TextHelpers.enterLabel(i, isFrench = false))
+        }
+        for (action in EditorInfo.IME_ACTION_GO..EditorInfo.IME_ACTION_PREVIOUS) {
+            assertEquals(action, TextHelpers.enterAction(info(action)))
+            assertNotEquals("↵", TextHelpers.enterLabel(info(action), isFrench = false))
+        }
+    }
+
+    @Test
+    fun onlyAnAllCapitalsTextFieldWantsAllCaps() {
+        // Spec: K-12
+        fun wants(type: Int) = TextHelpers.wantsAllCaps(EditorInfo().apply { inputType = type })
+        assertTrue(wants(InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_CAP_CHARACTERS))
+        assertFalse(wants(InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_CAP_SENTENCES))
+        assertFalse(wants(InputType.TYPE_CLASS_NUMBER or InputType.TYPE_TEXT_FLAG_CAP_CHARACTERS))
+        assertFalse(TextHelpers.wantsAllCaps(null))
     }
 }

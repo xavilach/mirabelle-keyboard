@@ -11,7 +11,9 @@ data class FieldPolicy(
     val bottomLeftKey: String,
     val incognito: Boolean,
     val noSuggestions: Boolean,
-    val isTypingGame: Boolean
+    val isTypingGame: Boolean,
+    /** A raw key field (`TYPE_NULL`, a terminal): it may have no text to read or delete. */
+    val isRaw: Boolean
 ) {
     /** Suppress suggestions, Space correction, swipe and next-letter hints. */
     val suppressSuggestions: Boolean get() = isSensitive || noSuggestions
@@ -62,10 +64,11 @@ data class FieldPolicy(
                 inputClass == InputType.TYPE_CLASS_PHONE ||
                 (inputClass == InputType.TYPE_CLASS_TEXT && variation in SENSITIVE_TEXT_VARIATIONS)
             val incognito = ((info?.imeOptions ?: 0) and EditorInfo.IME_FLAG_NO_PERSONALIZED_LEARNING) != 0
-            val noSuggestions = inputClass == InputType.TYPE_NULL ||
+            val isRaw = inputClass == InputType.TYPE_NULL
+            val noSuggestions = isRaw ||
                 (inputClass == InputType.TYPE_CLASS_TEXT && (inputType and InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS) != 0)
             val isTypingGame = UsageLogger.isTypingGameField(packageName, info)
-            return FieldPolicy(isSensitive, keypad, bottomLeftKey, incognito, noSuggestions, isTypingGame)
+            return FieldPolicy(isSensitive, keypad, bottomLeftKey, incognito, noSuggestions, isTypingGame, isRaw)
         }
     }
 }

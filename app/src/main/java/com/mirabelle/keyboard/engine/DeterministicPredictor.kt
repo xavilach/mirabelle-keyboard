@@ -689,8 +689,16 @@ class DeterministicPredictor {
         points: List<Pair<Float, Float>>,
         keyCenters: KeyCenters,
         keyWidth: Float,
-        limit: Int = 5
-    ): List<String> {
+        limit: Int = SwipeDecoder.LIMIT
+    ): List<String> = swipeMatches(points, keyCenters, keyWidth, limit).map { it.word }
+
+    /** The words that fit the path best, with their costs (see [SwipeDecoder]). */
+    internal fun swipeMatches(
+        points: List<Pair<Float, Float>>,
+        keyCenters: KeyCenters,
+        keyWidth: Float,
+        limit: Int = SwipeDecoder.LIMIT
+    ): List<SwipeDecoder.Match> {
         val snap = state
         return SwipeDecoder.decode(points, keyCenters, keyWidth, limit) { k ->
             val baseList = snap.base.swipeIndex[k].orEmpty()

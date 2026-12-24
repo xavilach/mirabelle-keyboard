@@ -24,18 +24,26 @@ internal object TextHelpers {
             ) != 0
     }
 
-    fun enterLabel(info: EditorInfo?, isFrench: Boolean): String {
+    /** The field asks for capitals only (K-12). */
+    fun wantsAllCaps(info: EditorInfo?): Boolean =
+        wantsAutoCaps(info) && (info?.inputType ?: 0) and InputType.TYPE_TEXT_FLAG_CAP_CHARACTERS != 0
+
+    /** The action Enter shows and does (K-13), or null for a new line. */
+    fun enterAction(info: EditorInfo?): Int? {
         val options = info?.imeOptions ?: 0
-        if (options and EditorInfo.IME_FLAG_NO_ENTER_ACTION != 0) return "↵"
-        return when (options and EditorInfo.IME_MASK_ACTION) {
-            EditorInfo.IME_ACTION_SEND -> if (isFrench) "Envoyer" else "Send"
-            EditorInfo.IME_ACTION_SEARCH -> "🔍"
-            EditorInfo.IME_ACTION_GO -> if (isFrench) "OK" else "Go"
-            EditorInfo.IME_ACTION_NEXT -> "⇥"
-            EditorInfo.IME_ACTION_DONE -> "✔"
-            EditorInfo.IME_ACTION_PREVIOUS -> "⇤"
-            else -> "↵"
-        }
+        if (options and EditorInfo.IME_FLAG_NO_ENTER_ACTION != 0) return null
+        return (options and EditorInfo.IME_MASK_ACTION)
+            .takeIf { it in EditorInfo.IME_ACTION_GO..EditorInfo.IME_ACTION_PREVIOUS }
+    }
+
+    fun enterLabel(info: EditorInfo?, isFrench: Boolean): String = when (enterAction(info)) {
+        EditorInfo.IME_ACTION_SEND -> if (isFrench) "Envoyer" else "Send"
+        EditorInfo.IME_ACTION_SEARCH -> "🔍"
+        EditorInfo.IME_ACTION_GO -> if (isFrench) "OK" else "Go"
+        EditorInfo.IME_ACTION_NEXT -> "⇥"
+        EditorInfo.IME_ACTION_DONE -> "✔"
+        EditorInfo.IME_ACTION_PREVIOUS -> "⇤"
+        else -> "↵"
     }
 
     /**

@@ -10,8 +10,16 @@ import kotlin.math.hypot
  */
 internal object SwipeDecoder {
 
+    /** A word and its cost for the path (lower is better). */
+    data class Match(val word: String, val cost: Double)
+
+    /** Words kept per swipe. */
+    const val LIMIT = 5
+
     private const val SAMPLES = 32
-    private const val FREQ_WEIGHT = 0.15
+
+    /** Cost taken off per Zipf unit of a word's frequency. */
+    const val FREQ_WEIGHT = 0.15
     private const val END_WEIGHT = 0.5
     private const val END_RADIUS_KEYS = 1.3f
 
@@ -23,7 +31,7 @@ internal object SwipeDecoder {
         keyWidth: Float,
         limit: Int,
         buckets: (Int) -> Sequence<Pair<WordEntry, String>>
-    ): List<String> {
+    ): List<Match> {
         if (points.size < 2 || keyCenters.isEmpty() || keyWidth <= 0f) return emptyList()
         val radius = keyWidth * END_RADIUS_KEYS
         val startKeys = keysNear(points.first(), keyCenters, radius)
@@ -63,7 +71,7 @@ internal object SwipeDecoder {
                 }
             }
         }
-        return best.entries.sortedWith(compareBy<Map.Entry<String, Double>> { it.value }.thenBy { it.key }).take(limit).map { it.key }
+        return best.map { Match(it.key, it.value) }.sortedWith(compareBy<Match> { it.cost }.thenBy { it.word }).take(limit)
     }
 
     private fun keysNear(p: Pair<Float, Float>, centers: KeyCenters, radius: Float): List<Char> {
